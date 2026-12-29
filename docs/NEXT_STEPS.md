@@ -1,13 +1,11 @@
 # Próximos pasos
 
-Última actualización: 2026-11-25 (Teacher, pasos 1-5).
+Última actualización: 2026-12-29 (PR #1-#4 fusionados en `main`).
 
 ## Dónde estamos
 
-- La **Fase 1 está implementada** en la rama `phase-1-pipeline`, con el PR #1 abierto hacia `main`.
-- La **Fase 2 (coach) está implementada** en la rama `phase-2-coach` (PR #2). Se usa gratis desde Claude Code mediante un servidor MCP (sección 3).
-- La **aplicación web** está implementada en la rama `phase-5-web` (PR apilado sobre el #2): `uv run teachess serve`. Ver `docs/WEB_PLAN.md`.
-- Hay 99 tests de backend y 8 de frontend; pasan, igual que `ruff`, `mypy` y `tsc`.
+- **Todo está en `main`**: Fase 1, Fase 2 (coach por MCP y por API), aplicación web (`uv run teachess serve`, ver `docs/WEB_PLAN.md`) y Teacher.
+- 137 tests de backend pasan (3 se saltan), igual que `ruff`, `mypy` y la compilación web (comprobado el 2026-12-29). Los 8 de frontend pasaban el 2026-11-25.
 - **Clasificación por probabilidad de victoria implementada** (2026-11-25). La base local se migró a la versión 2 del esquema: con tus 10 partidas, errores graves 19 → 7, errores 56 → 9, imprecisiones 33 → 27 (igual que la simulación). Un `analyze --reanalyze --depth 14` desde caché da exactamente lo mismo que la migración.
 - Probado de punta a punta con Stockfish real usando un archivo PGN local.
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
@@ -18,7 +16,6 @@
 ```
 git clone https://github.com/Ahgolderos12/teachess.git
 cd teachess
-git checkout phase-1-pipeline
 uv sync
 copy .env.example .env
 ```
@@ -47,7 +44,7 @@ Comprobar:
 - [x] Prueba real con Chess.com correcta (falta Lichess, opcional).
 - [x] Clasificar errores por probabilidad de victoria (`engine/scoring.py`, esquema v2 con `win_loss`, columnas «Pérdida %» y «Pérdida cp» en el informe por partida).
 - [x] Comparado con Chess.com en la partida #6 (2026-11-25), ver abajo.
-- [ ] Fusionar `phase-1-pipeline` en `main`: PR abierto, https://github.com/Ahgolderos12/teachess/pull/1.
+- [x] Fusionada en `main` (PR #1).
 
 ### Comparación con Chess.com (partida #6)
 
@@ -77,7 +74,7 @@ Opcional, propuesto y sin decidir: mostrar en el informe la profundidad de la re
 
 ## 3. Fase 2: coach conversacional sobre una partida
 
-**Implementada en la rama `phase-2-coach`** (PR #2, apilado sobre el #1). 83 tests (sin llamadas a la API), `ruff` y `mypy` sin errores. Plan, decisiones y coste estimado en `docs/PHASE_2_PLAN.md`.
+**Implementada y fusionada en `main`** (PR #2). 83 tests (sin llamadas a la API), `ruff` y `mypy` sin errores. Plan, decisiones y coste estimado en `docs/PHASE_2_PLAN.md`.
 
 Dos vías:
 - **Claude Code + servidor MCP (coste 0, la elegida)**: probada de punta a punta con el cliente MCP oficial, tu base de datos y Stockfish real. Falta probarla dentro de Claude Code: abrir Claude Code en esta carpeta, aprobar el servidor `teachess` y escribir `/mcp__teachess__coach 6`.
@@ -86,7 +83,6 @@ Dos vías:
 Falta:
 - [ ] Primera sesión real con `/mcp__teachess__coach 6` en Claude Code: comprobar que no inventa jugadas, que usa `evaluate_move` en las preguntas «¿y si…?» y que pasa el `game_id`.
 - [ ] Ajustar el prompt (`coach/prompts.py`) según esa prueba.
-- [ ] Fusionar el PR #1 y después el #2.
 
 ## 4. Aplicación web
 
@@ -94,7 +90,6 @@ Implementada y verificada en Chrome (headless) con tu base de datos real y Stock
 
 Falta:
 - [ ] Usarla tú: `cd web && npm install && npm run build`, después `uv run teachess serve`.
-- [ ] Fusionar los PR en orden: #1 (Fase 1), #2 (Fase 2) y el de la web.
 
 Ideas para después (sin decidir): mostrar en la web la profundidad de la refutación de cada error, filtros por apertura y ritmo, gráfica de evolución del ACPL, y la memoria del jugador (Fase 3).
 
@@ -105,7 +100,7 @@ Claude Code (MCP) que abre la lección solo a partir de las estadísticas, impor
 automática de Chess.com y una pestaña de **estadísticas masivas** con muchas más métricas.
 Ideas, arquitectura y orden en `docs/TEACHER_PLAN.md` (orden confirmado).
 
-Hecho en la rama `teacher` (4 commits, sin subir): pasos 1-5 del plan.
+Hecho y fusionado en `main` (PR #4): pasos 1-5 del plan.
 - Diagnóstico de patrones (`patterns/`) + prompt MCP `teacher` + `get_player_diagnosis` y
   `show_position`.
 - Pestaña **Estadísticas** (sustituye al Informe) con `patterns/stats.py`.
@@ -132,7 +127,6 @@ Siguiente:
       estructurado (tema, lo que dijo el jugador, deberes) y empezar la siguiente por ahí.
 - [ ] Paso 7: ejercicios desde tus partidas y plan semanal (Fase 4).
 - [ ] Windows: la terminal integrada no funciona (no hay `pty`); valorar `pywinpty`.
-- [ ] Fusionar los PR en orden: #1, #2, web y `teacher`.
 
 ## Mejoras abiertas (sin decidir)
 
