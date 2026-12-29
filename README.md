@@ -25,10 +25,11 @@ uv run teachess serve
 
 Se abre en `http://127.0.0.1:8000`:
 
-- **Teacher**: tu profesor. Es Claude Code con tu suscripción (no gasta créditos de la API), en una terminal dentro de la web, con un tablero al lado. Estudia tus últimas partidas y empieza la clase por lo que más te conviene trabajar. Requiere tener [Claude Code](https://claude.com/claude-code) instalado y con sesión iniciada; solo en macOS y Linux.
-- **Partidas**: cada partida en el tablero (errores, mejor jugada, gráfica de evaluación, explorador para probar jugadas).
-- **Estadísticas**: resultados, ELO, aperturas, errores, tiempo, conversión… y lo que ve el profesor.
-- **Importar**. Además, mientras la web está abierta, tus partidas nuevas de Chess.com/Lichess se importan y analizan solas al arrancar y cada 6 h (`TEACHESS_SYNC_HOURS`).
+- **Hoy**: la portada. Resuelve en el tablero un error de tus propias partidas (Stockfish valora tu respuesta y te explica el fallo); los que fallas vuelven a los pocos días. Mira tu punto débil y tus últimas partidas.
+- **Profesor**: tu profesor. Es Claude Code con tu suscripción (no gasta créditos de la API), en una terminal dentro de la web, con un tablero al lado. Estudia tus últimas partidas y empieza la clase por lo que más te conviene trabajar. Requiere tener [Claude Code](https://claude.com/claude-code) instalado y con sesión iniciada. La terminal integrada solo funciona en macOS y Linux; en Windows la clase se abre en tu propia terminal y el tablero de la web muestra las posiciones.
+- **Partidas**: cada partida en el tablero (insignia de cada jugada, por qué falla cada error, mejor jugada, cómo cambió tu probabilidad de ganar, explorador para probar jugadas).
+- **Progreso**: resultados, ELO, aperturas, errores, tiempo, conversión… y lo que ve el profesor.
+- **Importar** (botón en Partidas). Además, mientras la web está abierta, tus partidas nuevas de Chess.com/Lichess se importan y analizan solas al arrancar y cada 6 h (`TEACHESS_SYNC_HOURS`). Se analizan varias a la vez (`TEACHESS_WORKERS`) y cada una aparece en cuanto está lista; las ya analizadas quedan guardadas y no se repiten.
 
 Sin la web, la misma clase se da desde Claude Code en esta carpeta: `/mcp__teachess__teacher` (o `/mcp__teachess__coach <id>` para una partida concreta). El chat por partida dentro de la web usa la API de pago de Anthropic y solo se activa si pones `ANTHROPIC_API_KEY` en `.env`.
 

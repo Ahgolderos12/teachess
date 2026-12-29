@@ -67,7 +67,7 @@ teachess/
 
 Ajustar la estructura si hay una razón clara; documentar el cambio aquí.
 
-Estado actual: Fase 1 completa (`ingest/`, `engine/`, `db/`, `report/`), Fase 2 implementada (`coach/`) y aplicación web (`api/`, `web/`), que adelanta la API de la Fase 4 y la interfaz de la Fase 5 a petición del usuario. En marcha el **Teacher** (profesor proactivo, plan en `docs/TEACHER_PLAN.md`), acordado con el usuario el 2026-11-25: adelanta `patterns/` (Fase 3). `memory/` y `training/` se crean al llegar a su paso.
+Estado actual: Fase 1 completa (`ingest/`, `engine/`, `db/`, `report/`), Fase 2 implementada (`coach/`) y aplicación web (`api/`, `web/`), que adelanta la API de la Fase 4 y la interfaz de la Fase 5 a petición del usuario. En marcha el **Teacher** (profesor proactivo, plan en `docs/TEACHER_PLAN.md`), acordado con el usuario el 2026-11-25: adelanta `patterns/` (Fase 3). `training/` existe desde el 2026-12-29 con los ejercicios de la pantalla Hoy y su repetición espaciada (adelantados a petición del usuario); el plan semanal y `memory/` se crean al llegar a su paso.
 
 Decisiones de la Fase 1:
 - Clasificación por caída de probabilidad de victoria de quien mueve (fórmula de Lichess sobre centipeones recortados a ±1000; un mate forzado o dado cuenta como 0 % o 100 %). Umbrales en puntos porcentuales: imprecisión ≥ 10, error ≥ 20, error grave ≥ 30 (`engine/scoring.py`, columna `win_loss`). Así no se castigan jugadas imperfectas en posiciones ya decididas.
@@ -107,9 +107,30 @@ Decisiones del Teacher (plan en `docs/TEACHER_PLAN.md`):
 Decisiones de la aplicación web (plan en `docs/WEB_PLAN.md`):
 - `uv run teachess serve` levanta la API y la web compilada (`web/dist`) en `http://127.0.0.1:8000`. Solo escucha en local y rechaza cabeceras `Host` ajenas.
 - Importar y analizar son tareas en segundo plano (`api/jobs.py`) cuyo progreso consulta la web; cada tarea abre su propia conexión SQLite y su propio Stockfish. Las consultas interactivas al motor comparten un Stockfish con cerrojo (`coach/backend.py`).
+- **Análisis en paralelo** (2026-12-29): `analyse_games` (`api/services.py`, también la usa `teachess analyze`) reparte las partidas entre hilos, cada uno con su conexión SQLite y su Stockfish de un hilo, y guarda cada partida al terminarla. `TEACHESS_WORKERS`; por defecto, la mitad de los procesadores lógicos, 8 como máximo. La web consulta la sincronización una sola vez para toda la app (`web/src/sync.tsx`) y refresca las partidas según avanza.
 - Las evaluaciones del explorador usan la profundidad del análisis guardado de la partida, para no contradecir el informe.
 - El chat del coach en la web usa la API de pago y solo se activa con `ANTHROPIC_API_KEY`; si no, el panel muestra el comando gratuito de Claude Code. Las respuestas llegan por streaming (SSE).
 - La web no calcula nada de ajedrez: muestra lo que devuelve la API. `chess.js` solo valida el arrastre en el explorador; la validación definitiva la hace `python-chess`.
+
+Decisiones del rediseño (2026-12-29, elegido por el usuario entre dos maquetas: «Verde torneo»; la de madera queda guardada como alternativa):
+- Pantallas: **Hoy** (`/`), **Partidas** (`/games`), **Progreso** (`/stats`, antes Estadísticas) y **Profesor** (`/teacher`, antes Teacher). Importar es un botón de Partidas. Menú a la izquierda en escritorio y abajo en móvil.
+- Solo tema claro. Colores en las variables de `web/src/styles.css`; el rojo se reserva para errores y derrotas y el amarillo para lo activo. Fuente Rethink Sans incluida en la web (`@fontsource-variable/rethink-sans`), sin pedirla a Google.
+- Todos los tableros usan `components/Board.tsx` (colores y piezas propias).
+- **Hoy** (`training/today.py`, `GET /api/users/{usuario}/today`): hasta 10 ejercicios sacados de errores propios (≥ 20 puntos de pérdida) de las 20 últimas partidas analizadas, primero los de la fase más débil. El orden depende de la fecha: cambia cada día y no durante el día. No llama al motor; la respuesta del jugador la valora Stockfish con `/api/engine/move`, y una jugada que pierde menos de 10 puntos también se da por buena.
+- `/games/{id}?ply=N` abre la partida en esa jugada.
+- **Progreso** abre con el hallazgo más costoso del diagnóstico y lo esencial (cifras, ELO, hora, tiempo pensado, aperturas); el resto está tras «Ver todos los datos» y los filtros y la comparación tras «Más filtros y comparar». Una barra solo se marca en rojo con datos suficientes (≥ 5 partidas o ≥ 50 jugadas).
+- **Profesor** en Windows: el tablero de la clase funciona igual y, al responder, la jugada se copia al portapapeles para pegarla en Claude Code.
+
+Decisiones de explicaciones y repasos (2026-12-29, elegidas por el usuario):
+- **Por qué falla cada jugada** (`engine/explain.py`, campo `explanation` en la API y en las herramientas del coach): se deduce de la refutación y de la mejor línea que ya guardó Stockfish, sin llamarlo de nuevo ni usar el LLM. Motivos: permite o pierde un mate, deja una pieza colgada, no atiende una amenaza, permite un doble o una coronación, pierde material o no lo gana, expone al rey. Si la línea no muestra nada concreto lo dice («No pierde material a corto plazo, pero empeora la posición») en vez de inventar un motivo. `reveals_best` avisa de que el texto desvela la mejor jugada: Hoy no lo enseña antes de resolver.
+- **Repetición espaciada** (`training/review.py`, tabla `exercise_attempts`, esquema v5, `POST /api/exercises/answers`): solo vuelven los ejercicios fallados, a los 2 días del fallo y, tras cada acierto, a los 7 y a los 21; fallar reinicia la serie. Cuenta la primera respuesta del día, y ver la solución cuenta como fallo. Los repasos pendientes van primero, dentro de los 10 ejercicios diarios.
+
+Decisiones de insignias y motor (2026-12-29, pedidas por el usuario en su Notion):
+- **Insignias por jugada** (`engine/badges.py`, campo `badge` en la API y en `evaluate_move`): brillante, genial, mejor, excelente, buena, forzada, imprecisión, error, oportunidad perdida y error grave. Se calculan al servir la partida, no se guardan. Matizan la clasificación sin contradecirla: los recuentos y estadísticas siguen usando `classification`.
+- *Genial*: la mejor jugada cuando la segunda ya pierde ≥ 20 puntos (no cuenta recapturar ni comer algo suelto). *Brillante*: entrega nueva de material (≥ 2 peones netos tras seguir las capturas), que funciona y sin que todo lo demás ganara. *Oportunidad perdida*: error justo después de un error del rival, sin quedar perdido. No hay insignia «de libro»: falta una base de aperturas.
+- **Motor**: profundidad 18 por defecto (antes 16), dos líneas por posición (`ENGINE_LINES`, se guarda la evaluación de la segunda mejor jugada) y 64 MB de memoria por proceso. Medido con 64 jugadas reales frente a profundidad 24: la clasificación ya coincidía en el 97 % con 16; con 18 y dos líneas, en todas, y la diferencia media de pérdida baja de 0,64 a 0,42 puntos, a cambio de unas 4 veces más tiempo por posición.
+- `ANALYSIS_VERSION` (`engine/models.py`): al subirla, la sincronización rehace en segundo plano los análisis antiguos o menos profundos, sin bajar nunca la profundidad de una partida. Esquema v4.
+- El usuario y Claude comparten la página «Teachess» de Notion para anotar mejoras y decidir qué sigue.
 
 ## Fuentes de datos
 
@@ -190,7 +211,7 @@ uv run teachess coach --game <id>          # chat con el coach por API (de pago,
 
 ## Configuración y secretos
 
-- Variables en `.env` (nunca commitear): `ANTHROPIC_API_KEY`, `TEACHESS_MODEL`, `STOCKFISH_PATH`, `CHESSCOM_USER`, `LICHESS_USER`, `TEACHESS_DB` (por defecto `data/teachess.sqlite`), `TEACHESS_DEPTH` (por defecto 16), `TEACHESS_EFFORT` (por defecto `medium`), `TEACHESS_SYNC_HOURS` (por defecto 6), `TEACHESS_TEACHER_MODEL` (opcional).
+- Variables en `.env` (nunca commitear): `ANTHROPIC_API_KEY`, `TEACHESS_MODEL`, `STOCKFISH_PATH`, `CHESSCOM_USER`, `LICHESS_USER`, `TEACHESS_DB` (por defecto `data/teachess.sqlite`), `TEACHESS_DEPTH` (por defecto 18), `TEACHESS_EFFORT` (por defecto `medium`), `TEACHESS_SYNC_HOURS` (por defecto 6), `TEACHESS_WORKERS` (partidas analizadas a la vez), `TEACHESS_TEACHER_MODEL` (opcional).
 - Mantener `.env.example` actualizado sin valores reales.
 - No imprimir ni registrar claves ni datos personales en logs.
 

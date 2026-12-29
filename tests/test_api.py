@@ -226,6 +226,44 @@ def test_user_stats_and_diagnosis(client: TestClient) -> None:
     assert client.get("/api/users/alice/diagnosis?window=1").status_code == 422
 
 
+def test_user_today(client: TestClient) -> None:
+    import_and_analyse(client)
+    page = ok(client.get("/api/users/ALICE/today"))
+    assert page["user"] == "alice" and page["focus"]["games"] == 1
+    exercise = page["exercises"][0]
+    assert exercise["fen"] == FEN_BEFORE_NF6 and exercise["best_san"] == "g6"
+    answer = {"fen": exercise["fen"], "move": exercise["best_uci"], "game_id": exercise["game_id"]}
+    assert ok(client.post("/api/engine/move", json=answer))["is_best"] is True
+    assert page["recent"][0]["opponent"] == "Bob"
+    assert client.get("/api/users/nobody/today").status_code == 404
+
+
+def test_exercise_answers_are_remembered(client: TestClient) -> None:
+    import_and_analyse(client)
+    [exercise] = ok(client.get("/api/users/alice/today"))["exercises"]
+    target = {"game_id": exercise["game_id"], "ply": exercise["ply"]}
+
+    wrong = ok(client.post("/api/exercises/answers", json={**target, "move": "Nf6"}))
+    assert wrong["solved"] is False and wrong["counted"] is True and wrong["next_review"]
+    assert wrong["evaluation"]["explanation"]["reason"] == "allows_mate"
+    # Trying again the same day is allowed, but the failure stays.
+    right = ok(client.post("/api/exercises/answers", json={**target, "move": "g6"}))
+    assert right["solved"] is True and right["counted"] is False
+    assert right["next_review"] == wrong["next_review"]
+
+    page = ok(client.get("/api/users/alice/today"))
+    assert page["exercises"] == []
+    assert page["progress"]["done"] == 1 and page["progress"]["solved"] == 0
+    assert page["progress"]["next_review"] == wrong["next_review"]
+
+    solution = ok(client.post("/api/exercises/answers", json=target))
+    assert solution["evaluation"] is None and solution["solved"] is False
+    rival = client.post("/api/exercises/answers", json={**target, "ply": 1})
+    assert rival.status_code == 400 and "rival" in rival.json()["detail"]
+    missing = client.post("/api/exercises/answers", json={"game_id": 9, "ply": 6})
+    assert missing.status_code == 400
+
+
 def test_engine_endpoints(config: ApiConfig, client: TestClient) -> None:
     evaluation = ok(client.post("/api/engine/evaluate", json={"fen": FEN_BEFORE_NF6}))
     assert evaluation["best_move"] == "g6" and evaluation["eval"] == "-1.00"
@@ -320,6 +358,16 @@ def test_sync_imports_and_analyses_new_games(config: ApiConfig) -> None:
         assert ok(client.get("/api/sync"))["job"]["id"] == job["id"]
         again = ok(client.post("/api/sync"), 202)
         assert again["result"]["new"] == 0 and again["result"]["analyzed"] == 0
+
+
+def test_sync_upgrades_shallower_analyses(config: ApiConfig) -> None:
+    for client in make_client(config):
+        ok(client.post("/api/sync"), 202)
+    for client in make_client(replace(config, engine_depth=config.engine_depth + 2)):
+        result = ok(client.post("/api/sync"), 202)["result"]
+        assert (result["analyzed"], result["upgraded"]) == (0, 1)
+        assert ok(client.get("/api/games/1"))["analyzed_depth"] == config.engine_depth + 2
+        assert ok(client.post("/api/sync"), 202)["result"]["upgraded"] == 0
 
 
 def test_sync_needs_a_configured_player(config: ApiConfig) -> None:

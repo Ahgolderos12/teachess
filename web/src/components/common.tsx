@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 
-import { CLASS_LABELS, CLASS_PLURALS, ERROR_CLASSES, RESULT_LABELS } from "../format";
+import { CLASS_PLURALS, ERROR_CLASSES, RESULT_LABELS } from "../format";
 import { useJob } from "../hooks";
-import type { Classification, ErrorCounts, Job, UserResult } from "../types";
+import type { ErrorCounts, Job, UserResult } from "../types";
 
 export function Alert({
   kind = "info",
@@ -26,11 +26,6 @@ export function Loading({ label = "Cargando…" }: { label?: string }) {
   );
 }
 
-export function ClassBadge({ classification }: { classification: Classification }) {
-  if (classification === "ok") return null;
-  return <span className={`badge badge-${classification}`}>{CLASS_LABELS[classification]}</span>;
-}
-
 export function ErrorCountBadges({ counts }: { counts: ErrorCounts }) {
   return (
     <span className="count-badges">
@@ -51,17 +46,23 @@ export function ResultBadge({ result }: { result: UserResult }) {
   return <span className={`result result-${result}`}>{RESULT_LABELS[result]}</span>;
 }
 
-/** Progress of a background job; calls `onFinish` once when it ends. */
+/** Progress of a background job; calls `onProgress` as it advances, `onFinish` at the end. */
 export function JobProgress<R>({
   job: initial,
+  onProgress,
   onFinish,
   renderResult,
 }: {
   job: Job<R>;
+  onProgress?: () => void;
   onFinish?: (job: Job<R>) => void;
   renderResult?: (result: R) => ReactNode;
 }) {
   const { job, error } = useJob<R>(initial, onFinish);
+  const current = job?.current ?? 0;
+  useEffect(() => {
+    if (current > 0) onProgress?.();
+  }, [current, onProgress]);
   if (error) return <Alert kind="error">{error}</Alert>;
   if (!job) return null;
   if (job.status === "error") return <Alert kind="error">{job.error}</Alert>;

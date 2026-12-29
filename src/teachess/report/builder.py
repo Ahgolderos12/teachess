@@ -11,6 +11,7 @@ import chess.pgn
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.models import CHECKMATE_CP, Classification, MoveAnalysis, Phase, PositionEval
+from teachess.engine.scoring import win_percent
 
 ERROR_CLASSES: tuple[Classification, ...] = ("inaccuracy", "mistake", "blunder")
 PHASES: tuple[Phase, ...] = ("opening", "middlegame", "endgame")
@@ -32,6 +33,17 @@ class GameReport:
     @property
     def counts(self) -> Counter[Classification]:
         return Counter(m.classification for m in self.mistakes)
+
+    @property
+    def win_curve(self) -> list[int]:
+        """Player's win probability (0-100) before and after each of their moves."""
+        white = self.stored.game.user_color == "white"
+        curve = []
+        for m in self.user_moves:
+            for evaluation in (m.eval_before, m.eval_after):
+                win = win_percent(evaluation)
+                curve.append(round(win if white else 100 - win))
+        return curve
 
 
 @dataclass(frozen=True)

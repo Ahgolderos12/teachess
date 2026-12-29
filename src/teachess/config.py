@@ -22,13 +22,15 @@ class Settings:
     effort: Effort  # reasoning effort for the coach
     sync_hours: float = 6.0  # `serve` imports and analyses new games every N hours (0: off)
     teacher_model: str | None = None  # Claude Code model for the web's Teacher tab
+    analysis_workers: int = 1  # games analysed at the same time, one Stockfish each
 
 
 DEFAULT_DB_PATH = Path("data/teachess.sqlite")
-DEFAULT_ENGINE_DEPTH = 16
+DEFAULT_ENGINE_DEPTH = 18
 DEFAULT_MODEL = "claude-opus-5-5"
 DEFAULT_EFFORT: Effort = "medium"
 DEFAULT_SYNC_HOURS = 6.0
+MAX_DEFAULT_WORKERS = 8
 
 
 class SettingsError(ValueError):
@@ -56,7 +58,21 @@ def load_settings() -> Settings:
         effort=_effort(_optional("TEACHESS_EFFORT")),
         sync_hours=_sync_hours(_optional("TEACHESS_SYNC_HOURS")),
         teacher_model=_optional("TEACHESS_TEACHER_MODEL"),
+        analysis_workers=_workers(_optional("TEACHESS_WORKERS")),
     )
+
+
+def default_workers() -> int:
+    """Half the logical processors, so the computer stays usable during an analysis."""
+    return max(1, min(MAX_DEFAULT_WORKERS, (os.cpu_count() or 1) // 2))
+
+
+def _workers(value: str | None) -> int:
+    if value is None:
+        return default_workers()
+    if not value.isdecimal() or int(value) < 1:
+        raise SettingsError(f"TEACHESS_WORKERS debe ser un número entero ≥ 1 (recibido: {value}).")
+    return int(value)
 
 
 def _sync_hours(value: str | None) -> float:

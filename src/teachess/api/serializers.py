@@ -7,6 +7,8 @@ import chess
 import chess.pgn
 
 from teachess.db.repository import StoredGame
+from teachess.engine.badges import analysis_badge
+from teachess.engine.explain import explain_analysis
 from teachess.engine.models import MoveAnalysis, PositionEval
 from teachess.engine.scoring import win_percent
 from teachess.report.builder import (
@@ -52,6 +54,7 @@ def game_row(stored: StoredGame, report: GameReport | None) -> dict[str, Any]:
         "opening": opening_name(game.pgn),
         "analyzed_depth": stored.analyzed_depth,
         "summary": _summary(report),
+        "win_curve": report.win_curve if report else [],
     }
 
 
@@ -97,7 +100,7 @@ def game_detail(
         analysed = by_ply.get(ply)
         if analysed is not None and analysed.uci == node.move.uci():
             entry["label"] = move_label(analysed)
-            entry["analysis"] = _move_analysis(analysed)
+            entry["analysis"] = _move_analysis(analysed, by_ply.get(ply - 1))
         else:
             entry["label"] = f"{entry['move_number']}{'.' if turn == chess.WHITE else '...'}"
         moves.append(entry)
@@ -111,7 +114,8 @@ def game_detail(
     }
 
 
-def _move_analysis(m: MoveAnalysis) -> dict[str, Any]:
+def _move_analysis(m: MoveAnalysis, previous: MoveAnalysis | None) -> dict[str, Any]:
+    explanation = explain_analysis(m)
     return {
         "eval_before": _eval(m.eval_before),
         "eval_after": _eval(m.eval_after),
@@ -121,6 +125,8 @@ def _move_analysis(m: MoveAnalysis) -> dict[str, Any]:
         "win_loss": round(m.win_loss, 1),
         "cp_loss": m.cp_loss,
         "classification": m.classification,
+        "badge": analysis_badge(m, previous),
+        "explanation": explanation.to_dict() if explanation else None,
         "phase": m.phase,
     }
 

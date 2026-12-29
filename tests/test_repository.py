@@ -1,6 +1,7 @@
 import sqlite3
 from collections.abc import Iterator
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from teachess.db import repository as repo
 from teachess.db.schema import _SCHEMA_V1, SCHEMA_VERSION
 from teachess.engine.models import MoveAnalysis, PositionEval
 from teachess.ingest.models import ImportedGame
+from teachess.training.review import Attempt
 
 GAME = ImportedGame(
     platform="lichess",
@@ -107,6 +109,44 @@ def test_position_eval_cache(conn: sqlite3.Connection) -> None:
     repo.put_position_eval(conn, fen, 12, START_EVAL)
     assert repo.get_position_eval(conn, fen, 12) == START_EVAL
     assert repo.get_position_eval(conn, fen, 14) is None
+
+
+def test_second_move_is_stored_and_old_cache_entries_can_be_skipped(
+    conn: sqlite3.Connection,
+) -> None:
+    fen = MOVE.fen_before
+    both = replace(START_EVAL, second_cp=12)
+    repo.put_position_eval(conn, fen, 12, both)
+    assert repo.get_position_eval(conn, fen, 12, min_lines=2) == both
+    conn.execute("UPDATE position_evals SET lines = 1")  # as stored before v4
+    assert repo.get_position_eval(conn, fen, 12, min_lines=2) is None
+    assert repo.get_position_eval(conn, fen, 12) is not None
+
+    repo.insert_game(conn, GAME)
+    move = replace(MOVE, eval_before=replace(MOVE.eval_before, second_mate=-3))
+    repo.save_move_analysis(conn, 1, [move], depth=12)
+    assert repo.get_move_analysis(conn, 1) == [move]
+
+
+def test_outdated_games(conn: sqlite3.Connection) -> None:
+    repo.insert_game(conn, GAME)
+    assert repo.list_outdated_games(conn, GAME.username, 12) == []  # pending, not outdated
+    repo.save_move_analysis(conn, 1, [MOVE], depth=12)
+    assert repo.list_outdated_games(conn, GAME.username, 12) == []
+    assert repo.list_outdated_games(conn, GAME.username, 14) == [1]
+    conn.execute("UPDATE games SET analysis_version = 1")
+    assert repo.list_outdated_games(conn, GAME.username, 12) == [1]
+
+
+def test_only_the_first_attempt_of_the_day_is_kept(conn: sqlite3.Connection) -> None:
+    repo.insert_game(conn, GAME)
+    failed = Attempt(1, 6, date(2026, 12, 29), False)
+    assert repo.record_attempt(conn, failed, "g8f6") is True
+    assert repo.record_attempt(conn, replace(failed, solved=True), "g7g6") is False
+    later = replace(failed, day=date(2026, 12, 31), solved=True)
+    assert repo.record_attempt(conn, later, None) is True
+    assert repo.list_attempts(conn, "ALICE") == [failed, later]
+    assert repo.list_attempts(conn, "nobody") == []
 
 
 def test_migration_from_v1_rescores_stored_moves(tmp_path: Path) -> None:

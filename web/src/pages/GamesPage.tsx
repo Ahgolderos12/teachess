@@ -2,23 +2,35 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
-import {
-  Alert,
-  ErrorCountBadges,
-  JobProgress,
-  Loading,
-  ResultBadge,
-} from "../components/common";
-import { formatAcpl, formatDate, formatTimeControl, PLATFORM_LABELS } from "../format";
+import { Sparkline } from "../components/charts";
+import { Alert, JobProgress, Loading, ResultBadge } from "../components/common";
+import { formatDate, formatTimeControl, openingName, PLATFORM_LABELS } from "../format";
 import { useAsync } from "../hooks";
 import { useStatus } from "../status";
-import type { AnalysisResult, Job } from "../types";
+import { useSync, useSyncProgress } from "../sync";
+import type { AnalysisResult, GameRow, Job } from "../types";
+
+const FILTERS: Record<string, { label: string; test: (game: GameRow) => boolean }> = {
+  all: { label: "Todas", test: () => true },
+  wins: { label: "Victorias", test: (g) => g.user_result === "win" },
+  losses: { label: "Derrotas", test: (g) => g.user_result === "loss" },
+  blunders: { label: "Con errores graves", test: (g) => (g.summary?.counts.blunder ?? 0) > 0 },
+};
 
 export function GamesPage() {
   const { status, reload: reloadStatus } = useStatus();
   const [params, setParams] = useSearchParams();
   const user = params.get("user") ?? "";
+  const filter = FILTERS[params.get("show") ?? ""] ? params.get("show")! : "all";
+  const setParam = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
   const games = useAsync(() => api.games(user || undefined), [user]);
+  const { running: syncing } = useSync();
+  useSyncProgress(games.reload);
   const [job, setJob] = useState<Job<AnalysisResult> | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -37,6 +49,8 @@ export function GamesPage() {
       setStartError(err instanceof Error ? err.message : String(err));
     }
   };
+
+  const shown = (games.data ?? []).filter(FILTERS[filter]!.test);
 
   if (status && status.games === 0) {
     return (
@@ -63,7 +77,7 @@ export function GamesPage() {
               Jugador
               <select
                 value={user}
-                onChange={(e) => setParams(e.target.value ? { user: e.target.value } : {})}
+                onChange={(e) => setParam("user", e.target.value)}
               >
                 <option value="">Todos</option>
                 {users.map((u) => (
@@ -74,7 +88,7 @@ export function GamesPage() {
               </select>
             </label>
           )}
-          {status?.stockfish && pending.length > 0 && analysisTarget && !job && (
+          {status?.stockfish && pending.length > 0 && analysisTarget && !job && !syncing && (
             <button type="button" className="button" onClick={analysePending}>
               Analizar pendientes ({pending.length})
             </button>
@@ -89,6 +103,7 @@ export function GamesPage() {
       {job && (
         <JobProgress
           job={job}
+          onProgress={games.reload}
           onFinish={() => {
             games.reload();
             reloadStatus();
@@ -111,62 +126,54 @@ export function GamesPage() {
       {games.loading && !games.data ? (
         <Loading />
       ) : (
-        <div className="table-wrap">
-          <table className="table games-table">
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Rival</th>
-                <th>Color</th>
-                <th>Resultado</th>
-                <th>Ritmo</th>
-                <th>Apertura</th>
-                <th title="Errores graves · errores · imprecisiones">Errores</th>
-                <th title="Pérdida media en centipeones">ACPL</th>
-                <th>
-                  <span className="sr-only">Acciones</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {(games.data ?? []).map((g) => (
-                <tr key={g.id} className="clickable" onClick={() => navigate(`/games/${g.id}`)}>
-                  <td>{formatDate(g.played_at)}</td>
-                  <td>
-                    <strong>{g.opponent}</strong>
-                    <span className="muted small"> · {PLATFORM_LABELS[g.platform]}</span>
-                  </td>
-                  <td>
-                    <span className={`color-dot color-${g.user_color}`} />{" "}
-                    {g.user_color === "white" ? "Blancas" : "Negras"}
-                  </td>
-                  <td>
-                    <ResultBadge result={g.user_result} />
-                  </td>
-                  <td>{formatTimeControl(g.time_control)}</td>
-                  <td className="opening" title={g.opening ?? undefined}>
-                    {g.opening ?? "—"}
-                  </td>
-                  <td>
-                    {g.summary ? (
-                      <ErrorCountBadges counts={g.summary.counts} />
-                    ) : (
-                      <span className="muted small">sin analizar</span>
-                    )}
-                  </td>
-                  <td>{formatAcpl(g.summary?.acpl)}</td>
-                  <td>
-                    <Link to={`/games/${g.id}`} onClick={(e) => e.stopPropagation()}>
-                      Ver
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {games.data?.length === 0 && <p className="muted">No hay partidas de este jugador.</p>}
-        </div>
+        <>
+          <div className="choices" role="group" aria-label="Qué partidas ver">
+            {Object.entries(FILTERS).map(([key, { label }]) => (
+              <button
+                key={key}
+                type="button"
+                className="choice"
+                aria-pressed={key === filter}
+                onClick={() => setParam("show", key === "all" ? "" : key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="game-rows">
+            {shown.map((game) => (
+              <GameLink key={game.id} game={game} />
+            ))}
+          </div>
+          {shown.length === 0 && <p className="muted">No hay partidas de este tipo.</p>}
+        </>
       )}
     </section>
+  );
+}
+
+function GameLink({ game }: { game: GameRow }) {
+  const blunders = game.summary?.counts.blunder ?? 0;
+  return (
+    <Link to={`/games/${game.id}`} className="game-row" title={PLATFORM_LABELS[game.platform]}>
+      <ResultBadge result={game.user_result} />
+      <span className="game-row-name">
+        <strong>{game.opponent}</strong>
+        <span className="muted">
+          {openingName(game.opening)}, {game.user_color === "white" ? "blancas" : "negras"}
+        </span>
+      </span>
+      <Sparkline values={game.win_curve} />
+      <span className={`game-row-errors ${blunders ? "error-text" : "muted"}`}>
+        {!game.summary
+          ? ""
+          : blunders
+            ? `${blunders} ${blunders === 1 ? "error grave" : "errores graves"}`
+            : "Sin errores graves"}
+      </span>
+      <span className="game-row-when muted">
+        {formatDate(game.played_at)} · {formatTimeControl(game.time_control)}
+      </span>
+    </Link>
   );
 }

@@ -1,15 +1,26 @@
 # Próximos pasos
 
-Última actualización: 2026-12-29 (PR #1-#4 fusionados en `main`).
+Última actualización: 2026-12-29 (PR #1-#4 fusionados en `main`; análisis en paralelo y rediseño, sin commit todavía).
 
 ## Dónde estamos
 
 - **Todo está en `main`**: Fase 1, Fase 2 (coach por MCP y por API), aplicación web (`uv run teachess serve`, ver `docs/WEB_PLAN.md`) y Teacher.
-- 137 tests de backend pasan (3 se saltan), igual que `ruff`, `mypy` y la compilación web (comprobado el 2026-12-29). Los 8 de frontend pasaban el 2026-11-25.
+- 184 tests de backend pasan (8 se saltan en Windows) y 19 de frontend, igual que `ruff` y la compilación web (2026-12-29). En Windows `mypy` da 9 errores en `api/terminal.py`, que usa funciones solo de macOS/Linux.
 - **Clasificación por probabilidad de victoria implementada** (2026-11-25). La base local se migró a la versión 2 del esquema: con tus 10 partidas, errores graves 19 → 7, errores 56 → 9, imprecisiones 33 → 27 (igual que la simulación). Un `analyze --reanalyze --depth 14` desde caché da exactamente lo mismo que la migración.
 - Probado de punta a punta con Stockfish real usando un archivo PGN local.
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
+
+## Rediseño «Verde torneo» (terminado, sin commit)
+
+- [x] Análisis en paralelo (`TEACHESS_WORKERS`): unas 5 veces más rápido en el equipo Windows.
+- [x] Base: colores, fuente, menú, tablero y piezas propias en toda la web.
+- [x] Pantalla **Hoy** con ejercicios de tus propios errores.
+- [x] **Insignias** en cada jugada (tablero, lista, detalle y resumen por partida) y **motor** a profundidad 18 con segunda mejor jugada; las partidas antiguas se rehacen solas al sincronizar. Copia previa de la base en `data/teachess.antes-v4.sqlite` (se puede borrar cuando todo esté comprobado).
+- [x] Partidas, Una partida, Progreso y Profesor con el diseño de la maqueta.
+- [x] **Explicación de cada fallo** (`engine/explain.py`): qué permite la jugada o qué dejaba pasar.
+- [x] **Repetición espaciada**: los ejercicios fallados vuelven a los 2, 7 y 21 días.
+- [ ] Elegir lo siguiente en la página «Teachess» de Notion.
 
 ## Puesta en marcha en otro equipo
 

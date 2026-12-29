@@ -2,14 +2,15 @@
 
 import json
 import sqlite3
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
 from teachess.db.schema import migrate
-from teachess.engine.models import MoveAnalysis, PositionEval
+from teachess.engine.models import ANALYSIS_VERSION, ENGINE_LINES, MoveAnalysis, PositionEval
 from teachess.ingest.models import ImportedGame
+from teachess.training.review import Attempt
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,8 @@ def connect(path: Path | str) -> sqlite3.Connection:
     """Open (creating if needed) the database and apply pending migrations."""
     if str(path) != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path)
+    # Parallel analysis workers write at the same time: wait for the lock instead of failing.
+    conn = sqlite3.connect(path, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     migrate(conn)
@@ -87,6 +89,16 @@ def list_games(
     return [_row_to_game(row) for row in rows]
 
 
+def list_outdated_games(conn: sqlite3.Connection, username: str, depth: int) -> list[int]:
+    """Analysed games, newest first, whose analysis is shallower or older than today's."""
+    rows = conn.execute(
+        "SELECT id FROM games WHERE username = ? AND analyzed_depth IS NOT NULL "
+        "AND (analyzed_depth < ? OR analysis_version < ?) ORDER BY played_at DESC, id DESC",
+        (username, depth, ANALYSIS_VERSION),
+    ).fetchall()
+    return [row["id"] for row in rows]
+
+
 def list_usernames(conn: sqlite3.Connection) -> list[str]:
     """Players with imported games, most recently played first."""
     rows = conn.execute(
@@ -129,10 +141,13 @@ def save_move_analysis(
         conn.execute("DELETE FROM move_analysis WHERE game_id = ?", (game_id,))
         conn.executemany(
             f"INSERT INTO move_analysis ({_MOVE_COLUMNS}) VALUES "
-            "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            f"({', '.join('?' * len(_MOVE_COLUMNS.split(',')))})",
             [_move_to_row(game_id, m) for m in moves],
         )
-        conn.execute("UPDATE games SET analyzed_depth = ? WHERE id = ?", (depth, game_id))
+        conn.execute(
+            "UPDATE games SET analyzed_depth = ?, analysis_version = ? WHERE id = ?",
+            (depth, ANALYSIS_VERSION, game_id),
+        )
 
 
 def get_move_analysis(conn: sqlite3.Connection, game_id: int) -> list[MoveAnalysis]:
@@ -147,7 +162,8 @@ _MOVE_COLUMNS = (
     "game_id, ply, san, uci, fen_before, "
     "before_cp, before_mate, before_best, before_pv, before_depth, "
     "after_cp, after_mate, after_best, after_pv, after_depth, "
-    "best_move_san, cp_loss, win_loss, classification, phase, clock_seconds"
+    "best_move_san, cp_loss, win_loss, classification, phase, clock_seconds, "
+    "before_second_cp, before_second_mate"
 )
 
 
@@ -166,6 +182,8 @@ def _move_to_row(game_id: int, m: MoveAnalysis) -> tuple[Any, ...]:
         m.classification,
         m.phase,
         m.clock_seconds,
+        m.eval_before.second_cp,
+        m.eval_before.second_mate,
     )
 
 
@@ -175,7 +193,11 @@ def _row_to_move(row: sqlite3.Row) -> MoveAnalysis:
         san=row["san"],
         uci=row["uci"],
         fen_before=row["fen_before"],
-        eval_before=_columns_to_eval(row, "before"),
+        eval_before=replace(
+            _columns_to_eval(row, "before"),
+            second_cp=row["before_second_cp"],
+            second_mate=row["before_second_mate"],
+        ),
         eval_after=_columns_to_eval(row, "after"),
         best_move_san=row["best_move_san"],
         cp_loss=row["cp_loss"],
@@ -220,12 +242,47 @@ def get_ui_state(conn: sqlite3.Connection, key: str) -> dict[str, Any] | None:
     return {**value, "updated_at": row["updated_at"]}
 
 
+# --- answers to the exercises ----------------------------------------------------
+
+
+def record_attempt(conn: sqlite3.Connection, attempt: Attempt, move: str | None) -> bool:
+    """Store the answer; False if that exercise already had one that day (it is kept)."""
+    with conn:
+        cursor = conn.execute(
+            "INSERT OR IGNORE INTO exercise_attempts VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                attempt.game_id,
+                attempt.ply,
+                attempt.day.isoformat(),
+                attempt.solved,
+                move,
+                datetime.now(UTC).isoformat(timespec="seconds"),
+            ),
+        )
+    return cursor.rowcount > 0
+
+
+def list_attempts(conn: sqlite3.Connection, username: str) -> list[Attempt]:
+    rows = conn.execute(
+        "SELECT a.game_id, a.ply, a.day, a.solved FROM exercise_attempts a "
+        "JOIN games g ON g.id = a.game_id WHERE g.username = ? ORDER BY a.day",
+        (username,),
+    ).fetchall()
+    return [
+        Attempt(r["game_id"], r["ply"], date.fromisoformat(r["day"]), bool(r["solved"]))
+        for r in rows
+    ]
+
+
 # --- persistent engine cache ---------------------------------------------------
 
 
-def get_position_eval(conn: sqlite3.Connection, fen: str, depth: int) -> PositionEval | None:
+def get_position_eval(
+    conn: sqlite3.Connection, fen: str, depth: int, min_lines: int = 1
+) -> PositionEval | None:
     row = conn.execute(
-        "SELECT * FROM position_evals WHERE fen = ? AND depth = ?", (fen, depth)
+        "SELECT * FROM position_evals WHERE fen = ? AND depth = ? AND lines >= ?",
+        (fen, depth, min_lines),
     ).fetchone()
     if row is None:
         return None
@@ -235,6 +292,8 @@ def get_position_eval(conn: sqlite3.Connection, fen: str, depth: int) -> Positio
         best_move=row["best_move"],
         pv=tuple(row["pv"].split()),
         depth=row["reached_depth"],
+        second_cp=row["second_cp"],
+        second_mate=row["second_mate"],
     )
 
 
@@ -243,7 +302,8 @@ def put_position_eval(
 ) -> None:
     with conn:
         conn.execute(
-            "INSERT OR REPLACE INTO position_evals VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO position_evals (fen, depth, cp, mate, best_move, pv, "
+            "reached_depth, second_cp, second_mate, lines) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 fen,
                 depth,
@@ -252,5 +312,8 @@ def put_position_eval(
                 evaluation.best_move,
                 " ".join(evaluation.pv),
                 evaluation.depth,
+                evaluation.second_cp,
+                evaluation.second_mate,
+                ENGINE_LINES,
             ),
         )

@@ -4,6 +4,8 @@ import { BrowserRouter } from "react-router-dom";
 
 import { App } from "./App";
 import { StatusProvider } from "./status";
+import { SyncProvider } from "./sync";
+import "@fontsource-variable/rethink-sans";
 import "./styles.css";
 
 const root = document.getElementById("root");
@@ -13,7 +15,9 @@ createRoot(root).render(
   <StrictMode>
     <BrowserRouter>
       <StatusProvider>
-        <App />
+        <SyncProvider>
+          <App />
+        </SyncProvider>
       </StatusProvider>
     </BrowserRouter>
   </StrictMode>,

@@ -1,6 +1,18 @@
 // Shapes returned by the Teachess API (src/teachess/api/serializers.py and app.py).
 
 export type Classification = "ok" | "inaccuracy" | "mistake" | "blunder";
+/** Finer verdict than Classification, decided by the API (src/teachess/engine/badges.py). */
+export type Badge =
+  | "brilliant"
+  | "great"
+  | "best"
+  | "excellent"
+  | "good"
+  | "forced"
+  | "inaccuracy"
+  | "mistake"
+  | "miss"
+  | "blunder";
 export type ErrorClass = Exclude<Classification, "ok">;
 export type Phase = "opening" | "middlegame" | "endgame";
 export type Color = "white" | "black";
@@ -42,6 +54,7 @@ export interface GameRow {
   opening: string | null;
   analyzed_depth: number | null;
   summary: GameSummary | null;
+  win_curve: number[]; // player's win probability, empty until analysed
 }
 
 export interface Evaluation {
@@ -50,6 +63,15 @@ export interface Evaluation {
   mate: number | null;
   white_win_pct: number;
   depth: number;
+}
+
+/** Why a move fails, read off Stockfish's lines (src/teachess/engine/explain.py). */
+export interface Explanation {
+  reason: string;
+  text: string;
+  line: string;
+  moves: number | null;
+  reveals_best: boolean; // the text names the best move
 }
 
 export interface MoveAnalysis {
@@ -61,6 +83,8 @@ export interface MoveAnalysis {
   win_loss: number;
   cp_loss: number;
   classification: Classification;
+  badge: Badge;
+  explanation: Explanation | null;
   phase: Phase;
 }
 
@@ -134,6 +158,8 @@ export interface MoveEvaluation {
   win_loss_pct: number;
   cp_loss: number;
   classification: Classification;
+  badge: Badge;
+  explanation: Explanation | null;
   fen_after: string;
   best_reply_line: string;
   depth: number;
@@ -319,6 +345,48 @@ export interface Diagnosis {
   window: { games: number; from: string | null; to: string | null };
   findings: Finding[];
   notes: string[];
+}
+
+export interface Exercise {
+  id: string;
+  game_id: number;
+  ply: number;
+  opponent: string;
+  played_at: string | null;
+  color: Color;
+  phase: Phase;
+  fen: string;
+  label: string;
+  played_san: string;
+  played_uci: string;
+  best_san: string;
+  best_uci: string;
+  best_line: string;
+  win_before: number; // player's win probability (0-100)
+  win_after: number;
+  explanation: Explanation | null;
+  review: boolean; // failed before and due again
+}
+
+export interface ExerciseAnswer {
+  evaluation: MoveEvaluation | null; // null when asking for the solution
+  solved: boolean;
+  counted: boolean; // only the first answer of the day counts
+  next_review: string | null;
+}
+
+export interface Today {
+  user: string;
+  exercises: Exercise[];
+  progress: { done: number; solved: number; scheduled: number; next_review: string | null };
+  focus: { phase: Phase | null; games: number; by_phase: Record<Phase, PhaseRate> };
+  recent: {
+    game_id: number;
+    opponent: string;
+    opening: string | null;
+    outcome: Outcome | null;
+    win_curve: number[];
+  }[];
 }
 
 export interface SyncResult {

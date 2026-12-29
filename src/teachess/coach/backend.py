@@ -9,6 +9,7 @@ import sqlite3
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, ExitStack, closing, contextmanager
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,9 @@ from teachess.patterns.diagnosis import DEFAULT_WINDOW, diagnose
 from teachess.patterns.facts import load_facts
 from teachess.patterns.filters import GameFilter, filter_options
 from teachess.patterns.stats import player_stats
-from teachess.report.builder import load_game_report
+from teachess.report.builder import load_game_report, mover
+from teachess.training.review import Attempt, next_review
+from teachess.training.today import today
 
 TEACHER_BOARD = "teacher_board"  # last position shown by the teacher (ui_state key)
 MCP_READY = "mcp_ready"  # terminal session whose MCP server last started (ui_state key)
@@ -95,6 +98,44 @@ class CoachBackend:
         with self.connection() as conn:
             facts = load_facts(conn, user)
         return {"user": user, **diagnose(facts, max(5, min(window, 100)))}
+
+    def today(self, username: str | None) -> dict[str, Any]:
+        """Exercises from the player's own mistakes and a short summary (no engine calls)."""
+        user = self.resolve_user(username)
+        with self.connection() as conn:
+            facts = load_facts(conn, user)
+            attempts = repo.list_attempts(conn, user)
+        return {"user": user, **today(facts, date.today(), attempts)}
+
+    def answer_exercise(self, game_id: int, ply: int, move: str | None) -> dict[str, Any]:
+        """Judge an answer with Stockfish and remember it. `move` None: asked for the solution.
+
+        Only the first answer of the day counts, so trying again never hides a failure.
+        """
+        with self.connection() as conn:
+            stored = repo.get_game(conn, game_id)
+            moves = repo.get_move_analysis(conn, game_id) if stored else []
+        target = next((m for m in moves if m.ply == ply), None)
+        if stored is None or target is None:
+            raise ToolInputError(f"No existe el ejercicio {game_id}-{ply}.")
+        if chess.COLOR_NAMES[mover(target)] != stored.game.user_color:
+            raise ToolInputError("Esa jugada es del rival, no tuya.")
+        evaluation = None
+        if move is not None:
+            with self.engine_tools(game_id) as tools:
+                evaluation = tools.evaluate_move(target.fen_before, move)
+        solved = evaluation is not None and evaluation["classification"] == "ok"
+        attempt = Attempt(game_id, ply, date.today(), solved)
+        with self.connection() as conn:
+            counted = repo.record_attempt(conn, attempt, move)
+            attempts = repo.list_attempts(conn, stored.game.username)
+        review = next_review(a for a in attempts if a.key == attempt.key)
+        return {
+            "evaluation": evaluation,
+            "solved": solved,
+            "counted": counted,
+            "next_review": review.isoformat() if review else None,
+        }
 
     def show_position(
         self, fen: str, orientation: str, arrow: str | None, caption: str | None

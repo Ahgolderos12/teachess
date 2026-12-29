@@ -1,10 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
-
-import { api } from "../api";
-import type { SyncStatus } from "../types";
-
-const IDLE_POLL_MS = 60_000;
-const RUNNING_POLL_MS = 1_500;
+import { useSync } from "../sync";
 
 /** "2 h", "15 min", "unos segundos". */
 function relative(seconds: number): string {
@@ -15,43 +9,10 @@ function relative(seconds: number): string {
   return `${Math.round(abs / 86_400)} d`;
 }
 
-/** Header badge: last automatic sync with Chess.com/Lichess and a button to sync now. */
+/** Menu footer: last automatic sync with Chess.com/Lichess and a button to sync now. */
 export function SyncIndicator() {
-  const [status, setStatus] = useState<SyncStatus | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [newGames, setNewGames] = useState(0);
-
-  const refresh = useCallback(() => {
-    api
-      .sync()
-      .then((next) => {
-        setStatus((previous) => {
-          const finished =
-            previous?.job?.status === "running" && next.job && next.job.status === "done";
-          if (finished && next.job?.result?.new) setNewGames(next.job.result.new);
-          return next;
-        });
-        setError(null);
-      })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
-  }, []);
-
-  const running = status?.job?.status === "running" || status?.job?.status === "queued";
-  useEffect(() => {
-    refresh();
-    const timer = window.setInterval(refresh, running ? RUNNING_POLL_MS : IDLE_POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [refresh, running]);
-
+  const { sync: status, error, running, syncNow } = useSync();
   if (!status?.configured) return null;
-
-  const syncNow = () => {
-    setNewGames(0);
-    api
-      .syncNow()
-      .then(refresh)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
-  };
 
   const job = status.job;
   const now = Date.now() / 1000;
@@ -64,6 +25,7 @@ export function SyncIndicator() {
     title = job.error ?? title;
   } else if (job?.status === "done") {
     label = `Sincronizado hace ${relative(now - job.created_at)}`;
+    if (job.result?.new) label += ` · ${job.result.new} nueva(s)`;
   } else {
     label = "Sin sincronizar";
   }
@@ -72,13 +34,8 @@ export function SyncIndicator() {
   }
 
   return (
-    <span className="sync">
-      {newGames > 0 && (
-        <button type="button" className="link-button small" onClick={() => window.location.reload()}>
-          {newGames} partida(s) nueva(s): recargar
-        </button>
-      )}
-      <span className={`pill ${job?.status === "error" || error ? "pill-warn" : "pill-muted"}`} title={error ?? title}>
+    <div className="sync">
+      <span className={job?.status === "error" || error ? "sync-error" : undefined} title={error ?? title}>
         {running && <span className="spinner spinner-small" aria-hidden="true" />} {label}
       </span>
       <button
@@ -91,6 +48,6 @@ export function SyncIndicator() {
       >
         ↻
       </button>
-    </span>
+    </div>
   );
 }

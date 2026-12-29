@@ -8,6 +8,7 @@ from teachess.config import (
     DEFAULT_ENGINE_DEPTH,
     DEFAULT_MODEL,
     SettingsError,
+    default_workers,
     load_settings,
 )
 
@@ -66,4 +67,24 @@ def test_sync_hours(monkeypatch: pytest.MonkeyPatch, value: str, hours: float) -
 def test_invalid_sync_hours(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
     monkeypatch.setenv("TEACHESS_SYNC_HOURS", value)
     with pytest.raises(SettingsError, match="TEACHESS_SYNC_HOURS"):
+        load_settings()
+
+
+def test_analysis_workers(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TEACHESS_WORKERS", "")
+    assert load_settings().analysis_workers == default_workers()
+    monkeypatch.setenv("TEACHESS_WORKERS", "3")
+    assert load_settings().analysis_workers == 3
+
+
+@pytest.mark.parametrize(("cpus", "workers"), [(None, 1), (1, 1), (4, 2), (16, 8), (64, 8)])
+def test_default_workers(monkeypatch: pytest.MonkeyPatch, cpus: int | None, workers: int) -> None:
+    monkeypatch.setattr("teachess.config.os.cpu_count", lambda: cpus)
+    assert default_workers() == workers
+
+
+@pytest.mark.parametrize("value", ["0", "-2", "1.5", "muchos"])
+def test_invalid_workers(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    monkeypatch.setenv("TEACHESS_WORKERS", value)
+    with pytest.raises(SettingsError, match="TEACHESS_WORKERS"):
         load_settings()

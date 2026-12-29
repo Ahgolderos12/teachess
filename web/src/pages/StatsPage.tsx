@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
-import { BarList, LineChart, ResultBar, ResultLegend, StatTile } from "../components/charts";
+import { BarList, LabelBars, LineChart, ResultBar, ResultLegend, StatTile } from "../components/charts";
 import { Alert, ErrorCountBadges, Loading, ResultBadge } from "../components/common";
 import { CompareView } from "../components/CompareView";
 import { FilterBar } from "../components/FilterBar";
@@ -24,6 +24,7 @@ import {
   formatNumber,
   formatTimeControl,
   movingAverage,
+  openingName,
   PHASE_LABELS,
   PHASES,
   TERMINATION_LABELS,
@@ -31,7 +32,8 @@ import {
 } from "../format";
 import { useAsync } from "../hooks";
 import { useStatus } from "../status";
-import type { Diagnosis, Outcome, PlayerStats } from "../types";
+import { useSyncFinished } from "../sync";
+import type { Diagnosis, Outcome, PlayerStats, Today } from "../types";
 
 /** Called by a chart row to filter the page by it (clicking the active row clears it). */
 type OnFilter = (patch: Partial<StatsFilter>) => void;
@@ -59,7 +61,7 @@ export function StatsPage() {
     if (!first) {
       return (
         <section className="empty">
-          <h1>Estadísticas</h1>
+          <h1>Progreso</h1>
           <p>
             Todavía no hay partidas. <Link to="/import">Importa algunas</Link> para ver tus
             estadísticas.
@@ -72,9 +74,8 @@ export function StatsPage() {
 
   return (
     <section>
-      <div className="page-header">
-        <h1>Estadísticas de {user}</h1>
-        {status && status.users.length > 1 && (
+      {status && status.users.length > 1 && (
+        <div className="page-header">
           <label className="field-inline">
             Jugador
             <select
@@ -90,8 +91,8 @@ export function StatsPage() {
               ))}
             </select>
           </label>
-        )}
-      </div>
+        </div>
+      )}
       <StatsBody user={user} />
     </section>
   );
@@ -115,6 +116,14 @@ function StatsBody({ user }: { user: string }) {
     [user, queryB, comparing],
   );
   const diagnosis = useAsync(() => api.diagnosis(user), [user]);
+  const today = useAsync(() => api.today(user), [user]); // same window as the diagnosis
+  const [tools, setTools] = useState(() => comparing || (!isEmptyFilter(filter) && !isPreset(filter)));
+  useSyncFinished(() => {
+    stats.reload();
+    statsB.reload();
+    diagnosis.reload();
+    today.reload();
+  });
 
   const setFilter = (next: StatsFilter, prefix = "") =>
     setParams(writeFilter(params, next, prefix), { replace: false });
@@ -138,46 +147,80 @@ function StatsBody({ user }: { user: string }) {
   const options = s.options;
   const empty = s.summary.record.games === 0;
 
+  const everything = isEmptyFilter(filter) && !comparing;
+
   return (
-    <>
-      {diagnosis.data && isEmptyFilter(filter) && !comparing && (
-        <TeacherView diagnosis={diagnosis.data} />
+    <div className="progress-page">
+      {everything && diagnosis.data?.findings.length ? (
+        <Hero diagnosis={diagnosis.data} focus={today.data?.focus} />
+      ) : (
+        <h1>{everything ? "Tu progreso" : comparing ? "Comparar dos grupos" : `Tu progreso: ${groupLabel(filter)}`}</h1>
       )}
-      <div className="compare-toolbar">
+      <div className="choices" role="group" aria-label="Qué partidas contar">
+        {PRESETS.filter(([, preset]) => !preset.time_class || options.time_classes.includes(preset.time_class)).map(
+          ([label, preset]) => (
+            <button
+              key={label}
+              type="button"
+              className="choice"
+              aria-pressed={!comparing && filterQuery(preset) === query}
+              onClick={() => setParams(writeFilter(new URLSearchParams(), preset))}
+            >
+              {label}
+            </button>
+          ),
+        )}
         <button
           type="button"
-          className={`button button-small ${comparing ? "" : "button-secondary"}`}
-          onClick={() => setCompare(!comparing)}
-          aria-pressed={comparing}
+          className="choice choice-plain"
+          aria-expanded={tools}
+          onClick={() => {
+            if (tools && comparing) setCompare(false);
+            setTools(!tools);
+          }}
         >
-          {comparing ? "Dejar de comparar" : "Comparar dos grupos"}
+          {tools ? "Ocultar filtros" : "Más filtros y comparar"}
         </button>
-        <span className="muted small">Comparaciones rápidas:</span>
-        {COMPARE_PRESETS.map(([label, a, b]) => (
-          <button key={label} type="button" className="chip" onClick={() => setCompare(true, a, b)}>
-            {label}
-          </button>
-        ))}
         {stats.loading && <span className="spinner spinner-small" aria-label="Actualizando" />}
       </div>
-      <div className={comparing ? "grid-2" : ""}>
-        <FilterBar
-          filter={filter}
-          options={options}
-          onChange={(next) => setFilter(next)}
-          title={comparing ? "Grupo A" : undefined}
-          matching={s.summary.record.games}
-        />
-        {comparing && (
-          <FilterBar
-            filter={filterB}
-            options={options}
-            onChange={(next) => setFilter(next, "b_")}
-            title="Grupo B"
-            matching={statsB.data?.summary.record.games}
-          />
-        )}
-      </div>
+      {tools && (
+        <div>
+          <div className="compare-toolbar">
+            <button
+              type="button"
+              className={`button button-small ${comparing ? "" : "button-secondary"}`}
+              onClick={() => setCompare(!comparing)}
+              aria-pressed={comparing}
+            >
+              {comparing ? "Dejar de comparar" : "Comparar dos grupos"}
+            </button>
+            <span className="muted small">Comparaciones rápidas:</span>
+            {COMPARE_PRESETS.map(([label, a, b]) => (
+              <button key={label} type="button" className="chip" onClick={() => setCompare(true, a, b)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className={comparing ? "grid-2" : ""}>
+            <FilterBar
+              filter={filter}
+              options={options}
+              onChange={(next) => setFilter(next)}
+              title={comparing ? "Grupo A" : undefined}
+              matching={s.summary.record.games}
+            />
+            {comparing && (
+              <FilterBar
+                filter={filterB}
+                options={options}
+                onChange={(next) => setFilter(next, "b_")}
+                title="Grupo B"
+                matching={statsB.data?.summary.record.games}
+              />
+            )}
+          </div>
+        </div>
+      )}
       {comparing && statsB.data && (
         <CompareView a={s} b={statsB.data} labelA={groupLabel(filter)} labelB={groupLabel(filterB)} />
       )}
@@ -193,46 +236,150 @@ function StatsBody({ user }: { user: string }) {
               no en errores, tiempo ni conversión.
             </Alert>
           )}
-          <Summary stats={s} />
+          <Figures stats={s} />
           <Evolution stats={s} />
-          <Results stats={s} filter={filter} onFilter={onFilter} />
-          <Errors stats={s} />
-          <Time stats={s} />
-          <Openings stats={s} filter={filter} onFilter={onFilter} />
-          <Monthly stats={s} filter={filter} onFilter={onFilter} />
-          <GamesList stats={s} />
-          <WorstGames stats={s} />
+          <Highlights stats={s} onFilter={onFilter} />
+          <details className="all-data">
+            <summary>Ver todos los datos</summary>
+            <Summary stats={s} />
+            <Results stats={s} filter={filter} onFilter={onFilter} />
+            <Errors stats={s} />
+            <Time stats={s} />
+            <Openings stats={s} filter={filter} onFilter={onFilter} />
+            <Monthly stats={s} filter={filter} onFilter={onFilter} />
+            <GamesList stats={s} />
+            <WorstGames stats={s} />
+          </details>
         </>
       )}
-    </>
+    </div>
   );
 }
 
-function TeacherView({ diagnosis }: { diagnosis: Diagnosis }) {
-  if (!diagnosis.findings.length) return null;
+const PRESETS: [label: string, filter: StatsFilter][] = [
+  ["Todas", {}],
+  ["Últimas 20", { last: 20 }],
+  ["Rápidas", { time_class: "rapid" }],
+  ["Blitz", { time_class: "blitz" }],
+];
+
+function isPreset(filter: StatsFilter): boolean {
+  return PRESETS.some(([, preset]) => filterQuery(preset) === filterQuery(filter));
+}
+
+/** The pattern that costs the player most, next to their errors in each phase. */
+function Hero({ diagnosis, focus }: { diagnosis: Diagnosis; focus?: Today["focus"] }) {
+  const finding = diagnosis.findings[0]!;
   return (
-    <section className="card teacher-view">
-      <div className="card-header">
-        <h2>Lo que ve tu profesor</h2>
-        <Link to="/teacher" className="button button-small">
-          Empezar clase
-        </Link>
+    <section className="hero">
+      <div>
+        <h1>{finding.title}</h1>
+        <p>{finding.summary}</p>
+        <div className="exercise-actions">
+          <Link to="/" className="button">
+            Entrenar mis errores
+          </Link>
+        </div>
       </div>
-      <p className="muted small">
-        Patrones en tus últimas {diagnosis.window.games} partidas analizadas, ordenados por los
-        puntos que te han costado.
-      </p>
-      <ol className="findings">
-        {diagnosis.findings.map((f) => (
-          <li key={f.kind}>
-            <strong>{f.title}.</strong> {f.summary}{" "}
-            <span className="muted small">
-              {f.points_lost ? `(${formatNumber(f.points_lost)} puntos perdidos)` : ""}
-            </span>
-          </li>
-        ))}
-      </ol>
+      {focus && (
+        <div className="hero-panel">
+          <p>Errores serios cada 100 jugadas, últimas {focus.games} partidas</p>
+          <LabelBars
+            rows={PHASES.map((phase) => ({
+              key: PHASE_LABELS[phase],
+              value: focus.by_phase[phase].serious_per_100,
+              hot: phase === focus.phase,
+            }))}
+          />
+        </div>
+      )}
     </section>
+  );
+}
+
+function Figures({ stats }: { stats: PlayerStats }) {
+  const { record, ratings } = stats.summary;
+  const { conversion } = stats;
+  const pct = (value: number | null) => (value === null ? "—" : `${formatNumber(value, 0)} %`);
+  const rating = ratings[0];
+  const figures: [value: string, label: string][] = [
+    [pct(record.score_pct), `de los puntos en ${record.games} ${record.games === 1 ? "partida" : "partidas"}`],
+  ];
+  if (rating) {
+    const name = (TIME_CLASS_LABELS[rating.time_class] ?? rating.time_class).toLowerCase();
+    figures.push([String(rating.latest), `ELO en ${name}, máximo ${rating.peak}`]);
+  }
+  figures.push([pct(conversion.conversion_pct), "de partidas ganadoras que ganas"]);
+  figures.push([pct(conversion.save_pct), "de partidas perdidas que salvas"]);
+  return (
+    <div className="figures">
+      {figures.map(([value, label]) => (
+        <div key={label}>
+          <div className="figure-value">{value}</div>
+          <div className="muted">{label}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const MIN_GAMES = 5; // fewer games say nothing about a habit
+const MIN_MOVES = 50;
+const TOP_OPENINGS = 5;
+
+/** Marks the lowest (or highest) row in red, only among rows with enough data. */
+function markWorst<T extends { key: string; value: number | null; enough: boolean }>(
+  rows: T[],
+  worst: "low" | "high",
+): (T & { hot: boolean })[] {
+  const values = rows.filter((r) => r.enough && r.value !== null).map((r) => r.value!);
+  const target = worst === "low" ? Math.min(...values) : Math.max(...values);
+  const differs = new Set(values).size > 1;
+  return rows.map((r) => ({ ...r, hot: differs && r.enough && r.value === target }));
+}
+
+function Highlights({ stats, onFilter }: { stats: PlayerStats; onFilter: OnFilter }) {
+  const pct = (value: number) => `${formatNumber(value)} %`;
+  const hours = stats.results.by_time_of_day
+    .filter((r) => r.games > 0)
+    .map((r) => ({
+      key: r.key,
+      value: r.score_pct,
+      enough: r.games >= MIN_GAMES,
+      onSelect: () => onFilter({ day_block: r.value }),
+    }));
+  const thinking = stats.time.think_time
+    .filter((r) => r.moves > 0)
+    .map((r) => ({ key: r.key, value: r.serious_pct, enough: r.moves >= MIN_MOVES }));
+  const openings = [...stats.openings]
+    .sort((a, b) => b.games - a.games)
+    .slice(0, TOP_OPENINGS)
+    .map((o) => ({
+      key: `${openingName(o.opening)}, ${COLOR_LABELS[o.color].toLowerCase()}`,
+      value: o.score_pct,
+      enough: o.games >= MIN_GAMES,
+      onSelect: () => onFilter({ opening: o.opening, color: o.color }),
+    }));
+  return (
+    <div className="columns-3">
+      <section className="ruled">
+        <h2>Según la hora</h2>
+        <p className="muted">Puntos que consigues</p>
+        <LabelBars rows={markWorst(hours, "low")} format={pct} max={100} />
+      </section>
+      {thinking.length > 0 && (
+        <section className="ruled">
+          <h2>Según lo que piensas</h2>
+          <p className="muted">Jugadas con error serio</p>
+          <LabelBars rows={markWorst(thinking, "high")} format={pct} />
+        </section>
+      )}
+      <section className="ruled">
+        <h2>Tus aperturas más jugadas</h2>
+        <p className="muted">Puntos que consigues</p>
+        <LabelBars rows={markWorst(openings, "low")} format={pct} max={100} />
+      </section>
+    </div>
   );
 }
 
@@ -282,8 +429,8 @@ function Evolution({ stats }: { stats: PlayerStats }) {
   const analysed = stats.timeline.filter((p) => p.accuracy !== null);
   const accuracy = analysed.map((p) => p.accuracy);
   return (
-    <div className="grid-2">
-      <section className="card">
+    <div className="columns-2">
+      <section className="ruled">
         <div className="card-header">
           <h2>Evolución del ELO</h2>
           {classes.length > 1 && (
@@ -313,7 +460,7 @@ function Evolution({ stats }: { stats: PlayerStats }) {
           }))}
         />
       </section>
-      <section className="card">
+      <section className="ruled">
         <h2>Precisión por partida</h2>
         <LineChart
           ariaLabel="Precisión por partida, con media móvil de 10 partidas"

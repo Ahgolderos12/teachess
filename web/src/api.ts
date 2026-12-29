@@ -3,6 +3,7 @@ import type {
   CoachEvent,
   Color,
   Diagnosis,
+  ExerciseAnswer,
   GameDetail,
   GameRow,
   ImportResult,
@@ -16,6 +17,7 @@ import type {
   SyncStatus,
   TeacherBoard,
   TeacherInfo,
+  Today,
 } from "./types";
 
 export class ApiError extends Error {
@@ -71,6 +73,7 @@ export const api = {
     request<PlayerStats>(`/api/users/${encodeURIComponent(user)}/stats${query ? `?${query}` : ""}`),
   diagnosis: (user: string, window = 20) =>
     request<Diagnosis>(`/api/users/${encodeURIComponent(user)}/diagnosis?window=${window}`),
+  today: (user: string) => request<Today>(`/api/users/${encodeURIComponent(user)}/today`),
   sync: () => request<SyncStatus>("/api/sync"),
   teacher: () => request<TeacherInfo>("/api/teacher"),
   teacherBoard: () =>
@@ -91,6 +94,9 @@ export const api = {
     post<PositionEvaluation>("/api/engine/evaluate", { fen, game_id: gameId ?? null }),
   evaluateMove: (fen: string, move: string, gameId?: number) =>
     post<MoveEvaluation>("/api/engine/move", { fen, move, game_id: gameId ?? null }),
+  /** `move` null: the player asked for the solution. */
+  answerExercise: (gameId: number, ply: number, move: string | null) =>
+    post<ExerciseAnswer>("/api/exercises/answers", { game_id: gameId, ply, move }),
   createCoachSession: (gameId: number) =>
     post<{ session_id: string }>("/api/coach/sessions", { game_id: gameId }),
 };
