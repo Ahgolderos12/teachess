@@ -1,8 +1,9 @@
 """Thread-safe access to games and Stockfish for long-lived servers (MCP, web API).
 
 Servers run handlers in worker threads, so every call opens its own SQLite connection and
-all engine calls go through one Stockfish process guarded by a lock. Stockfish is started
-on first use and kept open until `close()`.
+all engine calls go through a Stockfish process guarded by a lock. A second process gives the
+quick answers of the explorer, so they never wait for a deep one. Both are started on first
+use and kept open until `close()`.
 """
 
 import sqlite3
@@ -33,7 +34,7 @@ from teachess.coach.tools import (
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.analysis import PersistentCacheEngine
-from teachess.engine.models import Engine, MoveAnalysis, PositionEval
+from teachess.engine.models import QUICK_DEPTH, Engine, MoveAnalysis, PositionEval
 from teachess.engine.scoring import accuracy
 from teachess.memory.models import MAX_THOUGHT
 from teachess.memory.profile import SUPPOSITION_KINDS, player_memory
@@ -60,15 +61,12 @@ class CoachBackend:
     ):
         self._db_path = db_path
         self._depth = depth  # default depth when no game is involved (TEACHESS_DEPTH)
-        self._open_engine = open_engine
-        self._lock = threading.Lock()
-        self._stack = ExitStack()
-        self._engine: Engine | None = None
+        self._deep = _SharedEngine(open_engine)
+        self._quick = _SharedEngine(open_engine)
 
     def close(self) -> None:
-        with self._lock:
-            self._stack.close()
-            self._engine = None
+        self._deep.close()
+        self._quick.close()
 
     @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:
@@ -345,21 +343,16 @@ class CoachBackend:
 
     # --- engine ------------------------------------------------------------------
 
-    def analyse(self, board: chess.Board, depth: int) -> PositionEval:
-        """Evaluate with the shared Stockfish, through the persistent (FEN, depth) cache."""
-        with self.connection() as conn:
-            return PersistentCacheEngine(_LockedEngine(self), conn).analyse(board, depth)
-
     @contextmanager
-    def engine_tools(self, game_id: int | None = None) -> Iterator[EngineTools]:
+    def engine_tools(
+        self, game_id: int | None = None, *, quick: bool = False
+    ) -> Iterator[EngineTools]:
+        """`quick`: a shallow first answer, as in the quick pass of the analysis."""
         depth = self.depth_for(game_id)
-        yield EngineTools(BackendEngine(self), depth)
-
-    def _shared_engine(self) -> Engine:
-        """Start Stockfish if needed. Must be called with the lock held."""
-        if self._engine is None:
-            self._engine = self._stack.enter_context(self._open_engine())
-        return self._engine
+        if quick:
+            yield EngineTools(BackendEngine(self, self._quick), min(QUICK_DEPTH, depth))
+        else:
+            yield EngineTools(BackendEngine(self, self._deep), depth)
 
 
 def _is_own(stored: StoredGame, move: MoveAnalysis) -> bool:
@@ -371,20 +364,34 @@ def _require_own(stored: StoredGame, move: MoveAnalysis) -> None:
         raise ToolInputError("Esa jugada es del rival, no tuya.")
 
 
-class _LockedEngine:
-    def __init__(self, backend: CoachBackend):
-        self._backend = backend
+class _SharedEngine:
+    """One Stockfish process, started when first needed and used by one thread at a time."""
+
+    def __init__(self, open_engine: Callable[[], AbstractContextManager[Engine]]):
+        self._open_engine = open_engine
+        self._lock = threading.Lock()
+        self._stack = ExitStack()
+        self._engine: Engine | None = None
 
     def analyse(self, board: chess.Board, depth: int) -> PositionEval:
-        with self._backend._lock:
-            return self._backend._shared_engine().analyse(board, depth)
+        with self._lock:
+            if self._engine is None:
+                self._engine = self._stack.enter_context(self._open_engine())
+            return self._engine.analyse(board, depth)
+
+    def close(self) -> None:
+        with self._lock:
+            self._stack.close()
+            self._engine = None
 
 
 class BackendEngine:
-    """Engine protocol over a CoachBackend: safe to call from any thread."""
+    """A shared Stockfish behind the persistent (FEN, depth) cache: safe from any thread."""
 
-    def __init__(self, backend: CoachBackend):
+    def __init__(self, backend: CoachBackend, engine: _SharedEngine | None = None):
         self._backend = backend
+        self._engine = engine or backend._deep
 
     def analyse(self, board: chess.Board, depth: int) -> PositionEval:
-        return self._backend.analyse(board, depth)
+        with self._backend.connection() as conn:
+            return PersistentCacheEngine(self._engine, conn).analyse(board, depth)

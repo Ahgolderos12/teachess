@@ -1,10 +1,10 @@
 import { Chess } from "chess.js";
-import { type CSSProperties, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Arrow } from "react-chessboard";
 import { Link } from "react-router-dom";
 
 import { api } from "../api";
-import { formatDay, sideToMove, standing, uciSquares } from "../format";
+import { formatDay, standing, uciSquares } from "../format";
 import { firstView, type JudgedMove, PLAYED_ARROW, showMove, triedMove, type View } from "../marks";
 import { useStatus } from "../status";
 import { useTeacherExercise } from "../teacher";
@@ -14,11 +14,6 @@ import { BoardViews } from "./BoardViews";
 import { LevelTag } from "./LevelTag";
 import { ExplanationText, Moves } from "./Moves";
 import { ThoughtForm } from "./ThoughtForm";
-
-const SELECTED: CSSProperties = { boxShadow: "inset 0 0 0 4px #fccb43" };
-const TARGET: CSSProperties = {
-  backgroundImage: "radial-gradient(circle, rgba(23, 32, 28, 0.35) 18%, transparent 20%)",
-};
 
 interface Attempt {
   san: string;
@@ -49,8 +44,12 @@ export function ExerciseCard({
   const [thinking, setThinking] = useState(exercise.thought === null); // first step: ask why
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [solutionShown, setSolutionShown] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [view, setView] = useState<View | null>(null); // null: the first one of each step
+  const [view, setViewOnly] = useState<View | null>(null); // null: the first one of each step
+  const [line, setLine] = useState<number | null>(null); // moves of the explanation on the board
+  const setView = (next: View | null) => {
+    setLine(null);
+    setViewOnly(next);
+  };
   const [error, setError] = useState<string | null>(null);
   const [nextReview, setNextReview] = useState<string | null>(null);
   const request = useRef(0);
@@ -59,7 +58,6 @@ export function ExerciseCard({
   const solved = result !== null && (result.is_best || result.classification === "ok");
   const finished = solved || solutionShown;
   useTeacherExercise(exercise.game_id, exercise.ply, !finished);
-  const turn = sideToMove(exercise.fen);
 
   // The board explains the answer just given or, before and after it, the mistake of the game.
   const shown = useMemo(() => {
@@ -68,12 +66,12 @@ export function ExerciseCard({
       const tried = triedMove(exercise.fen, attempt.san, attempt.result);
       // A reason that names the best move waits for the solution, like in the text.
       const explanation = tried.explanation?.reveals_best ? null : tried.explanation;
-      return showMove({ ...tried, explanation }, view ?? firstView(explanation));
+      return showMove({ ...tried, explanation }, view ?? firstView(explanation), line);
     }
     // The board keeps the answer, with what it creates.
     const created = attempt?.result?.created;
-    return showMove({ ...gameMistake(exercise), created }, view ?? (solutionShown ? "best" : "game"));
-  }, [exercise, attempt, solved, solutionShown, view]);
+    return showMove({ ...gameMistake(exercise), created }, view ?? (solutionShown ? "best" : "game"), line);
+  }, [exercise, attempt, solved, solutionShown, view, line]);
   const explaining = shown !== null && shown.view !== "game";
   const canMove =
     Boolean(status?.stockfish) && !thinking && !attempt && !solutionShown && !explaining;
@@ -83,7 +81,6 @@ export function ExerciseCard({
     setView(null);
     setAttempt(null);
     setSolutionShown(false);
-    setSelected(null);
     setError(null);
   };
 
@@ -112,15 +109,12 @@ export function ExerciseCard({
   const changeView = (next: View) => {
     const reveals = next === "best" || (next === "why" && !attempt && exercise.explanation?.reveals_best);
     if (!finished && reveals) showSolution(next);
-    else {
-      setSelected(null);
-      setView(next);
-    }
+    else setView(next);
   };
 
   /** Plays the move and asks Stockfish; false if it is illegal. */
-  const play = (from: string, to: string | null): boolean => {
-    if (!canMove || !to) return false;
+  const play = (from: string, to: string): boolean => {
+    if (!canMove) return false;
     const chess = new Chess(exercise.fen);
     let played;
     try {
@@ -129,7 +123,6 @@ export function ExerciseCard({
       return false;
     }
     const id = ++request.current;
-    setSelected(null);
     setView(null);
     setError(null);
     setAttempt({ san: played.san, uci: played.lan, fen: chess.fen(), result: null });
@@ -146,20 +139,6 @@ export function ExerciseCard({
       });
     return true;
   };
-
-  /** Click (or tap) a piece and then its destination, as an alternative to dragging. */
-  const onSquareClick = ({ piece, square }: { piece: { pieceType: string } | null; square: string }) => {
-    if (!canMove) return;
-    if (piece?.pieceType[0] === turn) setSelected(square === selected ? null : square);
-    else if (selected && !play(selected, square)) setSelected(null);
-  };
-
-  const squareStyles = useMemo(() => {
-    if (explaining) return shown.squareStyles;
-    if (!selected) return shown?.squareStyles ?? {};
-    const moves = new Chess(exercise.fen).moves({ verbose: true }).filter((m) => m.from === selected);
-    return { [selected]: SELECTED, ...Object.fromEntries(moves.map((m) => [m.to, TARGET])) };
-  }, [exercise.fen, selected, explaining, shown]);
 
   const arrows = useMemo<Arrow[]>(() => {
     if (!thinking || explaining) return shown?.arrows ?? [];
@@ -180,26 +159,18 @@ export function ExerciseCard({
             position: explaining ? shown.fen : (attempt?.fen ?? exercise.fen),
             boardOrientation: exercise.color,
             arrows,
-            squareStyles,
-            allowDragging: canMove,
-            canDragPiece: ({ piece }) => piece.pieceType[0] === turn,
-            onPieceDrop: ({ sourceSquare, targetSquare }) => play(sourceSquare, targetSquare),
-            onSquareClick,
+            squareStyles: shown?.squareStyles ?? {},
             animationDurationInMs: 180,
           }}
+          onMove={canMove ? play : undefined}
         />
         <div className="board-views">
           <BoardViews
             shown={shown}
             onChange={changeView}
+            onStep={setLine}
             bestTitle={finished ? undefined : "Enseña la mejor jugada y da el ejercicio por visto"}
           />
-          {shown?.view === "why" && shown.position !== "before" && (!attempt || solved || shown.path) && (
-            <span className="muted">
-              En el tablero, tras{" "}
-              <Moves text={shown.path || exercise.played_san} color={exercise.color} />
-            </span>
-          )}
         </div>
         {!finished && !attempt && shown?.view === "why" && exercise.explanation && (
           <p className="board-reason">

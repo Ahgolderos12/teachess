@@ -294,7 +294,16 @@ class EngineTools:
             "classification": classify(drop),
             "badge": move_badge(board_before, move, before, after, drop),
             "explanation": explanation.to_dict(marks=marks) if explanation else None,
-            **({"created": created.to_dict() if created else None} if marks else {}),
+            **(
+                {
+                    "created": created.to_dict() if created else None,
+                    "white_win_pct_before": round(win_percent(before), 1),
+                    "white_win_pct_after": round(win_percent(after), 1),
+                    "best_move_uci": before.best_move if best_san else None,
+                }
+                if marks
+                else {}
+            ),
             "fen_after": board.fen(),
             "best_reply_line": line_san(board.fen(), after.pv, MAX_LINE_PLIES),
             "material_before": material(board_before),

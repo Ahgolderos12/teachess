@@ -2064,6 +2064,8 @@ textarea {
   gap: 0.35rem;
 }
 
+.icon-button[aria-pressed="true"],
+.icon-button[aria-pressed="true"]:hover,
 .view-button[aria-pressed="true"],
 .view-button[aria-pressed="true"]:hover {
   border-color: var(--highlight);
@@ -2434,6 +2436,7 @@ textarea {
 
 .board-frame {
   position: relative;
+  isolation: isolate; /* its arrows stay below the menu of the phone */
 }
 
 .board-badge {
@@ -2450,16 +2453,122 @@ textarea {
   height: auto;
 }
 
-.explorer-header {
+/* Moves of an explanation, under the buttons that open it. */
+.line-steps {
+  flex: 1 0 100%;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  gap: 0.35rem;
 }
 
-.explorer-header h2 {
+.line-moves {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.line-move,
+.variation .move-cell {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.15rem 0.4rem;
+}
+
+.line-move {
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.line-move:hover {
+  background: var(--surface-2);
+}
+
+.line-move[aria-current] {
+  background: #fccb43;
+  font-weight: 700;
+}
+
+.arrow-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Moves tried on the board, under the move of the game they replace. */
+.variation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 2px 0 4px 1.2rem;
+  padding: 2px 0 2px 0.4rem;
+  border-left: 3px solid #fccb43;
+  background: var(--surface-2);
+}
+
+.variation-remove {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0.2rem 0.5rem;
+  cursor: pointer;
+}
+
+.variation-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 8px;
+}
+
+.variation-bar p {
   margin: 0;
+  min-height: 2.6em; /* the answer does not push the page when it arrives */
+  font-size: 0.9rem;
+}
+
+.variation-bar .button {
+  flex: none;
+}
+
+/* Stockfish has not answered yet. */
+.badge-wait {
+  flex: none;
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid rgba(23, 32, 28, 0.25);
+  border-top-color: #fccb43;
+  animation: spin 0.8s linear infinite;
+}
+
+.board-badge .badge-wait {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  background: #fff;
+}
+
+.eval-bar-waiting {
+  animation: eval-wait 1s ease-in-out infinite alternate;
+}
+
+@keyframes eval-wait {
+  to {
+    opacity: 0.45;
+  }
 }
 
 .analyse-banner .alert {
