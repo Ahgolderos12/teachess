@@ -40,6 +40,12 @@ export const BADGES: Record<Badge, BadgeInfo> = {
     color: "#7a955f",
     path: "M6.5 12.5l3.7 3.7 7.3-8",
   },
+  book: {
+    label: "De libro",
+    meaning: "Una jugada de apertura conocida.",
+    color: "#8a6a4a",
+    path: "M12 8c-1.6-1.3-3.6-1.6-6-1.5v9.5c2.4-.1 4.4.2 6 1.5 1.6-1.3 3.6-1.6 6-1.5V6.5c-2.4-.1-4.4.2-6 1.5zM12 8v9.5",
+  },
   forced: {
     label: "Forzada",
     meaning: "Era la única jugada legal.",

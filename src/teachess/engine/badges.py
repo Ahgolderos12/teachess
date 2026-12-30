@@ -2,13 +2,15 @@
 
 Badges add nuance to `Classification`, they never contradict it: the three error badges are the
 same classes, "miss" is an error made right after the opponent's own error, and the rest split
-the moves classified as "ok". Nothing here calls the engine.
+the moves classified as "ok". A known opening move that is not an error is "book", however good
+it is. Nothing here calls the engine.
 """
 
 from typing import Literal
 
 import chess
 
+from teachess.engine.book import is_book_move
 from teachess.engine.models import MoveAnalysis, PositionEval
 from teachess.engine.scoring import MISTAKE_WIN, classify, win_percent
 
@@ -18,6 +20,7 @@ Badge = Literal[
     "best",
     "excellent",
     "good",
+    "book",
     "forced",
     "inaccuracy",
     "mistake",
@@ -75,6 +78,8 @@ def move_badge(
 
     if _after(board, move).is_checkmate():
         return "best"
+    if is_book_move(board, move):
+        return "book"
     is_best = move.uci() == before.best_move
     if (
         (is_best or loss < EXCELLENT_WIN)

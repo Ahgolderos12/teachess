@@ -5,7 +5,7 @@
 ## Dónde estamos
 
 - **Todo está en `main`**: Fase 1, Fase 2 (coach por MCP y por API), aplicación web (`uv run teachess serve`, ver `docs/WEB_PLAN.md`) y Teacher.
-- 187 tests de backend pasan (8 se saltan en Windows) y 22 de frontend, igual que `ruff` y la compilación web (2026-12-30). En Windows `mypy` da 9 errores en `api/terminal.py`, que usa funciones solo de macOS/Linux.
+- 308 tests de backend pasan (en Linux, 4 omitidos) y 26 de frontend, igual que `ruff` y la compilación web (2026-12-30). En Windows `mypy` da 9 errores en `api/terminal.py`, que usa funciones solo de macOS/Linux.
 - **Clasificación por probabilidad de victoria implementada** (2026-11-25). La base local se migró a la versión 2 del esquema: con tus 10 partidas, errores graves 19 → 7, errores 56 → 9, imprecisiones 33 → 27 (igual que la simulación). Un `analyze --reanalyze --depth 14` desde caché da exactamente lo mismo que la migración.
 - Probado de punta a punta con Stockfish real usando un archivo PGN local.
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
@@ -26,12 +26,22 @@
 
 Cuatro hilos, cada uno con su rama y su PR. La lista viva está en la página «Teachess» de Notion.
 
-1. **[Hecho el 2026-12-30, en su rama, pendiente de fusionar]** **Pantalla de análisis y Partidas** (`web/src/pages/GamePage.tsx`, `GamesPage.tsx`): quitar el bloque de texto de la jugada (quita sitio a la lista de jugadas y explica poco); llevar la probabilidad de ganar a otro sitio; botón «Mejor» que señale la mejor jugada en el tablero, como en Chess.com; frase resumen de la partida (error decisivo y precisión frente a la media del jugador); «Practicar esta partida»; buscar y ordenar por rival, apertura, precisión o ELO. Decisiones en `CLAUDE.md`. Falta que el usuario lo pruebe y diga si la probabilidad de ganar está bien en la franja junto al tablero.
+1. **[Hecho el 2026-12-30, en la PR #6]** **Pantalla de análisis y Partidas** (`web/src/pages/GamePage.tsx`, `GamesPage.tsx`): quitar el bloque de texto de la jugada (quita sitio a la lista de jugadas y explica poco); llevar la probabilidad de ganar a otro sitio; botón «Mejor» que señale la mejor jugada en el tablero, como en Chess.com; frase resumen de la partida (error decisivo y precisión frente a la media del jugador); «Practicar esta partida»; buscar y ordenar por rival, apertura, precisión o ELO. Decisiones en `CLAUDE.md`. Falta que el usuario lo pruebe y diga si la probabilidad de ganar está bien en la franja junto al tablero.
 2. **Analizador** (`engine/`): más motivos (clavadas, descubiertas, peones débiles, cambios malos) y datos para dibujarlos en el tablero, como en Chessigma; libro de aperturas con la jugada en que se sale; doble comprobación de las jugadas dudosas; errores al nivel del jugador (método por aprobar).
+   **[Hecho el 2026-12-30, en la PR #6]**: ver «Analizador» abajo.
 3. **Teacher**: presente desde Hoy, con icono propio y minimizable a un botón en todas las pantallas; integrado por API para cualquiera que abra la web (sustituye a la terminal); «¿Qué estabas pensando?» con memoria.
 4. **Nube y amigos**: publicar la web, una cuenta por persona con los datos separados, y un botón de opiniones.
 
 El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos archivos), y abrir el Teacher a los amigos necesita antes las cuentas del hilo 4 para limitar el gasto. Por decidir: cómo se paga la IA y dónde se publica.
+
+## Analizador (hilo 2)
+
+- [x] Más motivos en las explicaciones. En las 50 partidas reales, la frase genérica pasa de 94 a 55 de 370 fallos; en tus fallos, de 46 a 30 de 183, y en tus errores de 20 puntos o más, de 7 a 6 de 84.
+- [x] Datos de dibujo en `explanation.marks` y sus tipos en `web/src/types.ts`.
+- [x] Libro de aperturas, insignia «De libro» y jugada en que se sale (`book` en `GET /api/games/{id}`).
+- [x] Repaso de jugadas dudosas: medido y descartado (cifras en `CLAUDE.md`).
+- [ ] Pintar en el tablero los `marks` y enseñar la salida del libro (ya se puede: los hilos 1 y 2 están juntos).
+- [ ] «Errores a tu nivel»: propuesta pendiente de que el usuario la apruebe.
 
 ## Puesta en marcha en otro equipo
 

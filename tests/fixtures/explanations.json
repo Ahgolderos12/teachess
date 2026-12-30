@@ -1,0 +1,801 @@
+[
+ {
+  "fen": "r3kbnr/pp1n1ppp/1qp1p1b1/3pP3/3P2PP/2N2N2/PPP2P2/R1BQKB1R b KQkq - 0 8",
+  "move": "h7h6",
+  "best": {
+   "cp": -112,
+   "mate": null,
+   "pv": "h7h5 g4g5 f8b4 f1d3 g8e7 e1g1 g6d3 d1d3 b4c3 b2c3 c6c5 a2a4 a8c8 c1a3 e8g8 f1b1 b6c7 a4a5 b7b6 a5b6 a7b6"
+  },
+  "reply": {
+   "cp": 21,
+   "mate": null,
+   "pv": "h4h5 g6e4 h1h3 e8c8 a2a4 a7a5 c3e2 c6c5 e2c3 g8e7 c3b5 e7c6 c2c3 f8e7 c1e3 c8b8 f3d2 e4h7 d2b3"
+  },
+  "loss": 12.1,
+  "reason": "positional",
+  "text": "No pierde material a corto plazo, pero empeora la posición."
+ },
+ {
+  "fen": "r1bqk1nr/pppp1ppp/8/1B2b3/3pP3/1P6/PBPP1PPP/RN1Q1RK1 b kq - 2 7",
+  "move": "g8e7",
+  "best": {
+   "cp": 126,
+   "mate": null,
+   "pv": "a7a6 f2f4 e5f6 b5d3 d7d6 d1f3 c8e6 b1a3 g8e7 c2c3 d4c3 d2c3 e7c6 a3c2 h7h5 a1e1 e6g4 f3f2 f6h4 g2g3 h4f6 e4e5 f6e7"
+  },
+  "reply": {
+   "cp": 306,
+   "mate": null,
+   "pv": "f2f4 e5d6 b2d4 e8g8 b1c3 d6b4 a2a3 b4a5 d1h5 c7c6 b5d3 d7d5 e4d5 g7g6 h5g5 a5b6 d4b6 a7b6 a1e1"
+  },
+  "loss": 14.1,
+  "reason": "loses_material",
+  "text": "Permite f4, y en 2 jugadas cae el peón de d4."
+ },
+ {
+  "fen": "5r1k/p1p1Npbp/p5p1/4P3/8/5N2/PPP2PnP/2KR4 b - - 0 16",
+  "move": "f8e8",
+  "best": {
+   "cp": 33,
+   "mate": null,
+   "pv": "f7f6 d1d7 g7h6 c1d1 f6e5 f3e5 f8f2 d7d8 h6f8 e7d5 f2f5 c2c4 g2f4 d5c7 h8g7 d8d7 g7g8 e5c6 a6a5 b2b3 h7h5 c6a7"
+  },
+  "reply": {
+   "cp": 248,
+   "mate": null,
+   "pv": "d1d7 f7f6 e7d5 f6e5 f3g5 h7h6 g5e4 e8f8 d5c7 f8f4 f2f3 f4f3 c7e8 f3f1 c1d2 f1f4 d7g7 f4e4 g7g6 e4d4 d2c3 g2e3 g6h6 h8g8 h6a6 g8f7 e8d6 f7e7 d6b5"
+  },
+  "loss": 18.3,
+  "reason": "missed_material",
+  "text": "f6 ganaba el peón de f2 en 4 jugadas."
+ },
+ {
+  "fen": "r1b3k1/pp2b1pp/1n3r2/3qp3/P2pN3/1P1Q1N2/1B3PPP/R4RK1 b - - 1 18",
+  "move": "f6f7",
+  "best": {
+   "cp": -331,
+   "mate": null,
+   "pv": "f6g6 e4g3 c8g4 f3d2 g4d7 f2f3 e7g5 d2e4 g5e3 g1h1 d5f7 b2c1 b6d5 c1e3 d5e3 f1e1 a8c8 a1c1 g6c6 c1c6 c8c6 g3f1 e3f1"
+  },
+  "reply": {
+   "cp": -181,
+   "mate": null,
+   "pv": "d3b5 d5b5 a4b5 c8f5 f3e5 f5e4 e5f7 g8f7 b2d4 b6d5 a1a7 a8a7 d4a7 d5c3 f1e1 e7f6 a7c5 e4d5 b5b6 d5b3 f2f3 b3d5 c5e3"
+  },
+  "loss": 11.1,
+  "reason": "allows_defender_removal",
+  "text": "Permite Qb5 y, después, eliminar al defensor: axb5 quita la dama de b5, que defendía el peón de e5."
+ },
+ {
+  "fen": "2k2r1r/7p/4pqp1/pb1ppn2/1npP4/BPQ4N/P2RBPPP/1R4K1 b - - 4 25",
+  "move": "f5d4",
+  "best": {
+   "cp": -65,
+   "mate": null,
+   "pv": "e5d4 c3c1 c4c3 e2b5 g6g5 f2f3 e6e5 h3f2 f6b6 a3b4 a5b4 b5d3 c8b8 d2e2 f5e3 c1e1 g5g4 f2g4 e3g4 f3g4 e5e4 e1g3 b8b7"
+  },
+  "reply": {
+   "cp": 522,
+   "mate": null,
+   "pv": "b3c4 d4e2 d2e2 d5d4 c3b3 b5c6 a3b4 a5b4 b3b4 c8d7 b4c5 e5e4 c5a7 d7d6 h3g5 h7h6 c4c5 d6e5 g5e4 c6e4 f2f3 e5f5 e2e4 f8a8 a7d7 a8d8 d7b7"
+  },
+  "loss": 43.2,
+  "reason": "leaves_piece",
+  "text": "Deja a tiro el peón de c4: cae con bxc4."
+ },
+ {
+  "fen": "r1bqkb1r/ppn2ppp/5n2/1PpPN3/2B1P3/P1N5/5PPP/R1BQK2R b KQkq - 0 11",
+  "move": "d8e7",
+  "best": {
+   "cp": 419,
+   "mate": null,
+   "pv": "f8d6 e5d3 e8g8 e1g1 f8e8 f1e1 f6d7 c3a4 d7e5 d3e5 d6e5 c1b2 e5b2 a4b2 b7b6 d5d6 c7e6 d1d5 a8b8 h2h3"
+  },
+  "reply": {
+   "cp": 739,
+   "mate": null,
+   "pv": "c1f4 e7d6 e5d3 d6d8 e1g1 f8e7 a3a4 e8g8 h2h3 c7e8"
+  },
+  "loss": 11.4,
+  "reason": "missed_tempo",
+  "text": "Bd6 ganaba tiempo: atacaba al caballo de e5, que tenía que moverse."
+ },
+ {
+  "fen": "rnbqk2r/ppppppbp/5np1/8/3PP3/2N5/PPP2PPP/R1BQKBNR w KQkq - 1 4",
+  "move": "c1e3",
+  "best": {
+   "cp": 173,
+   "mate": null,
+   "pv": "e4e5 f6g8 c1f4 d7d5 d1d2 b7b6 e1c1 e7e6 h2h4 h7h6 g2g4 g8e7"
+  },
+  "reply": {
+   "cp": 53,
+   "mate": null,
+   "pv": "d7d5 e4e5 f6g4 e3f4 f7f6 f1e2 f6e5 d4e5 g4e5 d1d5 b8c6 e1c1 d8d5 c3d5 e8g8 a2a3 e5g4"
+  },
+  "loss": 10.5,
+  "reason": "missed_tempo",
+  "text": "e5 ganaba tiempo: atacaba al caballo de f6, que tenía que moverse."
+ },
+ {
+  "fen": "3R4/p1N2pkp/6p1/p7/5n2/P7/1PP1rP1P/1K6 w - - 5 23",
+  "move": "c7b5",
+  "best": {
+   "cp": 11,
+   "mate": null,
+   "pv": "c2c4 a5a4 c4c5 e2e1 b1a2 e1c1 d8d4 c1c5 c7e8 g7f8 d4f4 f8e8 f4a4 a7a5 a4f4 e8e7 a2b3"
+  },
+  "reply": {
+   "cp": -189,
+   "mate": null,
+   "pv": "e2f2 b5d6 g6g5 d8d7 f2h2 d7a7 h7h5 b2b4 a5b4 a3b4 h2d2 a7d7 d2d1 b1b2 g7g6 b4b5 f4e6 b5b6"
+  },
+  "loss": 17.7,
+  "reason": "ignores_threat",
+  "text": "No atiende la amenaza sobre el peón de f2: cae con Rxf2."
+ },
+ {
+  "fen": "5rk1/6p1/4p2p/5q2/3P4/8/4QP2/1R2K3 w - - 0 45",
+  "move": "b1b6",
+  "best": {
+   "cp": -386,
+   "mate": null,
+   "pv": "b1a1 f5d5 a1a6 d5h1 e1d2 h1g1 e2e6 g8h8 d2c3 g1c1 c3b4 c1d2 b4c5 d2c2 c5b5 c2d3 b5c5 h8h7 a6d6 f8f2 c5b6 f2f6 e6d5 f6f5 d5e6 d3b5 b6c7 b5a5 c7b7"
+  },
+  "reply": {
+   "cp": -910,
+   "mate": null,
+   "pv": "f5a5 e1f1 a5b6 e2e4 f8f5 f1g2 g8f8 f2f3 b6b2 g2f1 f8f7 e4e3 b2b1 f1f2"
+  },
+  "loss": 16.1,
+  "reason": "allows_fork",
+  "text": "Permite un ataque doble: Qa5+ amenaza al rey y a la torre de b6."
+ },
+ {
+  "fen": "r2qk1nr/ppp2ppp/2n1p3/3p3b/1b1PP3/2N2N1P/PPP2PP1/R1BQKB1R w KQkq - 1 7",
+  "move": "a2a3",
+  "best": {
+   "cp": -54,
+   "mate": null,
+   "pv": "e4e5 h5f3 g2f3 g8e7 a2a3 b4a5 c1e3 e7f5 d1d2 a7a6 e1c1 b7b5 d2d3 b5b4 c3a2 e8g8 h3h4 a8b8 f3f4"
+  },
+  "reply": {
+   "cp": -199,
+   "mate": null,
+   "pv": "d5e4 a3b4 e4f3 g2g4 h5g6 f1b5 g8e7 c1g5 f7f6 g5e3 e8g8 b5c4 c6b4 c4e6 g6f7 e6f7 f8f7 d1d2 a7a5 e1c1 c7c5"
+  },
+  "loss": 12.6,
+  "reason": "leaves_piece",
+  "text": "Deja a tiro el peón de e4: cae con dxe4, y el caballo de c3 no puede recapturar porque está clavado contra el rey."
+ },
+ {
+  "fen": "rn3rk1/pp1bb1pp/1qn2p2/3pp3/2pP1P2/2N1P1P1/PPP2KBP/R1BQ1R2 w - - 0 15",
+  "move": "c3a4",
+  "best": {
+   "cp": -296,
+   "mate": null,
+   "pv": "c3d5 b6d8 b2b3 e5d4 e3d4 f8e8 c2c3 e7f8 d5e3 b8a6 f1e1 g8h8 e3c4 e8e1 d1e1 b7b5 c4e3 a8c8 c1b2 a6c7 e1e2 c6e7 e2d3 c8b8 b2a3 e7c8"
+  },
+  "reply": {
+   "cp": -650,
+   "mate": null,
+   "pv": "b6a5 b2b3 e5e4 c1d2 a5a6 a4c3 d7e6 f4f5 e6f7 f2g1 e7b4 f1f2 b4c3 d2c3 f8e8 g3g4 b7b5"
+  },
+  "loss": 16.8,
+  "reason": "missed_material",
+  "text": "Se podía capturar el peón de d5 con Nxd5."
+ },
+ {
+  "fen": "r3k1nr/ppp2ppp/2n1p3/b2p2N1/3PP3/P1N4P/1PP2PP1/R2bKB1R w KQkq - 0 10",
+  "move": "e1d1",
+  "best": {
+   "cp": -62,
+   "mate": null,
+   "pv": "a1d1 d5e4 b2b4 c6b4 a3b4 a5b4 e1d2 g8f6 d1b1 b4c3 d2c3 h7h6 g5f7 f6d5 c3d2 e8f7 b1b7 h8b8 f1a6 b8b7 a6b7 a8b8 b7d5 e6d5 h1a1 b8b4 d2e3 b4c4 h3h4 c4c2 a1a7 f7f6 a7a8 c2c3 e3e2 c7c6 a8f8 f6g6 f8g8 c3d3"
+  },
+  "reply": {
+   "cp": -226,
+   "mate": null,
+   "pv": "c6d4 e4d5 h7h6 b2b4 h6g5 b4a5 e8c8 a5a6 b7b6 d5e6"
+  },
+  "loss": 14.0,
+  "reason": "wrong_recapture",
+  "text": "Había que capturar con la torre (Rxd1), no con el rey."
+ },
+ {
+  "fen": "rnbqkbnr/ppp1pppp/8/3p4/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 2",
+  "move": "e2e4",
+  "best": {
+   "cp": 29,
+   "mate": null,
+   "pv": "d2d4 g8f6 c2c4 e7e6 g2g3 c7c5 f1g2 d5c4 e1g1 b8c6 d4c5 d8d1 f1d1 f8c5 b1d2 c4c3 b2c3 e8g8 d2b3 c5e7 f3d4 c8d7 d4b5 f8d8"
+  },
+  "reply": {
+   "cp": -97,
+   "mate": null,
+   "pv": "d5e4 f3g5 e7e5 d2d4 e4d3 f1d3 f8e7 g5f3 b8c6 e1g1 e7d6 b1d2 g8e7 c2c3 e8g8 d2c4 c8f5 d3f5 e7f5 d1c2"
+  },
+  "loss": 11.5,
+  "reason": "hangs_moved_piece",
+  "text": "Deja el peón de e4 sin defensa: lo aprovecha dxe4."
+ },
+ {
+  "fen": "3r4/2p2pk1/5b2/1p1B1Kpp/p3P3/4P2P/P1P3P1/1R6 b - - 0 26",
+  "move": "h5h4",
+  "best": {
+   "cp": null,
+   "mate": -2,
+   "pv": "d8e8 d5b3 e8e5"
+  },
+  "reply": {
+   "cp": 217,
+   "mate": null,
+   "pv": "b1b5 d8e8 d5c4 f6e7 c4d3 a4a3 e4e5 e8d8 b5b7 d8d7 d3e4 g7f8 b7a7 f8g7 e4c6 d7d2 a7c7 d2c2 c7e7 c2c6 e7a7 c6c2 e5e6 c2c5 f5e4 c5c6 a7f7 g7g6"
+  },
+  "loss": 69.0,
+  "reason": "missed_mate",
+  "text": "Había mate en 2 jugadas, empezando por Re8."
+ },
+ {
+  "fen": "rn1qkb1r/ppp1pppp/5nb1/3p4/2PP1PP1/2N4P/PP2P3/R1BQKBNR b KQkq - 0 6",
+  "move": "f6e4",
+  "best": {
+   "cp": 22,
+   "mate": null,
+   "pv": "e7e6 c4d5 g6e4 h1h2 e4d5 g4g5 f6e4 d1c2 f8b4 f1g2 e4c3 b2c3 d5g2 h2g2 b4a5 e1f1 c7c5 c1a3 d8c7 a1b1 c5d4 g1f3"
+  },
+  "reply": {
+   "cp": 170,
+   "mate": null,
+   "pv": "f4f5 e7e6 h3h4 e6f5 h4h5 e4g3 h1h2 g3f1 e1f1 f8d6 h2g2 f5g4 h5g6 f7g6 g2g4 d8d7 e2e4 h7h5 g4g5 d5e4 f1g2"
+  },
+  "loss": 13.1,
+  "reason": "weak_pawns",
+  "text": "No pierde material, pero deja peones doblados en la columna f."
+ },
+ {
+  "fen": "r1bqkb1r/pppp1ppp/2n5/4p3/P3n3/NP6/1BPP1PPP/R2QKBNR b KQkq - 1 5",
+  "move": "d8h4",
+  "best": {
+   "cp": -646,
+   "mate": null,
+   "pv": "f8c5 g1h3 d7d5 f1d3 d8h4 e1g1 c8g4 d1e1 g4h3 d3e4 d5e4 g2h3 e8c8 a3c4 f7f5 g1h1 h4h3 f1g1"
+  },
+  "reply": {
+   "cp": -251,
+   "mate": null,
+   "pv": "g2g3 e4g3 f2g3 h4e4 d1e2 e4h1 g1f3 f8a3 e1c1 a3b2 c1b2 d7d5 f1g2 h1d1 e2d1 e8g8 b3b4"
+  },
+  "loss": 19.9,
+  "reason": "slow_development",
+  "text": "Saca la dama antes de tiempo: Bc5 desarrollaba otra pieza."
+ },
+ {
+  "fen": "2rr4/p3kp1p/1p2pnp1/2b5/2P5/P2B1N2/5PPP/1R1R2K1 b - - 1 21",
+  "move": "c5a3",
+  "best": {
+   "cp": -629,
+   "mate": null,
+   "pv": "f6g4 b1b2 e6e5 f3g5 f7f5 g5h3 e5e4 d3e2 e4e3 d1d8 e3f2 h3f2 c8d8 e2g4 f5g4 b2e2 e7f7"
+  },
+  "reply": {
+   "cp": -270,
+   "mate": null,
+   "pv": "b1a1 a3b2 a1a7 d8d7 a7d7 f6d7 d1b1 b2g7 h2h3 f7f5 d3f1 c8a8 g2g4 g7f6 g1g2 h7h6 c4c5 b6c5 b1b7 a8b8 b7b8 d7b8 f3d2"
+  },
+  "loss": 18.0,
+  "reason": "weak_pawns",
+  "text": "No pierde material, pero deja un peón aislado en b6."
+ },
+ {
+  "fen": "2rr4/p3kp1p/1p2pnp1/8/2P5/b2B1N2/5PPP/1R1R2K1 w - - 0 22",
+  "move": "f3g5",
+  "best": {
+   "cp": -270,
+   "mate": null,
+   "pv": "b1a1 a3b2 a1a7 d8d7 a7d7 f6d7 d1b1 b2g7 h2h3 f7f5 d3f1 c8a8 g2g4 g7f6 g1g2 h7h6 c4c5 b6c5 b1b7 a8b8 b7b8 d7b8 f3d2"
+  },
+  "reply": {
+   "cp": -611,
+   "mate": null,
+   "pv": "a3c5 h2h3 a7a5 g5f3 c5b4 g1f1 f6e8 f1e2 c8c5 e2f1 e8d6 f3d2 b4d2 d1d2 d6c4"
+  },
+  "loss": 17.5,
+  "reason": "missed_material",
+  "text": "Se escapa una enfilada: Ra1 atacaba al alfil de a3 y, detrás, al peón de a7."
+ },
+ {
+  "fen": "3r4/4kp1p/1R2pnp1/p1r5/2P5/b2B1N2/5PPP/3R2K1 b - - 0 24",
+  "move": "f6d7",
+  "best": {
+   "cp": -470,
+   "mate": null,
+   "pv": "a3b4 g2g3 c5c7 d3c2 d8d1 c2d1 f6e4 f3e5 b4c5 b6c6 c5d6 c6c7 d6c7 e5d3 c7b6 d1c2 h7h6"
+  },
+  "reply": {
+   "cp": -169,
+   "mate": null,
+   "pv": "b6b7 e7e8 d3e2 d7e5 d1d8 e8d8 f3e5 c5e5 g1f1 d8e8 b7a7 a3b4 g2g3 h7h5 a7a8 e8e7 a8a7 e7f6 h2h4 f6g7"
+  },
+  "loss": 19.9,
+  "reason": "allows_seventh",
+  "text": "Permite que la torre rival entre en la séptima fila (Rb7)."
+ },
+ {
+  "fen": "r1bqk1nr/pppp1ppp/3b4/1B6/3pP3/1P6/P1PP1PPP/RNBQ1RK1 b kq - 0 6",
+  "move": "d6e5",
+  "best": {
+   "cp": 29,
+   "mate": null,
+   "pv": "g8e7 c1b2 a7a6 b5d3 d6c5 c2c3 d7d5 d1h5 c8e6 f1e1 c5a7 c3d4 d8d7 b1c3"
+  },
+  "reply": {
+   "cp": 147,
+   "mate": null,
+   "pv": "f2f4 e5f6 d1f3 c7c6 b5d3 g8h6 c1b2 d7d5 h2h3 e8g8 e4e5 f6e7 f4f5 f7f6"
+  },
+  "loss": 10.5,
+  "reason": "loses_tempo",
+  "text": "Pierde tiempo: f4 ataca al alfil de e5, que tiene que volver a moverse."
+ },
+ {
+  "fen": "7k/3r2pp/p2b1pb1/1pN1q3/4p3/P3B2P/1PPNQPP1/3RR1K1 w - - 1 24",
+  "move": "c5d7",
+  "best": {
+   "cp": 946,
+   "mate": null,
+   "pv": "d2f1 d7e7 b2b4 h7h6 e2d2 d6c7 a3a4 b5a4 c5a6 g6h5 a6c7 h5d1 d2d1 e5c7"
+  },
+  "reply": {
+   "cp": null,
+   "mate": -2,
+   "pv": "e5h2 g1f1 h2h1"
+  },
+  "loss": 97.0,
+  "reason": "allows_mate",
+  "text": "Permite mate en 2 jugadas."
+ },
+ {
+  "fen": "r2qkr2/3p2Qp/3b4/2p1p3/B4P2/3b4/PP1P2PP/R1B1R1K1 w - - 1 21",
+  "move": "a4b3",
+  "best": {
+   "cp": 164,
+   "mate": null,
+   "pv": "b2b3 e5e4 a4b5 d3b5 e1e4 d6e7 c1b2 a8a6 a1e1 a6e6 g7h7 b5d3 h7h5 f8f7 e4e6 d7e6 e1e6 d3f5 e6e2 d8b6 e2e3"
+  },
+  "reply": {
+   "cp": -185,
+   "mate": null,
+   "pv": "c5c4 b3d1 d8b6 g1h1 b6f2 g7g3 f2g3 h2g3 f8f6 f4e5 f6h6 h1g1 d6c5 e1e3 c5d4 a2a4 a8a5 g3g4 a5e5 a4a5 d4e3"
+  },
+  "loss": 31.1,
+  "reason": "king_exposed",
+  "text": "Deja al rey expuesto: tras c4 recibe 2 jaques."
+ },
+ {
+  "fen": "r1bqkbnr/1p1p2pp/p1n2p2/2p1p3/2B1PP2/P2P4/1PP3PP/RNBQK1NR w KQkq - 0 6",
+  "move": "c2c3",
+  "best": {
+   "cp": 229,
+   "mate": null,
+   "pv": "b1c3 d7d6 g1f3 g8e7 e1g1 d8c7 b2b4 c6d4 f3d4 c5d4 c3d5 e7d5 c4d5 c8d7 a3a4 f8e7 c1d2 h7h5 f4f5"
+  },
+  "reply": {
+   "cp": 69,
+   "mate": null,
+   "pv": "g8e7 d1e2 d7d5 e4d5 e7d5 f4e5 f6e5 g1h3 f8e7 e1g1 c8e6 b1d2 d8d7 d2e4 e8c8"
+  },
+  "loss": 13.6,
+  "reason": "slow_development",
+  "text": "Gasta una jugada en el peón de c2: Nc3 desarrollaba una pieza."
+ },
+ {
+  "fen": "r3k1nr/1pqb1ppp/2n1p3/2PpP3/B2P4/bQ3N2/P2B1PPP/R3K2R b KQkq - 2 17",
+  "move": "c6d4",
+  "best": {
+   "cp": -433,
+   "mate": null,
+   "pv": "g8e7 b3a3 e8g8 a3b3 c6d4 f3d4 c7e5 b3e3 e5e3 f2e3 d7a4 a1b1 a4c6 b1b2 a8a4 e1e2 h7h5 d4c6 b7c6 h1b1 e7g6 d2c3 g8h7"
+  },
+  "reply": {
+   "cp": -241,
+   "mate": null,
+   "pv": "a4d7 c7d7 f3d4 a3c5 d4b5 g8e7 a1c1 b7b6 d2e3 e8g8 e3c5 b6c5 c1c5 e7g6 e1g1 g6e5 a2a4 d7d8 f1a1 e5c4 h2h3 d8a5 b3c3 a5c3 b5c3 f8b8"
+  },
+  "loss": 12.3,
+  "reason": "positional",
+  "text": "Ya se perdía material de todas formas, pero así la posición queda peor."
+ },
+ {
+  "fen": "r2qkbnr/pp1bpppp/2n5/1BppP3/8/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 5",
+  "move": "c2c3",
+  "best": {
+   "cp": 29,
+   "mate": null,
+   "pv": "b5c6 d7c6 d2d4 e7e6 b1c3 g8e7 c3e2 e7f5 c2c3 c6b5 h2h4 h7h5 c1g5 b5e2 d1e2 d8b6 e1g1 b6a6 e2a6 b7a6"
+  },
+  "reply": {
+   "cp": -149,
+   "mate": null,
+   "pv": "c6e5 f3e5 d7b5 d2d4 e7e6 c1f4 g8f6 a2a4 b5c6 e1g1 f8d6 f1e1 e8g8"
+  },
+  "loss": 16.0,
+  "reason": "allows_discovered",
+  "text": "Permite un ataque a la descubierta: al apartarse el caballo de c6 (Nxe5), el alfil de d7 ataca al alfil de b5 (al final, un peón)."
+ },
+ {
+  "fen": "r3k1nr/3bqpbp/p1n1p1p1/1p1pP1N1/2pP4/1PP2Q2/P1B2PPP/RNB2RK1 b kq - 0 12",
+  "move": "g7h6",
+  "best": {
+   "cp": 76,
+   "mate": null,
+   "pv": "c4b3 a2b3 b5b4 f1d1 g8h6 f3h3 f7f5 c2d3 h6f7 g5f7 e8f7 c1b2 b4c3 b1c3 h8b8 b2a3"
+  },
+  "reply": {
+   "cp": 198,
+   "mate": null,
+   "pv": "f3g3 c4b3 a2b3 b5b4 f1d1 a6a5 c3c4 a8c8 c1e3 h6g7 b1d2 g8h6 g5f3 f7f6 e5f6 e7f6 e3g5"
+  },
+  "loss": 10.5,
+  "reason": "weak_pawns",
+  "text": "No pierde material, pero deja un peón retrasado en a5."
+ },
+ {
+  "fen": "2kr2nr/3bqp1p/4p1pb/p2pP3/1npP4/BP3Q1N/P3BPPP/RN3RK1 b - - 1 17",
+  "move": "d8f8",
+  "best": {
+   "cp": 340,
+   "mate": null,
+   "pv": "d7c6 f3c3 c8d7 b1d2 d8b8 b3c4 e7d8 a3c1 h6d2 c1d2 d5c4 e2c4 g8e7 f1c1 h7h6 h3f4 d7e8 a2a3 b4d5 c4d5 c6d5 c3a5 d8a5 d2a5 b8a8"
+  },
+  "reply": {
+   "cp": 589,
+   "mate": null,
+   "pv": "b3c4 f7f6 c4d5 f6e5 f3c3 c8b8 d5d6 e7d6 d4e5 d6b6 b1d2 g8e7 d2c4 b6c7 c3b3 e7d5 a3c1 h6g7 c1b2 a5a4"
+  },
+  "loss": 12.0,
+  "reason": "weak_pawns",
+  "text": "Deja un peón aislado en e6."
+ },
+ {
+  "fen": "r1bqk1nr/pppp1ppp/2n5/1Bb5/3pP3/2P2N2/PP3PPP/RNBQK2R w KQkq - 0 6",
+  "move": "b5c6",
+  "best": {
+   "cp": 213,
+   "mate": null,
+   "pv": "c3d4 c5b4 b1c3 b4c3 b2c3 g8e7 e1g1 e8g8 d4d5 c6a5 d5d6 c7d6 d1d6 e7g6 f1e1 a7a6 b5d3 b7b5 d6g3 f8e8 h2h4 d7d6 d3c2 a5c4"
+  },
+  "reply": {
+   "cp": 30,
+   "mate": null,
+   "pv": "b7c6 c3d4 c5b6 e1g1 g8e7 f1e1 e8g8 b1c3 d7d5 h2h3 d5e4 c3e4 h7h6 e4c5"
+  },
+  "loss": 15.9,
+  "reason": "bad_trade",
+  "text": "Cambia el alfil por el caballo y le deja al rival la pareja de alfiles."
+ },
+ {
+  "fen": "rn3rk1/pp4pp/1b2pq2/2ppN3/3PpBQ1/2P1P3/PP3PPP/R3K2R w KQ - 2 16",
+  "move": "h2h4",
+  "best": {
+   "cp": 126,
+   "mate": null,
+   "pv": "e1g1 f6f5 g4g3 c5d4 c3d4 b8c6 e5c6 b7c6 f4e5 f5f7 a1c1 a8c8 f2f3 e4f3 f1f3 f7d7 f3f8 g8f8 b2b4 b6c7 g3f4 f8g8"
+  },
+  "reply": {
+   "cp": -5,
+   "mate": null,
+   "pv": "c5d4 c3d4 b6d4 e3d4 f6f4 g4e6 g8h8 e1g1 b8c6 a1d1 a8d8 g2g3 f4f6 e6f6 f8f6 e5c6 b7c6"
+  },
+  "loss": 11.9,
+  "reason": "should_castle",
+  "text": "Era el momento de enrocar (O-O)."
+ },
+ {
+  "fen": "r1bqk1nr/pp2bppp/2pp4/8/B2pP3/8/PPPP1PPP/RNBQR1K1 w kq - 2 8",
+  "move": "f2f4",
+  "best": {
+   "cp": 56,
+   "mate": null,
+   "pv": "d2d3 a7a5 a2a3 g8f6 c2c3 d4c3 b1c3 e8g8 d3d4 d6d5 e4d5 f6d5 c3d5 c6d5 c1f4 e7f6 f4e5 d8b6 h2h3 c8e6"
+  },
+  "reply": {
+   "cp": -78,
+   "mate": null,
+   "pv": "d4d3 c2d3 g8h6 e1f1 e8g8 b1c3 d6d5 a4c2 a7a5 f4f5 d5d4 d1h5 d4c3 d2c3 g8h8 e4e5"
+  },
+  "loss": 12.3,
+  "reason": "king_shield",
+  "text": "Adelanta el peón de f2, que protegía al rey, y debilita su enroque."
+ },
+ {
+  "fen": "r1b1k2r/pp2bpp1/2p2n2/2q4p/B1Np1P2/3P2P1/PPPB3P/R2QR1K1 b kq - 5 15",
+  "move": "b7b5",
+  "best": {
+   "cp": 112,
+   "mate": null,
+   "pv": "a7a5 e1e5 f6d5 c4a5 e8g8 d1h5 e7f6 b2b4 c5d6 a4b3 f6e5 a5c4 d6e7 a1e1 g7g6 h5e5 e7e5 e1e5 f8d8 a2a4 f7f6 e5e1 g8f8"
+  },
+  "reply": {
+   "cp": 468,
+   "mate": null,
+   "pv": "e1e5 e8g8 e5c5 e7c5 d1f3 b5c4 f3c6 c8d7 c6c5 d7a4 c5c4 a4d7 c4d4 f8e8 a1e1 e8e1 d2e1 d7h3 d4f2 a8e8 f2d2 h3g4 h2h3 g4h3 e1f2 g8h7 d3d4 f6g4 d2d3 h7g8"
+  },
+  "loss": 24.7,
+  "reason": "allows_trap",
+  "text": "Permite atrapar una pieza: Re5 ataca a la dama de c5, que no tiene ninguna casilla segura (al final, material por valor de 2 peones)."
+ },
+ {
+  "fen": "5rk1/5qpp/p1pQp3/3b4/3P4/7P/P3RP2/1R3K2 b - - 7 36",
+  "move": "f7f6",
+  "best": {
+   "cp": -672,
+   "mate": null,
+   "pv": "f7f3 d6h2 d5c4 b1e1 f8f5 h3h4 f3e4 h2b8 f5f8 b8h2 h7h6 h2g2 e4d4 a2a3 f8f4 g2g3 f4h4 g3e3 d4e4 e3e4 h4e4 f1g2 c4e2 g2g3 e6e5"
+  },
+  "reply": {
+   "cp": 0,
+   "mate": null,
+   "pv": "b1b8 f8b8 d6b8 g8f7 b8a7 f7g8"
+  },
+  "loss": 42.2,
+  "reason": "allows_draw",
+  "text": "Permite tablas por jaque continuo, empezando por Rb8."
+ },
+ {
+  "fen": "5rk1/6pp/p1pQpq2/3b4/3P4/7P/P3RP2/1R3K2 w - - 8 37",
+  "move": "b1d1",
+  "best": {
+   "cp": 0,
+   "mate": null,
+   "pv": "b1b8 f8b8 d6b8 g8f7 b8a7 f7g8"
+  },
+  "reply": {
+   "cp": -407,
+   "mate": null,
+   "pv": "f6f3 f1e1 d5c4 d6e5 c4e2 e5e6 g8h8 e6e2 f3h1 e1d2 h1h3 d1b1 h3a3 d2e1 a3c3 e1f1 c3c4"
+  },
+  "loss": 31.7,
+  "reason": "missed_draw",
+  "text": "Rb8 aseguraba tablas por jaque continuo."
+ },
+ {
+  "fen": "5rk1/6p1/1R2p2p/5q2/3P4/8/4QP2/4K3 b - - 1 45",
+  "move": "f8f6",
+  "best": {
+   "cp": -910,
+   "mate": null,
+   "pv": "f5a5 e1f1 a5b6 e2e4 f8f5 f1g2 g8f8 f2f3 b6b2 g2f1 f8f7 e4e3 b2b1 f1f2"
+  },
+  "reply": {
+   "cp": -257,
+   "mate": null,
+   "pv": "b6b5 f5g6 b5b8 g8h7 b8b3 g6g1 e2f1 g1h2 b3h3 h2f4 f1d3 h7h8 d3e3 f4d6 h3h4 d6b4 e1f1 b4b1 f1e2 b1b5 e2d2 b5b2 d2e1 b2a1 e1e2 a1a6 e2e1"
+  },
+  "loss": 24.6,
+  "reason": "missed_material",
+  "text": "Se escapa un ataque doble: Qa5+ amenazaba al rey y a la torre de b6."
+ },
+ {
+  "fen": "rnbqkbnr/pppp2pp/8/4p3/4P3/8/PPP2PPP/RNBQKBNR w KQkq - 0 4",
+  "move": "f1c4",
+  "best": {
+   "cp": 731,
+   "mate": null,
+   "pv": "d1h5 g7g6 h5e5 d8e7 e5h8 d7d5 h8g8 c8e6 g8h8 d5e4 g1h3 b8c6 h8c3 e8c8 f1e2 f8g7 c3a3 c6d4"
+  },
+  "reply": {
+   "cp": 73,
+   "mate": null,
+   "pv": "g8f6 b1c3 c7c6 g1f3 f8b4 e1g1 d8e7 a2a3 b4c3 b2c3 d7d6 f3h4 b8a6 c4a6 b7a6 d1d3"
+  },
+  "loss": 37.0,
+  "reason": "missed_material",
+  "text": "Qh5+ preparaba un ataque doble: Qxe5+ amenazaba al rey y a la torre de h8 (al final, material por valor de 8 peones)."
+ },
+ {
+  "fen": "2kr1b1r/1p2n1pp/p2q4/2p2p2/3p4/P2P1N2/1PPBQPPP/R4RK1 b - - 1 16",
+  "move": "d8e8",
+  "best": {
+   "cp": 88,
+   "mate": null,
+   "pv": "e7c6 a1e1 d6g6 d2g5 d8d5 e2e8 g6e8 e1e8 c8d7 f1e1 h7h6 g5d2 g7g5 h2h4 f5f4 h4g5 h6g5 g2g3 f4g3 f2g3 g5g4 f3h2 d5f5 d2f4 h8g8"
+  },
+  "reply": {
+   "cp": 384,
+   "mate": null,
+   "pv": "f1e1 d6d5 b2b4 e8d8 d2g5 h7h6 g5e7 d8e8 e2e5 d5e5 f3e5 e8e7 e5g6 e7e1 a1e1 c5b4 g6h8 b4a3 h8g6 f8b4 e1a1 b7b5 g6f4 c8b7 g2g3"
+  },
+  "loss": 22.4,
+  "reason": "allows_pin",
+  "text": "Permite Rfe1 y, después, una clavada: Bg5 deja el caballo de e7 clavado contra la torre de d8."
+ },
+ {
+  "fen": "2k1rb1r/1p2n1pp/p2q4/2p2p2/3p4/P2P1N2/1PPBQPPP/R4RK1 w - - 2 17",
+  "move": "c2c3",
+  "best": {
+   "cp": 384,
+   "mate": null,
+   "pv": "f1e1 d6d5 b2b4 e8d8 d2g5 h7h6 g5e7 d8e8 e2e5 d5e5 f3e5 e8e7 e5g6 e7e1 a1e1 c5b4 g6h8 b4a3 h8g6 f8b4 e1a1 b7b5 g6f4 c8b7 g2g3"
+  },
+  "reply": {
+   "cp": 203,
+   "mate": null,
+   "pv": "g7g5 d2g5 f8g7 a1e1 e7c6 e2d2 d4c3 b2c3 d6d5 e1e3 h8g8"
+  },
+  "loss": 12.6,
+  "reason": "missed_material",
+  "text": "Rfe1 preparaba una clavada: Bg5 dejaba el caballo de e7 clavado contra la torre de d8."
+ },
+ {
+  "fen": "r1bq2k1/pp2b1pp/1nnp4/4pr2/2Pp4/1P3N2/PBQNBPPP/R4RK1 w - - 0 13",
+  "move": "e2d3",
+  "best": {
+   "cp": -85,
+   "mate": null,
+   "pv": "a2a3 d8f8 d2e4 g8h8 e4g3 f5f7 e2d3 h7h6 c2e2 f8g8 a1e1 a7a5 f3d2 b6d7 f2f4 d7c5 d3b1 f7f4 f1f4 e5f4 g3h5"
+  },
+  "reply": {
+   "cp": -357,
+   "mate": null,
+   "pv": "c6b4 c2b1 b4d3 b1d3 f5f7 c4c5 c8f5 d2e4 b6d5 f1e1 a8c8 a1c1 d5f4 d3f1 f5e4 e1e4 f4h3 g2h3 f7f3 c5d6 e7d6 c1c8 d8c8"
+  },
+  "loss": 21.1,
+  "reason": "bad_trade",
+  "text": "Permite que un caballo rival se cambie por el alfil de d3, y se pierde la pareja de alfiles."
+ },
+ {
+  "fen": "r1bq2k1/pp2b1pp/1nnp4/4pr2/2Pp4/1P1B1N2/PBQN1PPP/R4RK1 b - - 1 13",
+  "move": "f5f6",
+  "best": {
+   "cp": -357,
+   "mate": null,
+   "pv": "c6b4 c2b1 b4d3 b1d3 f5f7 c4c5 c8f5 d2e4 b6d5 f1e1 a8c8 a1c1 d5f4 d3f1 f5e4 e1e4 f4h3 g2h3 f7f3 c5d6 e7d6 c1c8 d8c8"
+  },
+  "reply": {
+   "cp": 51,
+   "mate": null,
+   "pv": "d3h7 g8h8 h7e4 f6h6 e4c6 b7c6 c4c5 d6c5 a1e1 c8a6 d2c4 h8g8 f3e5 d8d5 f2f4 e7h4 e5g4 h6e6 e1e6 d5e6 f4f5 e6d5"
+  },
+  "loss": 33.5,
+  "reason": "king_shield",
+  "text": "Permite Bxh7+, que se lleva un peón que protegía al rey."
+ },
+ {
+  "fen": "r1b3k1/pp2brpp/1n6/3qp3/P2pN3/1P1Q1N2/1B3PPP/R4RK1 w - - 2 19",
+  "move": "b2c1",
+  "best": {
+   "cp": -181,
+   "mate": null,
+   "pv": "d3b5 d5b5 a4b5 c8f5 f3e5 f5e4 e5f7 g8f7 b2d4 b6d5 a1a7 a8a7 d4a7 d5c3 f1e1 e7f6 a7c5 e4d5 b5b6 d5b3 f2f3 b3d5 c5e3"
+  },
+  "reply": {
+   "cp": -412,
+   "mate": null,
+   "pv": "c8f5 f3d2 a8c8 c1a3 e7a3 a1a3 b6d7 b3b4 d7f6 f2f3 d5d8 f1e1 f6d5 d3b3 d5e3"
+  },
+  "loss": 15.9,
+  "reason": "missed_material",
+  "text": "Qb5 preparaba eliminar al defensor: axb5 quitaba la dama de b5, que defendía el peón de e5."
+ },
+ {
+  "fen": "6k1/pp4pp/8/5n2/7P/4B3/5PP1/5K2 w - - 5 36",
+  "move": "h4h5",
+  "best": {
+   "cp": -168,
+   "mate": null,
+   "pv": "e3a7 f5h4 g2g4 h4g6 f1e2 g6e5 f2f3 b7b5 a7d4 e5c6 d4c3 b5b4 c3b2 g7g6 e2d3 g8f7 f3f4 c6e7 f4f5 g6f5 g4f5 h7h5 f5f6"
+  },
+  "reply": {
+   "cp": -565,
+   "mate": null,
+   "pv": "f5e3 f2e3 g8f7 f1e2 f7f6 e2f3 f6e5 g2g4 a7a5 f3e2 e5e4 g4g5 a5a4 g5g6 h7g6 h5g6 b7b6"
+  },
+  "loss": 23.9,
+  "reason": "bad_trade",
+  "text": "Permite Nxe3+, que cambia las últimas piezas: el final de peones está perdido."
+ },
+ {
+  "fen": "r1bqr1k1/ppp2ppp/2n2n2/2b5/5P2/3BPN2/PPP3PP/RNBQR1K1 b - - 8 9",
+  "move": "c8g4",
+  "best": {
+   "cp": -94,
+   "mate": null,
+   "pv": "f6g4 b1c3 g4e3 c1e3 c5e3 e1e3 e8e3 d3e4 c8g4 g1f2 g4f3 d1d8 a8d8 f2e3 f3e4 e3e4 d8d2 a1e1 f7f5 e4f5 d2g2"
+  },
+  "reply": {
+   "cp": 19,
+   "mate": null,
+   "pv": "b1c3 d8d6 g1h1 c6b4 e3e4 a8d8 e4e5 d6c6 c1e3 b4d3 c2d3 g4f3 d1f3 c6f3 g2f3 c5e3 e1e3 f6d5 c3d5 d8d5 h1g2 e8d8 a1c1 c7c6 g2g3 d5d3 e3d3 d8d3"
+  },
+  "loss": 10.3,
+  "reason": "missed_material",
+  "text": "Se podía aprovechar una clavada: Ng4 atacaba al peón de e3, clavado contra el rey (al final, material por valor de 3 peones)."
+ },
+ {
+  "fen": "rnbq1rk1/ppp1ppbp/3p1np1/1N6/3P1B2/5N2/PPP1PPPP/R2QKB1R w KQ - 0 6",
+  "move": "d1d2",
+  "best": {
+   "cp": -70,
+   "mate": null,
+   "pv": "b5c3 c7c5 d4c5 d6d5 e2e3 b8d7 a1b1 d7c5 f1e2 a7a6 f4e5 b7b5 e5f6 g7f6 c3d5 f6g7 d5b4 c8b7 e1g1"
+  },
+  "reply": {
+   "cp": -225,
+   "mate": null,
+   "pv": "c7c5 e2e3 f6e4 d2d1 a7a6 f1d3 e4f2 e1f2 a6b5 d4c5 e7e5 f4g3 d8e8 d3e2 d6c5 d1d6 b8c6"
+  },
+  "loss": 13.2,
+  "reason": "king_exposed",
+  "text": "Obliga al rey a moverse y pierde el derecho a enrocar."
+ },
+ {
+  "fen": "r1bqr1k1/1pp2ppp/2np4/p1b1p3/2P3n1/1P1PPNPB/PB1N1P1P/R2QK2R b KQ - 1 10",
+  "move": "a8a6",
+  "best": {
+   "cp": -642,
+   "mate": null,
+   "pv": "g4e3 f2e3 c8h3 d1e2 f7f5 e1c1 a5a4 h1g1 a4b3 a2b3 d8f6 d1e1 f6h6 c1b1 c6b4 g3g4 h3g4 g1g3 g7g6 b2c3 b4a2 c3b2 c5b4 e2g2"
+  },
+  "reply": {
+   "cp": -172,
+   "mate": null,
+   "pv": "h3g4 c8g4 h2h3 g4e6 a2a3 d6d5 g3g4 f7f6 d1c2 c5f8 h1g1 e6f7 g1g3 d8d7 h3h4 a5a4 b3b4 f8b4 a3b4 c6b4 c2c3 c7c5 e1f1 d5d4 e3d4 e5d4 f3d4 d7d4 c3d4 c5d4 b2d4"
+  },
+  "loss": 26.1,
+  "reason": "missed_material",
+  "text": "Se escapa un ataque a la descubierta: al apartarse el caballo de g4 (Nxe3), el alfil de c8 atacaba al alfil de h3 (al final, un peón)."
+ },
+ {
+  "fen": "1r1qkr2/3p2Qp/3b4/2p1p3/B7/3b4/PP1P1PPP/R1B1R1K1 w - - 0 20",
+  "move": "f2f4",
+  "best": {
+   "cp": 683,
+   "mate": null,
+   "pv": "e1e5 d6e5 g7e5 e8f7 e5d5 f7g7 d5d3 d8h4 d3g3 h4g3 h2g3 f8e8 g1f1 c5c4 b2b3 g7f7 c1b2 h7h5"
+  },
+  "reply": {
+   "cp": -9,
+   "mate": null,
+   "pv": "e5e4 a4d1 d8e7 g7e7 d6e7 d1e2 d3e2 e1e2 d7d5 g2g3 e8d7 b2b3 e7f6 a1b1 b8a8 g1f1 f6d4 c1a3"
+  },
+  "loss": 43.3,
+  "reason": "missed_material",
+  "text": "Rxe5+ preparaba un ataque doble: Qd5+ amenazaba al rey y al alfil de d3 (al final, material por valor de 2 peones)."
+ },
+ {
+  "fen": "r3k2r/pQ2bppp/2pq4/3N4/3PRP2/5N2/PP4PP/n1B3K1 b kq - 0 16",
+  "move": "a8d8",
+  "best": {
+   "cp": 530,
+   "mate": null,
+   "pv": "c6d5 b7a8 d6d8 a8d8 e8d8 e4e2 e7b4 f3e5 d8c7 e5f7 h8c8 c1e3 c7b6 g2g4 b6b5 f4f5 a7a5 g1g2 c8c6"
+  },
+  "reply": {
+   "cp": null,
+   "mate": 6,
+   "pv": "e4e7 e8f8 f3g5 d8b8 e7f7 f8e8 d5c7 d6c7 b7c7 b8b6 c7e7"
+  },
+  "loss": 12.4,
+  "reason": "allows_mate",
+  "text": "Permite un mate forzado, aunque largo (6 jugadas)."
+ },
+ {
+  "fen": "2Qb1k1r/p1Nr1p1p/2Nq2p1/8/3PRP2/8/PP4PP/n1B3K1 w - - 3 21",
+  "move": "c6d8",
+  "best": {
+   "cp": 756,
+   "mate": null,
+   "pv": "c7e8 d6d5 e4e5 d5c4 c1e3 d7d5 f4f5 g6g5 e8c7 f8g7 c6d8 d5e5 c7e6 c4e6 d8e6 e5e6 c8c1 e6e4 e3g5 h7h6 g5d2 e4e2 c1c3 h8e8 d4d5 g7h7 d5d6 a7a5"
+  },
+  "reply": {
+   "cp": 415,
+   "mate": null,
+   "pv": "d7d8 c8b7 d6b6 b7b6 a7b6 f4f5 f7f6 f5g6 h7g6 c7e6 f8f7 e6d8 h8d8 e4e2 d8d4 c1e3 d4d6 b2b4 b6b5 e3c5 d6d3 e2e7 f7g8"
+  },
+  "loss": 12.0,
+  "reason": "missed_tempo",
+  "text": "Ne8 ganaba tiempo: atacaba a la dama de d6, que tenía que moverse."
+ }
+]
