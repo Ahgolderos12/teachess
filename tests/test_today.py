@@ -64,6 +64,17 @@ def test_weak_phase_goes_first() -> None:
     assert exercises(games, DAY, "endgame")[0]["game_id"] == endgame.game_id
 
 
+def test_mistakes_the_player_could_see_go_before_the_weak_phase() -> None:
+    games = [replace(scholar_facts(i), user_elo=1000) for i in range(1, 6)]
+    # Game 1: the same mistake, but the punishment is a mate in six. It is the weak phase.
+    [um] = [u for u in games[0].user_moves if u.move.ply == 6]
+    far = replace(um.move, eval_after=replace(um.move.eval_after, mate=6), phase="endgame")
+    games[0] = replace(games[0], user_moves=(replace(um, move=far),))
+    found = exercises(games, DAY, "endgame")
+    assert [e["level"] for e in found] == ["visible"] * 4 + ["hard"]
+    assert found[-1]["game_id"] == 1
+
+
 def test_failed_exercises_come_back_first_and_solved_ones_do_not() -> None:
     games = [scholar_facts(i) for i in range(1, 6)]
     past = DAY - timedelta(days=2)

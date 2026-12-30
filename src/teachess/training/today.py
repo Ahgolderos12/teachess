@@ -12,6 +12,7 @@ from typing import Any
 import chess
 
 from teachess.engine.explain import explain_analysis
+from teachess.engine.level import Level, mistake_level
 from teachess.engine.models import MoveAnalysis
 from teachess.engine.scoring import MISTAKE_WIN, win_percent
 from teachess.patterns.diagnosis import DEFAULT_WINDOW, phase_error_rates, weak_phase
@@ -21,6 +22,8 @@ from teachess.training.review import Attempt, group_attempts, next_review
 
 MAX_EXERCISES = 10  # a day, counting the ones already answered
 RECENT_GAMES = 3
+
+_LEVEL_ORDER: dict[Level | None, int] = {"visible": 0, None: 1, "hard": 2}
 
 
 def today(facts: list[GameFacts], day: date, attempts: Sequence[Attempt] = ()) -> dict[str, Any]:
@@ -46,8 +49,9 @@ def exercises(
 ) -> list[dict[str, Any]]:
     """What to solve today: failed exercises whose review is due, then new ones.
 
-    New ones are serious errors of the latest games never tried before, those of the weak
-    phase first, shuffled once a day. Reviews may come from any analysed game.
+    New ones are serious errors of the latest games never tried before: first the ones the
+    player could have seen, and among them those of the weak phase, shuffled once a day.
+    Reviews may come from any analysed game.
     """
     history = group_attempts(attempts)
     due: list[tuple[date, GameFacts, UserMove]] = []
@@ -65,11 +69,12 @@ def exercises(
             if review is not None and review <= day:
                 due.append((review, f, um))
 
-    def order(item: tuple[GameFacts, UserMove]) -> tuple[bool, str]:
+    def order(item: tuple[GameFacts, UserMove]) -> tuple[int, bool, str]:
         f, um = item
         # A hash per exercise keeps the order stable when new games are imported.
         key = hashlib.sha256(f"{day}:{f.game_id}:{um.move.ply}".encode()).hexdigest()
-        return (phase is not None and um.move.phase != phase, key)
+        level = _LEVEL_ORDER[_level(f, um.move)]
+        return (level, phase is not None and um.move.phase != phase, key)
 
     due.sort(key=lambda item: (item[0], item[1].game_id, item[2].move.ply))
     reviews = [_exercise(f, um, review=True) for _, f, um in due]
@@ -109,6 +114,10 @@ def _is_exercise(move: MoveAnalysis) -> bool:
     )
 
 
+def _level(f: GameFacts, move: MoveAnalysis) -> Level | None:
+    return mistake_level(move, explain_analysis(move), f.user_elo)
+
+
 def _exercise(f: GameFacts, um: UserMove, review: bool) -> dict[str, Any]:
     move = um.move
     explanation = explain_analysis(move)
@@ -132,6 +141,7 @@ def _exercise(f: GameFacts, um: UserMove, review: bool) -> dict[str, Any]:
         "win_before": round(white if is_white else 100 - white, 1),
         "win_after": round(um.win_after, 1),
         "explanation": explanation.to_dict() if explanation else None,
+        "level": mistake_level(move, explanation, f.user_elo),
         "review": review,  # failed before
     }
 

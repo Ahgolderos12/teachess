@@ -105,6 +105,12 @@ Decisiones del Teacher (plan en `docs/TEACHER_PLAN.md`):
 - **Tablero interactivo** del Teacher: modo «Responder» (la jugada, validada con `chess.js`, se teclea en la terminal como «Mi jugada en el tablero: <SAN> (posición: <FEN>)» y el profesor la valora con `evaluate_move` sobre ese FEN) y modo «Analizar» (líneas libres evaluadas con `/api/engine/move`, que el profesor no ve). Una posición nueva del profesor reinicia la línea local.
 - **Filtros de Estadísticas** (`patterns/filters.py`, `GameFilter`): ritmo, control, color, resultado, fin, apertura (texto), fechas, últimas N con desplazamiento, diferencia de ELO previo, día y franja horaria (hora local). Viven en la URL (grupo B con prefijo `b_` en el modo comparar). Las opciones de los desplegables salen siempre de todas las partidas. Clic en filas de gráficas, aperturas o meses para filtrar.
 
+Decisiones de «Errores a tu nivel» (`engine/level.py`, aprobado por el usuario el 2026-12-30):
+- Cada fallo del jugador recibe el ELO desde el que se espera verlo: según las jugadas que tarda el motivo (1 → 400, 2 → 900, 3 → 1200, 4 → 1600, 5 → 2000, más → 2400), ±150 si la mejor jugada era natural (captura, jaque o coronación) o tranquila. Sin cuenta de jugadas: consejos posicionales 1300, tablas por jaque continuo 1800, sin motivo concreto 1900.
+- «Esta podías verla» si ese ELO no pasa del tuyo +100; «Difícil para tu nivel» si pasa del tuyo +500; entre medias, sin etiqueta. Usa el ELO del jugador en esa partida (cabecera del PGN); sin ELO no hay etiqueta. Los fallos del rival no la llevan.
+- Los números son una regla práctica, no una medida: se ajustan en las constantes de `engine/level.py` con lo que diga el usuario. No se guardan en la base, así que cambiarlos no obliga a reanalizar.
+- Hoy: primero los repasos que tocan y después los nuevos, por nivel (podías verla, intermedio, difícil) y, dentro de cada nivel, la fase débil. Las estadísticas no usan el nivel.
+
 Decisiones de la aplicación web (plan en `docs/WEB_PLAN.md`):
 - `uv run teachess serve` levanta la API y la web compilada (`web/dist`) en `http://127.0.0.1:8000`. Solo escucha en local y rechaza cabeceras `Host` ajenas.
 - En Windows, los accesos directos del usuario ejecutan `scripts/teachess.ps1`: arranca el servidor, abre solo el navegador si ya está en marcha y lo reinicia si el código es más nuevo que el proceso.

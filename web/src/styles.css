@@ -779,6 +779,22 @@ textarea {
   color: var(--muted);
 }
 
+.level-tag {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.level-hard {
+  border-color: var(--muted);
+  color: var(--muted);
+}
+
 .exercise-feedback {
   min-height: 5.8em;
 }
