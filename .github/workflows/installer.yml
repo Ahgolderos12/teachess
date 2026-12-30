@@ -11,9 +11,9 @@ on:
 permissions:
   contents: read
 
-concurrency:  # only the newest build matters
+concurrency:  # one at a time; only the newest waits, and a build never loses its place in the queue
   group: installer-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   STOCKFISH_TAG: sf_19
