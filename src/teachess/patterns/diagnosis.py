@@ -178,6 +178,11 @@ def time_trouble(games: list[GameFacts]) -> Finding | None:
     )
 
 
+def quick_seconds(base_seconds: int) -> float:
+    """Longest thinking time that counts as playing without thinking."""
+    return max(2.0, base_seconds / 100)
+
+
 def hasty_errors(games: list[GameFacts]) -> Finding | None:
     """Serious errors played in a few seconds while there was plenty of time left."""
     hasty: list[tuple[GameFacts, UserMove]] = []
@@ -185,7 +190,7 @@ def hasty_errors(games: list[GameFacts]) -> Finding | None:
     for f in games:
         if f.base_seconds is None:
             continue
-        quick = max(2.0, f.base_seconds / 100)
+        quick = quick_seconds(f.base_seconds)
         for um in f.user_moves:
             if um.move.classification not in SERIOUS:
                 continue

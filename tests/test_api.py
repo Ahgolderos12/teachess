@@ -291,6 +291,19 @@ def test_game_story_and_practice(client: TestClient) -> None:
     assert client.get("/api/games/42/exercises").status_code == 404
 
 
+def test_game_insights_and_openings(client: TestClient) -> None:
+    ok(client.post("/api/imports", json={"platform": "lichess", "user": "alice"}), 202)
+    assert client.get("/api/games/999/insights").status_code == 404
+    import_and_analyse(client)
+    [game] = [g for g in ok(client.get("/api/games"))["games"] if g["analyzed_depth"]][:1]
+    insights = ok(client.get(f"/api/games/{game['id']}/insights"))
+    assert set(insights) == {"opening", "phases", "time", "tactics"}
+    assert insights["opening"]["record"]["games"] >= 1
+    openings = ok(client.get("/api/users/alice/openings"))["openings"]
+    assert sum(o["games"] for o in openings) >= 1
+    assert client.get("/api/users/nadie/openings").status_code == 404
+
+
 def test_user_report(client: TestClient) -> None:
     import_and_analyse(client)
     report = ok(client.get("/api/users/ALICE/report"))

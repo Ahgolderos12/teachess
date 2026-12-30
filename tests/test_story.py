@@ -51,7 +51,7 @@ def test_a_loss_is_decided_by_the_players_error() -> None:
     assert found["text"].startswith(
         "La partida se decidió en 3...Nf6: tu probabilidad de ganar cayó"
     )
-    assert " al 0 %; tu precisión fue " in found["text"]
+    assert found["text"].endswith(" al 0 %.")
 
 
 def test_a_win_is_decided_by_the_rivals_error() -> None:
@@ -77,11 +77,19 @@ def test_games_without_a_decisive_error() -> None:
     assert left["text"].startswith("Ganaste por abandono sin tener ventaja en el tablero")
 
 
-def test_accuracy_is_compared_with_the_players_average() -> None:
-    perfect = quiet(300)
-    assert "(100) estuvo por encima de tu media (70)." in story(moves=perfect, average=70.2)["text"]
-    assert "tu precisión (100) fue la de tu media." in story(moves=perfect, average=99.8)["text"]
-    assert "estuvo por debajo de tu media (99)." in story(average=99.0)["text"]
+def test_the_story_says_how_it_got_there_why_and_how_it_ended() -> None:
+    lost = story(average=70.24)
+    # White was slightly worse after 2. Qh5, so Black left the opening a bit better.
+    assert lost["before"] == "Saliste de la apertura mejor (59 %)."
+    assert lost["why"].startswith("Permite mate en una jugada.")
+    assert lost["after"] == "Perdiste por jaque mate en la jugada 4."  # nothing left to tell
+    assert lost["average_accuracy"] == 70.2
+
+
+def test_the_thinking_time_is_told_only_for_the_players_own_move() -> None:
+    timed = [replace(m, clock_seconds=600.0 - 10 * m.ply) for m in MOVES]
+    assert "La jugaste en 20 s, con 9:00 en el reloj." in story(moves=timed)["why"]
+    assert "La jugaste" not in story(color="white", moves=timed)["why"]
 
 
 def test_win_losses_are_only_the_players(tmp_path: Any) -> None:

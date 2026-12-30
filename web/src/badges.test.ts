@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BADGES, badgePosition, countBadges } from "./badges";
+import { BADGES, badgePosition, badgePlies } from "./badges";
 import type { GameMove } from "./types";
 
 describe("badgePosition", () => {
@@ -23,16 +23,15 @@ describe("BADGES", () => {
   });
 });
 
-describe("countBadges", () => {
-  it("counts one side and skips moves without analysis", () => {
+describe("badgePlies", () => {
+  it("finds one side's moves with a badge and skips those without analysis", () => {
     const moves = [
-      { color: "white", analysis: { badge: "best" } },
-      { color: "black", analysis: { badge: "blunder" } },
-      { color: "white", analysis: { badge: "best" } },
-      { color: "white", analysis: null },
+      { ply: 1, color: "white", analysis: { badge: "best" } },
+      { ply: 2, color: "black", analysis: { badge: "best" } },
+      { ply: 3, color: "white", analysis: { badge: "best" } },
+      { ply: 5, color: "white", analysis: null },
     ] as unknown as GameMove[];
-    const counts = countBadges(moves, "white");
-    expect(counts.best).toBe(2);
-    expect(counts.blunder).toBe(0);
+    expect(badgePlies(moves, "white", "best")).toEqual([1, 3]);
+    expect(badgePlies(moves, "white", "blunder")).toEqual([]);
   });
 });

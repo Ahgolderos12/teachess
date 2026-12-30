@@ -419,6 +419,20 @@ def create_app(config: ApiConfig) -> FastAPI:
         except ToolInputError as exc:
             raise HTTPException(404, str(exc)) from None
 
+    @app.get("/api/games/{game_id}/insights")
+    def insights_of_game(game_id: int) -> dict[str, Any]:
+        try:
+            return backend.game_insights(game_id)
+        except ToolInputError as exc:
+            raise HTTPException(404, str(exc)) from None
+
+    @app.get("/api/users/{username}/openings")
+    def user_openings(username: str) -> dict[str, Any]:
+        try:
+            return backend.openings(username)
+        except ToolInputError as exc:
+            raise HTTPException(404, str(exc)) from None
+
     @app.get("/api/users/{username}/report")
     def user_report(username: str) -> dict[str, Any]:
         with backend.connection() as conn:

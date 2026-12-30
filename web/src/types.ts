@@ -152,8 +152,70 @@ export interface GameDetail extends GameRow {
   moves: GameMove[];
   book: BookExit | null; // null if the game never was in the opening book
   refining: boolean; // quick analysis on screen: the full one is on its way
-  story: { text: string; ply: number | null } | null; // null until analysed
+  story: GameStoryText | null; // null until analysed
   exercises: number; // own mistakes of this game that can be practised
+}
+
+/** How the game went (src/teachess/patterns/story.py). `ply`: the move that decided it. */
+export interface GameStoryText {
+  text: string;
+  ply: number | null;
+  before: string | null;
+  why: string | null;
+  after: string;
+  average_accuracy: number | null; // the player's usual one; null with too few games
+}
+
+export interface OpeningMove {
+  san: string;
+  uci: string;
+  fen: string; // after the move
+}
+
+export interface SideTime {
+  avg_seconds: number;
+  longest: { ply: number; seconds: number };
+  left_seconds: number;
+}
+
+/** A mistake about mate or material, by either side. */
+export interface TacticSeen {
+  ply: number;
+  by_user: boolean;
+  kind: "allowed" | "missed";
+  theme: string;
+  punished: boolean | null; // whether the other side took the chance
+}
+
+/** One game in depth (src/teachess/patterns/insights.py). */
+export interface GameInsights {
+  opening: { family: string | null; line: OpeningMove[]; record: ResultRecord };
+  phases: {
+    phase: Phase;
+    moves: number;
+    accuracy: number | null;
+    opponent_accuracy: number | null;
+    serious_errors: number;
+    opponent_serious_errors: number;
+    avg_seconds: number | null;
+  }[];
+  time: {
+    base_seconds: number;
+    you: SideTime;
+    opponent: SideTime | null;
+    hasty_errors: number[]; // plies
+    quick_seconds: number;
+    time_trouble_ply: number | null;
+  } | null; // null without clocks
+  tactics: TacticSeen[];
+}
+
+export interface PlayerOpening extends ResultRecord {
+  opening: string;
+  color: Color;
+  accuracy: number | null;
+  line: OpeningMove[];
+  recent: { game_id: number; opponent: string; outcome: "win" | "draw" | "loss"; played_at: string | null }[];
 }
 
 export interface GameExercises {

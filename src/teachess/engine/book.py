@@ -46,6 +46,11 @@ def in_book(board: chess.Board) -> bool:
     return board.epd() in _positions()
 
 
+def named_opening(board: chess.Board) -> Opening | None:
+    """The opening this very position gives its name to, if any."""
+    return _positions().get(board.epd())
+
+
 def is_book_move(board: chess.Board, move: chess.Move) -> bool:
     """The move, played on `board`, reaches a book position."""
     played = board.copy(stack=False)

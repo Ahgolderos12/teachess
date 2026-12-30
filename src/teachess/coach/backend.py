@@ -40,6 +40,8 @@ from teachess.memory.profile import SUPPOSITION_KINDS, player_memory
 from teachess.patterns.diagnosis import DEFAULT_WINDOW, diagnose
 from teachess.patterns.facts import build_game_facts, load_facts
 from teachess.patterns.filters import GameFilter, filter_options
+from teachess.patterns.insights import game_insights
+from teachess.patterns.openings import player_openings
 from teachess.patterns.stats import player_stats
 from teachess.patterns.story import MIN_GAMES_FOR_AVERAGE, game_story
 from teachess.report.builder import load_game_report, move_label, mover
@@ -160,6 +162,23 @@ class CoachBackend:
             "story": game_story(facts, moves, average),
             "exercises": len(game_exercises(facts)),
         }
+
+    def game_insights(self, game_id: int) -> dict[str, Any]:
+        """Opening, phases, clock and tactics of one analysed game (no engine calls)."""
+        with self.connection() as conn:
+            stored = repo.get_game(conn, game_id)
+            moves = repo.get_move_analysis(conn, game_id) if stored else []
+            if stored is None or not moves:
+                raise ToolInputError(f"La partida {game_id} no está analizada.")
+            games = repo.list_games(conn, username=stored.game.username)
+        # The opening's record only needs the headers, so the rest go without their analysis.
+        every = [build_game_facts(g, None) for g in games]
+        return game_insights(build_game_facts(stored, moves), moves, every)
+
+    def openings(self, username: str | None) -> dict[str, Any]:
+        user = self.resolve_user(username)
+        with self.connection() as conn:
+            return {"user": user, "openings": player_openings(load_facts(conn, user))}
 
     def answer_exercise(self, game_id: int, ply: int, move: str | None) -> dict[str, Any]:
         """Judge an answer with Stockfish and remember it. `move` None: asked for the solution.

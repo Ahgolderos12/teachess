@@ -207,6 +207,14 @@ Decisiones de compartir desde el PC del usuario (2026-12-30; el usuario lo desca
 - La cuenta del dueño usa su base de siempre (`TEACHESS_DB`), así que ve las mismas partidas dentro y fuera. No se copia nada.
 - **Copias de seguridad** (`accounts/backup.py`): una al día de todas las bases, 7 días, en `TEACHESS_BACKUP_DIR` (por defecto `data/backups`, el mismo disco). Al borrar una cuenta se borran también sus copias. Restaurar es cerrar Teachess y copiar el archivo de vuelta a su sitio.
 
+Decisiones del rediseño del análisis (2026-12-30, pedido por el usuario tomando Chess.com de referencia):
+- Junto al tablero van la gráfica, los momentos críticos, la precisión y el recuento de insignias; las cifras para profundizar, debajo («La partida a fondo»). Pulsar un recuento salta a sus jugadas, una tras otra. Tres columnas desde 1120 px de contenido, dos por debajo y una en el móvil (container queries en `.game-layout`).
+- `patterns/story.py` cuenta la partida en tres partes: cómo se llegó, por qué se decidió ahí y cómo acabó. `patterns/insights.py` (`GET /api/games/{id}/insights`) da apertura, precisión por fase, tiempo y tácticas; `patterns/openings.py` (`GET /api/users/{u}/openings`), la sección **Aperturas**. Todo sale del análisis guardado y de los relojes del PGN, sin llamar al motor.
+- «Ocasión aprovechada»: el rival permitió mate o material y tu respuesta perdió menos de 10 puntos.
+- Los porcentajes de una apertura son partidas ganadas, no puntos. Las posiciones de vista previa paran donde el libro da nombre a la familia.
+- El menú lateral se minimiza a iconos y lo recuerda el navegador (`teachess.rail.collapsed`).
+- Los enlaces de la pantalla de partida no van en verde subrayado: son fichas o botones.
+
 ## Fuentes de datos
 
 - **Chess.com** (API pública, sin autenticación): `https://api.chess.com/pub/player/{usuario}/games/archives` y `.../games/{YYYY}/{MM}`. Enviar un `User-Agent` identificable y respetar los límites de uso.
