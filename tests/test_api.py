@@ -123,6 +123,7 @@ def test_import_then_analyse_in_one_job(client: TestClient) -> None:
     game = games[0]
     assert game["opponent"] == "Bob" and game["user_result"] == "loss"
     assert game["opening"] == "Scholar's Mate"
+    assert game["rating_change"] is None  # the PGN does not state it
     assert game["summary"]["counts"] == {"inaccuracy": 0, "mistake": 0, "blunder": 1}
     assert ok(client.get("/api/games", params={"user": "nobody"}))["games"] == []
     assert ok(client.get("/api/status"))["users"] == ["alice"]

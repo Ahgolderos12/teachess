@@ -79,11 +79,7 @@ class GameFacts:
 
     @property
     def time_class(self) -> TimeClass:
-        """Chess.com-style class from the estimated duration (base + 40 × increment)."""
-        if self.base_seconds is None:
-            return "daily"
-        estimate = self.base_seconds + 40 * self.increment
-        return "bullet" if estimate < 180 else "blitz" if estimate < 600 else "rapid"
+        return time_class(self.base_seconds, self.increment)
 
     @property
     def opponent(self) -> str:
@@ -219,6 +215,14 @@ def outcome_for(result: str, user_color: str) -> Outcome | None:
         return None
     white_won = result == "1-0"
     return "win" if white_won == (user_color == "white") else "loss"
+
+
+def time_class(base_seconds: int | None, increment: int) -> TimeClass:
+    """Chess.com-style class from the estimated duration (base + 40 × increment)."""
+    if base_seconds is None:
+        return "daily"
+    estimate = base_seconds + 40 * increment
+    return "bullet" if estimate < 180 else "blitz" if estimate < 600 else "rapid"
 
 
 def parse_time_control(time_control: str | None) -> tuple[int | None, int]:
