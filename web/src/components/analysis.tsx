@@ -4,6 +4,7 @@ import { BADGE_ORDER, BADGES, countBadges } from "../badges";
 import { bookExitLabel, evalBarShare, formatPct } from "../format";
 import type { BookExit, Color, Evaluation, GameMove } from "../types";
 import { MoveBadge } from "./MoveBadge";
+import { Moves } from "./Moves";
 
 /** Vertical bar: White's share is the bottom part when the board shows White at the bottom. */
 export function EvalBar({ evaluation, orientation }: { evaluation: Evaluation | null; orientation: Color }) {
@@ -133,7 +134,7 @@ export function MoveList({
         data-ply={move.ply}
       >
         {move.analysis && <MoveBadge badge={move.analysis.badge} />}
-        {move.san}
+        <Moves text={move.san} color={move.color} />
       </button>
     );
   };
@@ -149,7 +150,7 @@ export function MoveList({
               {cell(row.white)}
               {cell(row.black)}
             </li>
-            {book && exit && <li className="book-exit">{bookExitLabel(book, exit)}</li>}
+            {book && exit && <li className="book-exit"><Moves text={bookExitLabel(book, exit)} /></li>}
           </Fragment>
         );
       })}

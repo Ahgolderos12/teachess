@@ -10,8 +10,10 @@ import { BoardViews } from "../components/BoardViews";
 import { Alert, JobProgress, Loading } from "../components/common";
 import { LevelTag } from "../components/LevelTag";
 import { MoveBadge } from "../components/MoveBadge";
+import { ExplanationText, Moves } from "../components/Moves";
 import {
   bookExitText,
+  colorToMove,
   formatAcpl,
   formatDay,
   formatNumber,
@@ -20,12 +22,14 @@ import {
   openingName,
   PLATFORM_LABELS,
   scrollWithin,
+  lineText,
   shortExplanation,
   uciSquares,
 } from "../format";
 import { useAsync } from "../hooks";
 import { firstView, type JudgedMove, type Shown, showMove, triedMove, type View } from "../marks";
 import { material } from "../material";
+import { otherColor } from "../moves";
 import { useStatus } from "../status";
 import { useSync, useSyncProgress } from "../sync";
 import { useTeacher, useTeacherMove } from "../teacher";
@@ -478,12 +482,15 @@ function CriticalMoments({
             <MoveBadge badge={m.analysis!.badge} size={22} />
             <span>
               <strong>
-                {m.label}
-                {m.san}
+                <Moves text={`${m.label}${m.san}`} />
               </strong>{" "}
               <span className="muted small">−{formatPct(m.analysis!.win_loss)}</span>{" "}
               <LevelTag level={m.analysis!.level} />
-              <span className="critical-why">{m.analysis!.explanation?.text}</span>
+              <span className="critical-why">
+                {m.analysis!.explanation && (
+                  <ExplanationText explanation={m.analysis!.explanation} mover={m.color} />
+                )}
+              </span>
             </span>
           </button>
         </li>
@@ -639,7 +646,7 @@ function GameHeader({
       {game.platform === "pgn" && <ImportedGameActions game={game} reload={reload} />}
       {story && (
         <p className="game-story">
-          {story.text}{" "}
+          <Moves text={story.text} />{" "}
           {story.ply !== null && (
             <button type="button" className="link-button" onClick={() => onSelect(story.ply!)}>
               Ver ese momento
@@ -716,8 +723,7 @@ function MoveStrip({
         {a && <MoveBadge badge={a.badge} size={32} />}
         <div>
           <h2>
-            {move.label}
-            {move.san}
+            <Moves text={`${move.label}${move.san}`} />
           </h2>
           <span className="muted">{a ? BADGES[a.badge].label : "Sin análisis del motor"}</span>{" "}
           <LevelTag level={a?.level} />
@@ -733,11 +739,19 @@ function MoveStrip({
         )}
       </div>
       <p title={a?.explanation?.text}>
-        {a?.explanation
-          ? shortExplanation(a.explanation.text)
-          : game.book?.exit_ply === move.ply && bookExitText(game.book)}
+        {a?.explanation ? (
+          <ExplanationText
+            explanation={a.explanation}
+            mover={move.color}
+            text={shortExplanation(a.explanation.text)}
+          />
+        ) : (
+          game.book?.exit_ply === move.ply && (
+            <Moves text={bookExitText(game.book)} color={move.color} />
+          )
+        )}
       </p>
-      {path && <p className="muted">En el tablero, tras {path}</p>}
+      {path && <p className="muted">En el tablero, tras <Moves text={path} /></p>}
     </section>
   );
 }
@@ -759,6 +773,9 @@ function ExplorerPanel({
 }) {
   const m = explorer.moveEval;
   const p = explorer.positionEval;
+  // Of the position on the board; the move just judged was the other side's.
+  const turn = colorToMove(explorer.fens[explorer.fens.length - 1]!);
+  const mover = otherColor(turn);
   return (
     <section className="card explorer">
       <div className="explorer-header">
@@ -779,27 +796,35 @@ function ExplorerPanel({
         Mueve las piezas para probar ideas; Stockfish evalúa cada jugada. Los peones coronan en
         dama.
       </p>
-      {explorer.sans.length > 0 && <p className="mono">{explorer.sans.join(" ")}</p>}
+      {explorer.sans.length > 0 && (
+        <p className="mono">
+          <Moves text={lineText(explorer.fens[0]!, explorer.sans)} />
+        </p>
+      )}
       {explorer.loading && <p className="muted">Stockfish está pensando…</p>}
       {explorer.error && <Alert kind="error">{explorer.error}</Alert>}
       {m && (
         <p>
-          <MoveBadge badge={m.badge} size={22} /> <strong>{m.move}</strong>{" "}
+          <MoveBadge badge={m.badge} size={22} /> <strong><Moves text={m.move} color={mover} /></strong>{" "}
           {m.is_best ? (
             "es la mejor jugada."
           ) : (
             <>
-              Mejor era <strong>{m.best_move ?? "—"}</strong>
+              Mejor era <strong><Moves text={m.best_move ?? "—"} color={mover} /></strong>
               {m.win_loss_pct > 0 && <> (pierdes {formatPct(m.win_loss_pct)})</>}.
             </>
           )}{" "}
-          {m.explanation && `${m.explanation.text} `}
+          {m.explanation && (
+            <>
+              <ExplanationText explanation={m.explanation} mover={mover} />{" "}
+            </>
+          )}
           Evaluación: {m.eval_before} → <strong>{m.eval_after}</strong>
           {m.best_reply_line && (
             <>
               <br />
               <span className="muted small">Respuesta del motor: </span>
-              <span className="mono">{m.best_reply_line}</span>
+              <span className="mono"><Moves text={m.best_reply_line} /></span>
             </>
           )}
         </p>
@@ -807,7 +832,7 @@ function ExplorerPanel({
       {shown && (shown.canWhy || shown.canBest) && (
         <div className="board-views">
           <BoardViews shown={shown} onChange={onView} />
-          {shown.path && <span className="muted">En el tablero, tras {shown.path}</span>}
+          {shown.path && <span className="muted">En el tablero, tras <Moves text={shown.path} /></span>}
         </div>
       )}
       {p && (
@@ -821,13 +846,13 @@ function ExplorerPanel({
               {p.best_move && (
                 <>
                   {" "}
-                  · mejor <strong>{p.best_move}</strong>
+                  · mejor <strong><Moves text={p.best_move} color={turn} /></strong>
                 </>
               )}
               {p.engine_line && (
                 <>
                   <br />
-                  <span className="mono">{p.engine_line}</span>
+                  <span className="mono"><Moves text={p.engine_line} /></span>
                 </>
               )}
             </>

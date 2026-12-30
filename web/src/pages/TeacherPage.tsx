@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { api } from "../api";
 import { Alert, Loading } from "../components/common";
 import { ExerciseCard } from "../components/ExerciseCard";
+import { Moves } from "../components/Moves";
 import { TeacherIcon } from "../components/TeacherIcon";
 import { Examples } from "../components/TeacherPanel";
 import { ThoughtForm } from "../components/ThoughtForm";
@@ -178,7 +179,7 @@ function Said({ thought, onChange }: { thought: SaidThought; onChange: () => voi
           <p>«{text}»</p>
           <p className="small">
             <Link to={`/games/${game_id}?ply=${ply}`}>
-              {move} contra {opponent}
+              <Moves text={move} /> contra {opponent}
             </Link>
           </p>
           <div className="memory-actions">

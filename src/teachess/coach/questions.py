@@ -4,6 +4,7 @@ Every chess fact comes from Stockfish's saved lines and is checked on the board;
 something happens is counted in the player's latest games. Nothing here calls the engine.
 """
 
+import re
 from collections import Counter
 from collections.abc import Sequence
 from typing import Any
@@ -23,7 +24,10 @@ from teachess.report.builder import best_line_san, line_san, mover
 OFTEN_GAMES = 3  # from this many games on, a mistake is a habit
 MAX_EXAMPLES = 3
 
-Answer = dict[str, Any]  # {"text": str, "examples": [...]}
+# {"text": str, "examples": [...], "own_moves": [...]}: the last, the unnumbered moves of the
+# text played by the side that made the move asked about; any other one is its rival's.
+Answer = dict[str, Any]
+_SAN = re.compile(r"\b(?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[18]=[QRBN])[+#]?")
 
 
 def move_questions(move: MoveAnalysis, by_user: bool) -> list[dict[str, str]]:
@@ -49,14 +53,23 @@ def answer_move(question: str, move: MoveAnalysis, game: GameFacts) -> Answer | 
     if question not in {q["id"] for q in move_questions(move, by_user)}:
         return None
     if question == "why":
-        return _answer(_why(move, game if by_user else None))
-    if question == "best":
-        return _answer(_best(move))
-    if question == "quality":
-        return _answer(_quality(move))
-    if question in ("punish", "next"):
-        return _answer(_reply(move, question))
-    return None
+        text, extra = _why(move, game if by_user else None), ""
+    elif question == "best":
+        text, extra = _best(move)
+    elif question == "quality":
+        text, extra = _quality(move), ""
+    else:
+        text, extra = _reply(move, question), ""
+    return {**_answer(text), "own_moves": _own_moves(move, extra)}
+
+
+def _own_moves(move: MoveAnalysis, extra: str) -> list[str]:
+    """Moves an answer names that belong to whoever made `move`."""
+    own = [move.san, move.best_move_san or "", extra]
+    explanation = explain_analysis(move)
+    if explanation is not None and explanation.reveals_best:  # it tells the mover's own line
+        own += _SAN.findall(explanation.text)
+    return sorted({san for san in own if san})
 
 
 def answer_often(game_id: int, move: MoveAnalysis, games: Sequence[GameFacts]) -> Answer:
@@ -143,27 +156,33 @@ def _why(move: MoveAnalysis, game: GameFacts | None) -> str:
     return explanation.text + note
 
 
-def _best(move: MoveAnalysis) -> str:
+def _best(move: MoveAnalysis) -> tuple[str, str]:
+    """The answer and the mover's capture it ends with, if any."""
     best = move.best_move_san
     before, now = _own_win(move, before=True), _own_win(move, before=False)
     parts = [
         f"{best} era la jugada de Stockfish: mantenía tu probabilidad de ganar en el "
         f"{before:.0f} %, y con {move.san} bajó al {now:.0f} %."
     ]
+    capture = ""
     explanation = explain_analysis(move)
     board = chess.Board(move.fen_before)
     if explanation is not None and explanation.reveals_best:
         parts.append(explanation.text)
     elif (stops := _stops_reply(board, move)) is not None:
-        parts.append(stops)
+        parts.append(stops[0])
+        capture = stops[1]
     if follow(board, move.eval_before.pv).net >= 1:
         parts.append("Siguiendo su línea, además ganas material.")
     parts.append(f"La idea seguía así: {best_line_san(move)}.")
-    return " ".join(parts)
+    return " ".join(parts), capture
 
 
-def _stops_reply(board: chess.Board, move: MoveAnalysis) -> str | None:
-    """What the best move does against the reply that punishes the move played."""
+def _stops_reply(board: chess.Board, move: MoveAnalysis) -> tuple[str, str] | None:
+    """What the best move does against the reply that punishes the move played.
+
+    With it, the capture that answers that reply ("" if there is none).
+    """
     if not move.eval_after.pv or move.eval_before.best_move is None:
         return None
     reply = chess.Move.from_uci(move.eval_after.pv[0])
@@ -174,8 +193,8 @@ def _stops_reply(board: chess.Board, move: MoveAnalysis) -> str | None:
     better = after(board, chess.Move.from_uci(move.eval_before.best_move))
     if not better.is_legal(reply):
         if better.is_check():
-            return f"Da jaque, así que el rival no tiene tiempo para {san}."
-        return f"Después de {move.best_move_san}, el rival no puede jugar {san}."
+            return f"Da jaque, así que el rival no tiene tiempo para {san}.", ""
+        return f"Después de {move.best_move_san}, el rival no puede jugar {san}.", ""
     piece = better.piece_type_at(reply.from_square)
     answered = after(better, reply)
     worth = VALUES[piece or chess.PAWN]
@@ -187,7 +206,8 @@ def _stops_reply(board: chess.Board, move: MoveAnalysis) -> str | None:
     ]
     if not takers:
         return None
-    return f"Si el rival juega entonces {san}, puedes capturar con {answered.san(takers[0])}."
+    capture = answered.san(takers[0])
+    return f"Si el rival juega entonces {san}, puedes capturar con {capture}.", capture
 
 
 def _quality(move: MoveAnalysis) -> str:

@@ -503,6 +503,7 @@ export interface MoveRef {
 /** An answer of the Teacher prepared from stored analysis, without AI. */
 export interface TeacherAnswer {
   text: string;
+  own_moves?: string[]; // moves in the text by the side that made the move asked about
   examples: MoveRef[];
 }
 
