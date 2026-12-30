@@ -40,6 +40,8 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [x] Datos de dibujo en `explanation.marks` y sus tipos en `web/src/types.ts`.
 - [x] Libro de aperturas, insignia «De libro» y jugada en que se sale (`book` en `GET /api/games/{id}`).
 - [x] Repaso de jugadas dudosas: medido y descartado (cifras en `CLAUDE.md`).
+- [x] Teacher en toda la web, «¿Qué estabas pensando?» y memoria editable (decisiones en `CLAUDE.md`). Falta que el usuario lo pruebe con sus partidas.
+- [ ] Teacher: decidir cómo se paga (o quién paga) escribirle libremente sin Claude Code, para los amigos.
 - [x] Pintar en el tablero los `marks` (botón «¿Por qué?») y enseñar la salida del libro en la lista de jugadas. Falta que el usuario lo pruebe con sus partidas.
 - [x] «Errores a tu nivel» (`engine/level.py`, decisiones en `CLAUDE.md`): etiquetas en la partida y en los ejercicios, y Hoy empieza por los que podías ver.
 - [ ] Ajustar los límites de «Errores a tu nivel» cuando el usuario lo pruebe con sus partidas (en el repositorio solo hay 47 fallos suyos de muestra).

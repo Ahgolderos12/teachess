@@ -84,6 +84,8 @@ def test_lists_tools_and_games(server: MCPServer) -> None:
         "evaluate_move",
         "show_position",
         "get_player_diagnosis",
+        "get_player_memory",
+        "save_player_thought",
     ]
     games = call(server, "list_games")["games"]
     assert [g["analyzed"] for g in games] == [False, True]  # newest first (same date: by id)
@@ -207,3 +209,18 @@ def test_teacher_prompt_without_games(tmp_path: Path, opener: EngineOpener) -> N
     server = build_server(CoachBackend(empty, 16, opener))
     text = asyncio.run(server.get_prompt("teacher", {})).messages[0].content.text
     assert "No hay partidas importadas" in text and "teachess import" in text
+
+
+def test_the_lesson_remembers_what_the_player_says(db_path: Path, opener: EngineOpener) -> None:
+    backend = CoachBackend(db_path, 10, opener)
+    server = build_server(backend)
+    game_id = next(g["game_id"] for g in call(server, "list_games")["games"] if g["analyzed"])
+    told = {"game_id": game_id, "move_number": 3, "color": "black"}
+    call(server, "save_player_thought", text="Atacar la dama", **told)
+    call(server, "save_player_thought", text="Atacar la dama", **told)  # nothing new
+    call(server, "save_player_thought", text="iba con prisa", **told)
+    [said] = call(server, "get_player_memory")["said"]
+    assert said["text"] == "Atacar la dama · iba con prisa"
+    with pytest.raises(ToolError):
+        call(server, "save_player_thought", text="x", **{**told, "color": "white"})
+    assert opener.opened == 0

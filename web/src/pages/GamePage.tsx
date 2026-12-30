@@ -7,7 +7,6 @@ import { api } from "../api";
 import { BADGES } from "../badges";
 import { BadgeSummary, EvalBar, MoveList, WinChart } from "../components/analysis";
 import { Board, PieceIcon } from "../components/Board";
-import { CoachPanel } from "../components/CoachPanel";
 import { Alert, JobProgress, Loading } from "../components/common";
 import { LevelTag } from "../components/LevelTag";
 import { MoveBadge } from "../components/MoveBadge";
@@ -29,6 +28,7 @@ import { BEST_ARROW, drawableMarks, drawAnswer, drawMarks, PLAYED_ARROW } from "
 import { material } from "../material";
 import { useStatus } from "../status";
 import { useSyncProgress } from "../sync";
+import { useTeacher, useTeacherMove } from "../teacher";
 import type {
   AnalysisResult,
   Color,
@@ -81,6 +81,7 @@ interface ExplorerState {
 
 function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const { status, reload: reloadStatus } = useStatus();
+  const { open: openTeacher } = useTeacher();
   const moves = game.moves;
   const analyzed = game.analyzed_depth !== null;
   const [params] = useSearchParams();
@@ -95,6 +96,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
 
   const move: GameMove | undefined = current > 0 ? moves[current - 1] : undefined;
   const analysis = move?.analysis ?? null;
+  useTeacherMove(game.id, analysis && !explorer ? current : null);
   const canShowBest = Boolean(analysis && analysis.best_move_uci && analysis.best_move_uci !== move?.uci);
   const marks = drawableMarks(analysis?.explanation);
   const missed = Boolean(analysis?.explanation?.reveals_best);
@@ -449,9 +451,9 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
                   Siguiente momento
                 </button>
               )}
-              <a href="#coach" className="button button-secondary">
-                Preguntar al coach
-              </a>
+              <button type="button" className="button button-secondary" onClick={openTeacher}>
+                Preguntar al Teacher
+              </button>
             </div>
           )}
         </div>
@@ -488,9 +490,6 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
           </div>
         </>
       )}
-      <div id="coach">
-        {status && <CoachPanel gameId={game.id} analyzed={analyzed} coach={status.coach} />}
-      </div>
     </div>
   );
 }

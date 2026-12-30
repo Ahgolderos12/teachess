@@ -36,7 +36,9 @@ function Practice({ practice }: { practice: GameExercises }) {
   const [index, setIndex] = useState(0);
   // Only the first answer to each exercise counts, as on the server.
   const [answers, setAnswers] = useState<Record<string, ExerciseAnswer>>({});
-  const exercise = exercises[index];
+  const [thoughts, setThoughts] = useState<Record<string, string>>({}); // told in this session
+  const next = exercises[index];
+  const exercise = next && { ...next, thought: thoughts[next.id] ?? next.thought };
 
   return (
     <div className="today">
@@ -49,6 +51,7 @@ function Practice({ practice }: { practice: GameExercises }) {
           exercise={exercise}
           position={`Ejercicio ${index + 1} de ${exercises.length}`}
           onAnswered={(answer) => setAnswers((all) => ({ [exercise.id]: answer, ...all }))}
+          onThought={(text) => setThoughts((all) => ({ ...all, [exercise.id]: text }))}
           onNext={() => setIndex(index + 1)}
         />
       ) : exercises.length === 0 ? (

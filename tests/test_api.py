@@ -463,3 +463,44 @@ def test_stats_filters(client: TestClient) -> None:
     assert empty["options"]["games"] == 1  # options always cover every game
     for bad in ({"day_block": 5}, {"since": "ayer"}, {"color": "red"}):
         assert client.get("/api/users/alice/stats", params=bad).status_code == 422
+
+
+def test_thoughts_are_saved_shown_and_deleted(client: TestClient) -> None:
+    import_and_analyse(client)
+    url = "/api/games/1/thoughts/6"
+    assert ok(client.put(url, json={"text": "  Atacar la  dama "}))["text"] == "Atacar la dama"
+    assert client.put(url, json={"text": "   "}).status_code == 400
+    assert client.put(url, json={"text": "x" * 501}).status_code == 422
+    assert client.put("/api/games/1/thoughts/1", json={"text": "x"}).status_code == 400  # rival's
+    assert client.put("/api/games/9/thoughts/6", json={"text": "x"}).status_code == 400
+
+    [exercise] = ok(client.get("/api/users/alice/today"))["exercises"]
+    assert exercise["thought"] == "Atacar la dama"
+    [said] = ok(client.get("/api/users/ALICE/memory"))["said"]
+    assert (said["move"], said["opponent"], said["text"]) == ("3...Nf6", "Bob", "Atacar la dama")
+    assert ok(client.get("/api/games/1/moves/6/questions"))["thought"] == "Atacar la dama"
+
+    ok(client.delete(url))
+    assert ok(client.get("/api/users/alice/memory"))["said"] == []
+    assert client.get("/api/users/nobody/memory").status_code == 404
+
+
+def test_suppositions_can_be_judged(client: TestClient) -> None:
+    import_and_analyse(client)
+    url = "/api/users/alice/suppositions/misses_reply"
+    assert ok(client.put(url, json={"agrees": False}))["agrees"] is False
+    assert ok(client.put(url, json={"agrees": None}))["agrees"] is None
+    unknown = client.put("/api/users/alice/suppositions/nope", json={"agrees": True})
+    assert unknown.status_code == 404
+
+
+def test_prepared_questions_need_no_engine(client: TestClient) -> None:
+    import_and_analyse(client)
+    asked = ok(client.get("/api/games/1/moves/6/questions"))
+    assert asked["move"] == "3...Nf6" and asked["by_user"] is True
+    for question in asked["questions"]:
+        assert ok(client.get(f"/api/games/1/moves/6/questions/{question['id']}"))["text"]
+    assert client.get("/api/games/1/moves/6/questions/nope").status_code == 404
+    assert client.get("/api/games/1/moves/99/questions").status_code == 404
+    general = ok(client.get("/api/users/alice/questions"))
+    assert general["questions"][-1]["id"] == "phases"

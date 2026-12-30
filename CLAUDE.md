@@ -51,7 +51,7 @@ teachess/
 │   ├── ingest/        # clientes Chess.com / Lichess, importación de PGN
 │   ├── engine/        # wrapper de Stockfish, análisis por jugada, explicaciones y libro de aperturas
 │   ├── patterns/      # hechos por partida, estadísticas y diagnóstico de patrones
-│   ├── memory/        # perfil estructurado + memoria conversacional
+│   ├── memory/        # lo que dice el jugador, lo medido y lo que se supone de él
 │   ├── coach/         # agente (Claude) + definición de tools + prompts
 │   ├── training/      # plan semanal, ejercicios, repetición espaciada
 │   ├── db/            # esquema SQLite y acceso a datos
@@ -68,7 +68,7 @@ teachess/
 
 Ajustar la estructura si hay una razón clara; documentar el cambio aquí.
 
-Estado actual: Fase 1 completa (`ingest/`, `engine/`, `db/`, `report/`), Fase 2 implementada (`coach/`) y aplicación web (`api/`, `web/`), que adelanta la API de la Fase 4 y la interfaz de la Fase 5 a petición del usuario. En marcha el **Teacher** (profesor proactivo, plan en `docs/TEACHER_PLAN.md`), acordado con el usuario el 2026-11-25: adelanta `patterns/` (Fase 3). `training/` existe desde el 2026-12-29 con los ejercicios de la pantalla Hoy y su repetición espaciada (adelantados a petición del usuario); el plan semanal y `memory/` se crean al llegar a su paso.
+Estado actual: Fase 1 completa (`ingest/`, `engine/`, `db/`, `report/`), Fase 2 implementada (`coach/`) y aplicación web (`api/`, `web/`), que adelanta la API de la Fase 4 y la interfaz de la Fase 5 a petición del usuario. En marcha el **Teacher** (profesor proactivo, plan en `docs/TEACHER_PLAN.md`), acordado con el usuario el 2026-11-25: adelanta `patterns/` (Fase 3). `training/` existe desde el 2026-12-29 con los ejercicios de la pantalla Hoy y su repetición espaciada (adelantados a petición del usuario); el plan semanal se crea al llegar a su paso. `memory/` existe desde el 2026-12-30 con lo que el jugador dice que pensaba en sus jugadas (ver «Decisiones del Teacher en la web»).
 
 Decisiones de la Fase 1:
 - Clasificación por caída de probabilidad de victoria de quien mueve (fórmula de Lichess sobre centipeones recortados a ±1000; un mate forzado o dado cuenta como 0 % o 100 %). Umbrales en puntos porcentuales: imprecisión ≥ 10, error ≥ 20, error grave ≥ 30 (`engine/scoring.py`, columna `win_loss`). Así no se castigan jugadas imperfectas en posiciones ya decididas.
@@ -110,6 +110,15 @@ Decisiones de «Errores a tu nivel» (`engine/level.py`, aprobado por el usuario
 - «Esta podías verla» si ese ELO no pasa del tuyo +100; «Difícil para tu nivel» si pasa del tuyo +500; entre medias, sin etiqueta. Usa el ELO del jugador en esa partida (cabecera del PGN); sin ELO no hay etiqueta. Los fallos del rival no la llevan.
 - Los números son una regla práctica, no una medida: se ajustan en las constantes de `engine/level.py` con lo que diga el usuario. No se guardan en la base, así que cambiarlos no obliga a reanalizar.
 - Hoy: primero los repasos que tocan y después los nuevos, por nivel (podías verla, intermedio, difícil) y, dentro de cada nivel, la fase débil. Las estadísticas no usan el nivel.
+
+Decisiones del Teacher en la web (2026-12-30, maqueta aprobada por el usuario; sustituyen a lo que se diga más abajo del nombre «Profesor»):
+- El Teacher es un peón con birrete, sin cara (`components/TeacherIcon.tsx`, también en el logo y el favicon), siempre sobre fondo oscuro. Dorado `#ffc61a`. La pestaña «Profesor» pasa a llamarse **Teacher**.
+- Está en todas las pantallas (`web/src/teacher.tsx`, `components/TeacherPanel.tsx`): banda en Hoy, que se puede minimizar (se recuerda en el navegador), botón redondo abajo a la derecha y panel sobre la lista de jugadas, nunca sobre el tablero. En el móvil el botón es la pestaña «Teacher» y el panel, una hoja bajo el tablero.
+- **«¿Qué estabas pensando?»** va antes de dejar mover en cada ejercicio (se puede saltar) y también en el panel, en los fallos del jugador. Se guarda en `player_thoughts` (esquema v6), un texto por jugada, sin interpretarlo.
+- **Preguntas preparadas sin IA** (`coach/questions.py`): frases fijas sobre el análisis guardado («¿Por qué falla?», «¿Para qué servía?», «¿Me pasa a menudo?»). No llaman al motor ni al LLM. `memory/mistakes.py` agrupa los motivos de `explain.py` para contar cuánto se repiten.
+- **Memoria** (`memory/profile.py`, `GET /api/users/{usuario}/memory`), en tres niveles que nunca se mezclan: lo dicho (se cambia y se borra), lo medido (los hallazgos del diagnóstico) y lo supuesto (reglas fijas con un mínimo de datos). El jugador confirma o descarta cada suposición (`supposition_verdicts`) y una descartada no vuelve a llegar al profesor.
+- El profesor con IA lee esa memoria con `get_player_memory` y apunta lo que le cuentan con `save_player_thought`, que añade y nunca pisa lo ya escrito.
+- La clase de la página Teacher son los ejercicios del día (`web/src/exercises.ts`, compartido con Hoy) y funciona igual en Windows. La terminal de Claude Code sigue al final de la página y solo arranca al pulsar «Abrir la clase con Claude». Escribir libremente sin Claude Code no está disponible: falta decidir cómo se paga.
 
 Decisiones de la aplicación web (plan en `docs/WEB_PLAN.md`):
 - `uv run teachess serve` levanta la API y la web compilada (`web/dist`) en `http://127.0.0.1:8000`. Solo escucha en local y rechaza cabeceras `Host` ajenas.

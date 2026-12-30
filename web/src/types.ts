@@ -426,6 +426,7 @@ export interface Exercise {
   explanation: Explanation | null;
   level: Level | null;
   review: boolean; // failed before
+  thought: string | null; // what the player said they were thinking
 }
 
 export interface ExerciseAnswer {
@@ -481,3 +482,52 @@ export interface TeacherBoard {
 export type TerminalMessage =
   | { type: "output"; data: string }
   | { type: "exit"; code: number };
+
+export interface MoveRef {
+  game_id: number;
+  ply: number;
+  move: string; // "17.Na4"
+  opponent: string;
+}
+
+/** An answer of the Teacher prepared from stored analysis, without AI. */
+export interface TeacherAnswer {
+  text: string;
+  examples: MoveRef[];
+}
+
+export interface MoveQuestions {
+  move: string;
+  by_user: boolean;
+  thought: string | null;
+  questions: { id: string; text: string }[];
+}
+
+export interface GeneralQuestion {
+  id: string;
+  text: string;
+  answer: TeacherAnswer;
+}
+
+export interface SaidThought extends MoveRef {
+  played_at: string | null;
+  text: string;
+  updated_at: string;
+}
+
+export interface Supposition {
+  kind: string;
+  text: string;
+  evidence: string;
+  examples: MoveRef[];
+  agrees: boolean | null; // null: not answered yet
+}
+
+/** What is remembered of the player, with the three levels of certainty kept apart. */
+export interface PlayerMemory {
+  user: string;
+  games: number;
+  said: SaidThought[];
+  measured: { kind: string; title: string; text: string }[];
+  supposed: Supposition[];
+}

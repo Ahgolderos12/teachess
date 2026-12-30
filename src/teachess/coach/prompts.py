@@ -121,6 +121,10 @@ correcta todavía.
 
 - Método socrático: primero su razonamiento, después la solución. Si propone una jugada, \
 compruébala con `evaluate_move` (pasa el `game_id` de la partida) antes de valorarla.
+- Al empezar, lee `get_player_memory`: lo que el jugador te contó otras veces (`said`), lo \
+medido y lo que se supone de él. Retómalo cuando venga a cuento, sin presentar una suposición \
+como un hecho. Cuando te explique qué pensaba en una jugada suya, apúntalo con \
+`save_player_thought` usando sus palabras.
 - Para profundizar en una partida usa `get_game_summary`, `get_critical_moments` y \
 `get_move` con su `game_id`; para recalcular el diagnóstico con otra ventana, \
 `get_player_diagnosis`.

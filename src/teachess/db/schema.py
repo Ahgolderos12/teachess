@@ -8,7 +8,7 @@ import chess
 from teachess.engine.models import PositionEval
 from teachess.engine.scoring import classify, win_loss
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 _SCHEMA_V1 = """
 CREATE TABLE games (
@@ -90,6 +90,8 @@ def migrate(conn: sqlite3.Connection) -> None:
         _migrate_to_v4(conn)
     if version < 5:
         _migrate_to_v5(conn)
+    if version < 6:
+        _migrate_to_v6(conn)
 
 
 def _migrate_to_v2(conn: sqlite3.Connection) -> None:
@@ -147,6 +149,28 @@ def _migrate_to_v5(conn: sqlite3.Connection) -> None:
             "PRIMARY KEY (game_id, ply, day))"
         )
         conn.execute("PRAGMA user_version = 5")
+
+
+def _migrate_to_v6(conn: sqlite3.Connection) -> None:
+    """The player's memory: what they were thinking, and what they say about our guesses."""
+    with conn:
+        conn.execute(
+            "CREATE TABLE player_thoughts ("
+            "game_id INTEGER NOT NULL REFERENCES games (id) ON DELETE CASCADE, "
+            "ply INTEGER NOT NULL, "
+            "text TEXT NOT NULL, "
+            "updated_at TEXT NOT NULL, "
+            "PRIMARY KEY (game_id, ply))"
+        )
+        conn.execute(
+            "CREATE TABLE supposition_verdicts ("
+            "username TEXT NOT NULL COLLATE NOCASE, "
+            "kind TEXT NOT NULL, "
+            "agrees INTEGER NOT NULL, "
+            "updated_at TEXT NOT NULL, "
+            "PRIMARY KEY (username, kind))"
+        )
+        conn.execute("PRAGMA user_version = 6")
 
 
 def _rescore(row: tuple[Any, ...]) -> tuple[Any, ...]:

@@ -10,7 +10,7 @@
   --accent-soft: #e0ecdf;
   --rail: #123c30;
   --rail-text: #e3efe5;
-  --highlight: #f5c944;
+  --highlight: #ffc61a;
   --inaccuracy: #7d5f00;
   --inaccuracy-soft: #fbf1cf;
   --mistake: #a84a0c;
@@ -109,14 +109,42 @@ code,
   min-width: 0;
   display: flex;
   flex-direction: column;
+  overflow-x: clip; /* full-width bands */
 }
 
 .brand {
-  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 0 10px;
   font-weight: 800;
-  font-size: 1.5rem;
+  font-size: 1.6rem;
   color: #fff;
   text-decoration: none;
+}
+
+.brand b {
+  color: var(--highlight);
+}
+
+.teacher-icon {
+  flex: none;
+  display: block;
+  height: 1.75em;
+  width: auto;
+}
+
+.teacher-icon-cap {
+  fill: var(--highlight);
+  stroke: var(--highlight);
+}
+
+.teacher-icon-pawn {
+  fill: #fff;
+}
+
+.nav .teacher-icon {
+  display: none; /* on a phone the tab is the Teacher's button */
 }
 
 .nav {
@@ -918,7 +946,338 @@ textarea {
   vertical-align: -1px;
 }
 
-/* --- teacher ----------------------------------------------------------------------------- */
+/* --- the Teacher on every screen --------------------------------------------------------- */
+
+.teacher-band {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-top: -36px;
+  padding: 28px 0;
+  background: var(--accent);
+  box-shadow: 0 0 0 100vmax var(--accent);
+  clip-path: inset(0 -100vmax);
+  color: #fff;
+}
+
+.teacher-band .teacher-icon {
+  height: 150px;
+}
+
+.teacher-band-small .teacher-icon {
+  height: 84px;
+}
+
+.teacher-band h1,
+.teacher-band h2 {
+  margin: 0 0 6px;
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.teacher-band p {
+  margin: 0;
+  max-width: 60ch;
+  font-size: 1.12rem;
+}
+
+.teacher-band-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.button-gold,
+.button-gold:hover:not(:disabled) {
+  border-color: var(--highlight);
+  background: var(--highlight);
+  color: var(--text);
+}
+
+.button-on-dark,
+.button-on-dark:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.7);
+  background: transparent;
+  color: #fff;
+}
+
+.button-on-dark:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.teacher-band :focus-visible,
+.teacher-panel-head :focus-visible {
+  outline-color: var(--highlight);
+}
+
+.teacher-button {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 20;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 3px solid var(--highlight);
+  border-radius: 50%;
+  background: var(--accent-strong);
+  cursor: pointer;
+}
+
+.teacher-button .teacher-icon {
+  height: 42px;
+}
+
+.teacher-panel {
+  --panel: clamp(320px, calc((100vw - 216px) * 0.39), 418px);
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 20;
+  width: var(--panel);
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.teacher-panel-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--accent-strong);
+  color: #fff;
+}
+
+.teacher-panel-head .teacher-icon {
+  height: 48px;
+}
+
+.teacher-panel-head h2,
+.teacher-panel-head p {
+  margin: 0;
+}
+
+.teacher-close {
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.teacher-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.teacher-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+}
+
+.teacher-panel-body p {
+  margin: 0;
+}
+
+.teacher-panel-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.teacher-talk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.teacher-talk-list:empty {
+  display: none;
+}
+
+.teacher-asked {
+  width: fit-content;
+  margin: 0 0 8px auto !important;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+}
+
+.teacher-says {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.teacher-says .thought-form {
+  margin-top: 10px;
+}
+
+.teacher-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.teacher-questions button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.teacher-questions button:hover {
+  background: var(--accent-soft);
+}
+
+.teacher-examples {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teacher-free summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.teacher-free .coach {
+  margin: 10px 0 0;
+}
+
+/* Elsewhere the page makes room; next to a game the panel lies over the list of moves. */
+@media (min-width: 1200px) {
+  .teacher-open:not(.on-game) .content {
+    margin-right: clamp(320px, calc((100vw - 216px) * 0.39), 418px);
+  }
+}
+
+.thought-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.thought-quick,
+.thought-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.thought-actions {
+  gap: 8px 18px;
+}
+
+.thought-chip {
+  min-height: 40px;
+  padding: 4px 14px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.thought-chip:hover {
+  border-color: var(--accent);
+}
+
+.thought-chip[aria-pressed="true"] {
+  border-color: var(--highlight);
+  background: var(--highlight);
+}
+
+.thought-form textarea {
+  width: 100%;
+  font-family: var(--font);
+  font-size: 1rem;
+}
+
+.lesson {
+  margin: 14px 0 0;
+}
+
+.lesson div {
+  display: grid;
+  grid-template-columns: 6.2rem minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+
+.lesson dt {
+  color: var(--muted);
+}
+
+.lesson dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.memory h3 {
+  margin: 0 0 6px;
+  font-size: 1.12rem;
+}
+
+.memory-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.memory-rejected > strong,
+.memory-rejected > p {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.memory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.memory-actions .link-button {
+  min-height: 32px;
+}
+
+/* --- the lesson with Claude Code ----------------------------------------------------------------------------- */
 
 .teacher-page {
   display: flex;
@@ -2080,6 +2439,62 @@ textarea {
     background: var(--rail);
   }
 
+  .nav .teacher-icon {
+    display: block;
+    height: 26px;
+  }
+
+  /* While the sheet is open its tab is the active one. */
+  .teacher-open .nav a.active {
+    background: transparent;
+    color: var(--rail-text);
+  }
+
+  .teacher-open .nav a.nav-teacher {
+    background: var(--highlight);
+    color: var(--text);
+  }
+
+  .teacher-open .nav-teacher .teacher-icon-cap,
+  .nav a.active .teacher-icon-cap {
+    fill: var(--text);
+    stroke: var(--text);
+  }
+
+  .teacher-open .nav-teacher .teacher-icon-pawn,
+  .nav a.active .teacher-icon-pawn {
+    fill: var(--text);
+  }
+
+  .nav a.nav-teacher {
+    gap: 6px;
+  }
+
+  .teacher-button {
+    display: none;
+  }
+
+  /* A sheet under the board, over the bottom of the screen. */
+  .teacher-panel {
+    inset: auto 0 56px;
+    width: auto;
+    height: 46vh;
+    border-left: 0;
+    border-top: 3px solid var(--highlight);
+  }
+
+  .teacher-open .main {
+    padding-bottom: 46vh;
+  }
+
+  .teacher-panel-head {
+    padding: 6px 16px;
+  }
+
+  .teacher-panel-head .teacher-icon {
+    height: 34px;
+  }
+
   .nav a {
     flex: 1;
     min-height: 56px;
@@ -2151,6 +2566,38 @@ textarea {
 
   .main {
     padding: 1rem;
+  }
+
+  .teacher-band {
+    align-items: flex-start;
+    gap: 16px;
+    margin-top: -1rem;
+    padding: 20px 0;
+  }
+
+  .teacher-band .teacher-icon {
+    height: 84px;
+  }
+
+  .teacher-band-small .teacher-icon {
+    height: 60px;
+  }
+
+  .teacher-band h1,
+  .teacher-band h2 {
+    font-size: 1.45rem;
+  }
+
+  .teacher-band p {
+    font-size: 1rem;
+  }
+
+  .teacher-band-actions .button {
+    padding: 0.5rem 0.8rem;
+  }
+
+  .teacher-band-actions {
+    gap: 8px;
   }
 
   .hero {

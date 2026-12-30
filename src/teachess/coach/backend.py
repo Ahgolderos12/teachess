@@ -15,19 +15,28 @@ from typing import Any
 
 import chess
 
+from teachess.coach.questions import (
+    answer_move,
+    answer_often,
+    general_answers,
+    move_questions,
+)
 from teachess.coach.tools import LEVELS, EngineTools, GameTools, ToolInputError, show_position
 from teachess.db import repository as repo
+from teachess.db.repository import StoredGame
 from teachess.engine.analysis import PersistentCacheEngine
-from teachess.engine.models import Engine, PositionEval
+from teachess.engine.models import Engine, MoveAnalysis, PositionEval
 from teachess.engine.scoring import accuracy
+from teachess.memory.models import MAX_THOUGHT
+from teachess.memory.profile import SUPPOSITION_KINDS, player_memory
 from teachess.patterns.diagnosis import DEFAULT_WINDOW, diagnose
 from teachess.patterns.facts import build_game_facts, load_facts
 from teachess.patterns.filters import GameFilter, filter_options
 from teachess.patterns.stats import player_stats
 from teachess.patterns.story import MIN_GAMES_FOR_AVERAGE, game_story
-from teachess.report.builder import load_game_report, mover
+from teachess.report.builder import load_game_report, move_label, mover
 from teachess.training.review import Attempt, next_review
-from teachess.training.today import game_exercises, today
+from teachess.training.today import game_exercises, today, with_thoughts
 
 TEACHER_BOARD = "teacher_board"  # last position shown by the teacher (ui_state key)
 MCP_READY = "mcp_ready"  # terminal session whose MCP server last started (ui_state key)
@@ -107,7 +116,10 @@ class CoachBackend:
         with self.connection() as conn:
             facts = load_facts(conn, user)
             attempts = repo.list_attempts(conn, user)
-        return {"user": user, **today(facts, date.today(), attempts)}
+            thoughts = repo.list_thoughts(conn, user)
+        page = today(facts, date.today(), attempts)
+        said = {(t.game_id, t.ply): t.text for t in thoughts}
+        return {"user": user, **page, "exercises": with_thoughts(page["exercises"], said)}
 
     def game_exercises(self, game_id: int) -> dict[str, Any]:
         """The player's serious errors in one game, to practise them (no engine calls)."""
@@ -117,10 +129,12 @@ class CoachBackend:
                 raise ToolInputError(f"No existe la partida {game_id}.")
             facts = build_game_facts(stored, repo.get_move_analysis(conn, game_id))
             attempts = repo.list_attempts(conn, stored.game.username)
+            thoughts = repo.list_thoughts(conn, stored.game.username)
+        said = {(t.game_id, t.ply): t.text for t in thoughts}
         return {
             "game_id": game_id,
             "opponent": facts.opponent,
-            "exercises": game_exercises(facts, attempts),
+            "exercises": with_thoughts(game_exercises(facts, attempts), said),
         }
 
     def game_overview(self, game_id: int) -> dict[str, Any]:
@@ -145,14 +159,8 @@ class CoachBackend:
 
         Only the first answer of the day counts, so trying again never hides a failure.
         """
-        with self.connection() as conn:
-            stored = repo.get_game(conn, game_id)
-            moves = repo.get_move_analysis(conn, game_id) if stored else []
-        target = next((m for m in moves if m.ply == ply), None)
-        if stored is None or target is None:
-            raise ToolInputError(f"No existe el ejercicio {game_id}-{ply}.")
-        if chess.COLOR_NAMES[mover(target)] != stored.game.user_color:
-            raise ToolInputError("Esa jugada es del rival, no tuya.")
+        stored, _, target = self._analysed_move(game_id, ply)
+        _require_own(stored, target)
         evaluation = None
         if move is not None:
             with self.engine_tools(game_id) as tools:
@@ -169,6 +177,90 @@ class CoachBackend:
             "counted": counted,
             "next_review": review.isoformat() if review else None,
         }
+
+    # --- the player's memory and the Teacher's prepared answers ---------------------
+
+    def _analysed_move(
+        self, game_id: int, ply: int
+    ) -> tuple[StoredGame, list[MoveAnalysis], MoveAnalysis]:
+        with self.connection() as conn:
+            stored = repo.get_game(conn, game_id)
+            moves = repo.get_move_analysis(conn, game_id) if stored else []
+        target = next((m for m in moves if m.ply == ply), None)
+        if stored is None or target is None:
+            raise ToolInputError(f"No hay una jugada analizada {game_id}-{ply}.")
+        return stored, moves, target
+
+    def save_thought(self, game_id: int, ply: int, text: str) -> dict[str, Any]:
+        """What the player was thinking at one of their moves, in their own words."""
+        stored, _, move = self._analysed_move(game_id, ply)
+        _require_own(stored, move)
+        text = " ".join(text.split())
+        if not text:
+            raise ToolInputError("Escribe qué estabas pensando.")
+        if len(text) > MAX_THOUGHT:
+            raise ToolInputError(f"El texto no puede pasar de {MAX_THOUGHT} caracteres.")
+        with self.connection() as conn:
+            repo.set_thought(conn, game_id, ply, text)
+        return {"game_id": game_id, "ply": ply, "text": text}
+
+    def add_thought(self, game_id: int, move_number: int, color: str, text: str) -> dict[str, Any]:
+        """Like `save_thought`, from a conversation: never drops what was already written."""
+        ply = 2 * move_number - (color == "white")
+        text = " ".join(text.split())
+        with self.connection() as conn:
+            known = repo.get_thought(conn, game_id, ply)
+        if known and text:
+            text = known if text in known else f"{known} · {text}"
+        return self.save_thought(game_id, ply, text)
+
+    def delete_thought(self, game_id: int, ply: int) -> None:
+        with self.connection() as conn:
+            repo.delete_thought(conn, game_id, ply)
+
+    def memory(self, username: str | None) -> dict[str, Any]:
+        """What is remembered of the player: said, measured and supposed, kept apart."""
+        user = self.resolve_user(username)
+        with self.connection() as conn:
+            facts = load_facts(conn, user)
+            thoughts = repo.list_thoughts(conn, user)
+            verdicts = repo.list_verdicts(conn, user)
+        return {"user": user, **player_memory(facts, thoughts, verdicts)}
+
+    def judge_supposition(self, username: str, kind: str, agrees: bool | None) -> None:
+        if kind not in SUPPOSITION_KINDS:
+            raise ToolInputError(f"No existe la suposición «{kind}».")
+        user = self.resolve_user(username)
+        with self.connection() as conn:
+            repo.set_verdict(conn, user, kind, agrees)
+
+    def move_questions(self, game_id: int, ply: int) -> dict[str, Any]:
+        """What the Teacher can answer about a move without an LLM, and what the player said."""
+        stored, _, move = self._analysed_move(game_id, ply)
+        by_user = _is_own(stored, move)
+        with self.connection() as conn:
+            thought = repo.get_thought(conn, game_id, ply)
+        return {
+            "move": f"{move_label(move)}{move.san}",
+            "by_user": by_user,
+            "thought": thought,
+            "questions": move_questions(move, by_user),
+        }
+
+    def answer_question(self, game_id: int, ply: int, question: str) -> dict[str, Any]:
+        stored, moves, move = self._analysed_move(game_id, ply)
+        if question == "often" and _is_own(stored, move) and move.classification != "ok":
+            with self.connection() as conn:
+                return answer_often(game_id, move, load_facts(conn, stored.game.username))
+        answer = answer_move(question, move, build_game_facts(stored, moves))
+        if answer is None:
+            raise ToolInputError("Esa pregunta no se puede responder en esta jugada.")
+        return answer
+
+    def general_questions(self, username: str | None) -> dict[str, Any]:
+        user = self.resolve_user(username)
+        with self.connection() as conn:
+            return {"user": user, "questions": general_answers(load_facts(conn, user))}
 
     def show_position(
         self, fen: str, orientation: str, arrow: str | None, caption: str | None
@@ -240,6 +332,15 @@ class CoachBackend:
         if self._engine is None:
             self._engine = self._stack.enter_context(self._open_engine())
         return self._engine
+
+
+def _is_own(stored: StoredGame, move: MoveAnalysis) -> bool:
+    return chess.COLOR_NAMES[mover(move)] == stored.game.user_color
+
+
+def _require_own(stored: StoredGame, move: MoveAnalysis) -> None:
+    if not _is_own(stored, move):
+        raise ToolInputError("Esa jugada es del rival, no tuya.")
 
 
 class _LockedEngine:

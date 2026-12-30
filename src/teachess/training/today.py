@@ -5,7 +5,7 @@ calls the engine.
 """
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import Any
 
@@ -24,6 +24,13 @@ MAX_EXERCISES = 10  # a day, counting the ones already answered
 RECENT_GAMES = 3
 
 _LEVEL_ORDER: dict[Level | None, int] = {"visible": 0, None: 1, "hard": 2}
+
+
+def with_thoughts(
+    exercises: list[dict[str, Any]], thoughts: Mapping[tuple[int, int], str]
+) -> list[dict[str, Any]]:
+    """Add what the player already said about each move (None if nothing)."""
+    return [{**e, "thought": thoughts.get((e["game_id"], e["ply"]))} for e in exercises]
 
 
 def today(facts: list[GameFacts], day: date, attempts: Sequence[Attempt] = ()) -> dict[str, Any]:
