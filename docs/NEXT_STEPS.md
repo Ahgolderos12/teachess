@@ -69,6 +69,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [x] Teacher en toda la web, «¿Qué estabas pensando?» y memoria editable (decisiones en `CLAUDE.md`). Falta que el usuario lo pruebe con sus partidas.
 - [x] Escribirle libremente al Teacher en la web, también en Windows, con el Claude Code del usuario y su plan (decisiones en `CLAUDE.md`).
 - [x] Pintar en el tablero los `marks` (botón «¿Por qué?») y enseñar la salida del libro en la lista de jugadas. En los ejercicios, desde la primera pantalla. Falta que el usuario lo pruebe con sus partidas.
+- [x] El análisis dibuja solo la clavada, el ataque doble y demás que crea cada jugada (`engine/created.py`). Falta que el usuario lo pruebe. La versión que funcione solo en el navegador tiene que portarlo.
 - [x] «Errores a tu nivel» (`engine/level.py`, decisiones en `CLAUDE.md`): etiquetas en la partida y en los ejercicios, y Hoy empieza por los que podías ver.
 - [ ] Ajustar los límites de «Errores a tu nivel» cuando el usuario lo pruebe con sus partidas (en el repositorio solo hay 47 fallos suyos de muestra).
 

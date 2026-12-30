@@ -109,8 +109,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const analysis = move?.analysis ?? null;
   useTeacherMove(game.id, analysis && !explorer ? current : null);
   const shown = useMemo(() => {
-    const judged = move && judgedMove(move);
-    return judged ? showMove(judged, view) : null;
+    return move ? showMove(judgedMove(move), view) : null;
   }, [move, view]);
   const position = shown?.position ?? "after";
 
@@ -180,8 +179,9 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const tried = useMemo(() => {
     if (!explorer?.moveEval) return null;
     const judged = triedMove(explorer.fens.at(-2)!, explorer.sans.at(-1)!, explorer.moveEval);
-    return showMove(judged, explorer.view ?? firstView(judged.explanation));
-  }, [explorer]);
+    const against = colorToMove(judged.fenBefore) !== game.user_color;
+    return showMove({ ...judged, against }, explorer.view ?? firstView(judged.explanation));
+  }, [explorer, game.user_color]);
   const drawn = explorer ? tried : shown;
   const boardFen = drawn?.fen ?? explorerFen ?? move?.fen_after ?? game.start_fen;
 
@@ -444,7 +444,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
         )}
 
         <div className="side-column">
-          {!explorer && <MoveStrip move={move} game={game} path={shown?.path ?? ""} />}
+          {!explorer && <MoveStrip move={move} game={game} shown={shown} />}
           <section className="moves-section">
             <h2>Jugadas</h2>
             <MoveList moves={moves} book={game.book} current={current} onSelect={(ply) => goTo(ply)} />
@@ -475,18 +475,19 @@ function linkedPly(game: GameDetail, text: string | null): number | null {
   return Number.isInteger(ply) && ply > 0 && ply <= game.moves.length ? ply : null;
 }
 
-function judgedMove(move: GameMove): JudgedMove | null {
+/** Without analysis there is no verdict, but what the move creates can still be drawn. */
+function judgedMove(move: GameMove): JudgedMove {
   const { analysis } = move;
-  return (
-    analysis && {
-      fenBefore: move.fen_before,
-      fenAfter: move.fen_after,
-      uci: move.uci,
-      bestUci: analysis.best_move_uci,
-      failed: analysis.classification !== "ok",
-      explanation: analysis.explanation,
-    }
-  );
+  return {
+    fenBefore: move.fen_before,
+    fenAfter: move.fen_after,
+    uci: move.uci,
+    bestUci: analysis?.best_move_uci ?? null,
+    failed: analysis !== null && analysis.classification !== "ok",
+    explanation: analysis?.explanation ?? null,
+    created: move.created,
+    against: !move.by_user,
+  };
 }
 
 /** Square the last explored move went to. */
@@ -609,11 +610,11 @@ function PlayerBar({
 function MoveStrip({
   move,
   game,
-  path,
+  shown,
 }: {
   move: GameMove | undefined;
   game: GameDetail;
-  path: string; // moves already played on the board to show the reason, if any
+  shown: Shown | null; // what the board draws, to put it into words
 }) {
   if (!move) {
     return (
@@ -629,6 +630,8 @@ function MoveStrip({
   const own = (whitePct: number) => Math.round(game.user_color === "white" ? whitePct : 100 - whitePct);
   const spent = secondsSpent(game.moves, move.ply, game.time_control);
   const failed = a !== null && a.classification !== "ok" && move.by_user;
+  const path = shown?.path;
+  const created = shown?.view === "game" ? move.created?.text : undefined;
   return (
     <section className="move-strip">
       <div className="move-strip-head">
@@ -660,12 +663,15 @@ function MoveStrip({
             mover={move.color}
             text={shortExplanation(a.explanation.text)}
           />
+        ) : created ? (
+          created
         ) : (
           game.book?.exit_ply === move.ply && (
             <Moves text={bookExitText(game.book)} color={move.color} />
           )
         )}
       </p>
+      {a?.explanation && created && <p>{created}</p>}
       {path && <p className="muted">En el tablero, tras <Moves text={path} /></p>}
     </section>
   );
