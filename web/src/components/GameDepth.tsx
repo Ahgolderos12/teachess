@@ -7,6 +7,7 @@ import type { AsyncState } from "../hooks";
 import type { GameDetail, GameInsights, GameMove, SideTime, TacticSeen } from "../types";
 import { RecordBar } from "./RecordBar";
 import { Loading } from "./common";
+import { GameStory } from "./GameHeader";
 import { AccuracyDuel } from "./gameSummary";
 import { MaterialBlock } from "./MaterialBlock";
 import { MiniBoard } from "./MiniBoard";
@@ -29,6 +30,7 @@ export function GameDepth({
   return (
     <section className="depth">
       <h2>La partida a fondo</h2>
+      <GameStory game={game} onSelect={onSelect} />
       <div className="depth-grid">
         <div className="depth-pair">
           <OpeningBlock game={game} opening={data.opening} />

@@ -39,11 +39,11 @@ export function OpeningChip({
       </span>
       <span className="opening-chip-text">
         <strong>{openingName(name)}</strong>
-        <span>
-          {record && record.games > 1
-            ? `${winPct(record)} % ganadas en ${record.games} partidas`
-            : `Con ${COLOR_LABELS[color].toLowerCase()}`}
-        </span>
+        {record && record.games > 1 && (
+          <span title={`En ${record.games} partidas con ${COLOR_LABELS[color].toLowerCase()}`}>
+            {winPct(record)}&nbsp;% ganadas
+          </span>
+        )}
       </span>
     </>
   );

@@ -2053,17 +2053,17 @@ textarea {
 
 .game-header {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
 }
 
-.game-header h1,
-.game-header p {
-  margin: 0;
+.game-header .practice-link {
+  margin-left: auto;
 }
 
 .imported-actions {
+  flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -2104,15 +2104,10 @@ textarea {
 .game-layout {
   display: grid;
   grid-template:
-    "story story" auto
     "board chart" auto
     "board moves" auto
     "badges moves" 1fr / minmax(0, 1.5fr) minmax(300px, 1fr);
   gap: 20px 36px;
-}
-
-.game-layout > .story {
-  grid-area: story;
 }
 
 .game-layout > .board-column {
@@ -2142,124 +2137,23 @@ textarea {
 }
 
 @container game (min-width: 1100px) {
-  .game-header {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 2px 24px;
-  }
-
-  .game-header > * {
-    grid-column: 1 / -1;
-  }
-
-  .game-header .game-title {
-    display: contents;
-  }
-
-  .game-title h1 {
-    grid-area: 2 / 1;
-    max-width: 20rem;
-    font-size: 1.6rem;
-    line-height: 1.12;
-    overflow-wrap: anywhere;
-  }
-
-  .game-title .button {
-    grid-area: 2 / 3;
-  }
-
-  .game-header .game-facts {
-    grid-area: 2 / 2;
-    gap: 8px 22px;
-    margin: 0;
-  }
-
-  .game-facts dl {
-    flex-wrap: nowrap;
-    gap: 22px;
-    white-space: nowrap;
-  }
-
   .game-layout {
     /* What the window needs besides the board: heading, players, buttons and gaps. */
-    --around-board: 362px;
+    --around-board: 172px;
     --board-width: clamp(420px, calc(100dvh - var(--around-board)), 46cqw);
     grid-template:
-      "story story story" auto
       "board chart moves" auto
       "board badges moves" 1fr / var(--board-width) minmax(280px, 1.1fr) minmax(250px, 1fr);
     gap: 14px 32px;
   }
 
-  .game-layout > .story .story-side {
-    padding: 10px 18px;
-  }
-
-  .game-layout > .story .story-moment {
-    padding: 10px 20px;
+  /* With the verdicts under it, as tall as the board. */
+  .game-layout .win-chart {
+    height: clamp(132px, calc(var(--board-width) - 395px), 260px);
   }
 
   .game-layout .board-column {
     gap: 8px;
-  }
-
-  [data-layout="column"] .game-layout {
-    --around-board: 226px;
-    grid-template:
-      "board story moves" auto
-      "board chart moves" auto
-      "board badges moves" 1fr / var(--board-width) minmax(280px, 1.1fr) minmax(250px, 1fr);
-  }
-
-  [data-layout="column"] .game-layout .win-chart {
-    height: 112px;
-  }
-
-  [data-layout="column"] .story {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  [data-layout="column"] .story-moment {
-    order: -1;
-    grid-column: 1 / -1;
-  }
-
-  [data-layout="column"] .game-layout > .story .story-side {
-    padding: 8px 14px 10px;
-  }
-
-  [data-layout="column"] .story-side p,
-  [data-layout="column"] .story-side h2 {
-    font-size: 0.9rem;
-    line-height: 1.35;
-  }
-}
-
-/* Here the heading takes two lines. */
-@container game (min-width: 1100px) and (max-width: 1239px) {
-  .game-layout {
-    --around-board: 414px;
-  }
-
-  [data-layout="column"] .game-layout {
-    --around-board: 278px;
-  }
-
-  [data-layout="column"] .story-moment {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-
-  [data-layout="column"] .story-moment-side {
-    flex-flow: row wrap;
-    align-items: center;
-    gap: 4px 10px;
-  }
-
-  [data-layout="column"] .story-go {
-    margin: 0;
   }
 }
 
@@ -2529,33 +2423,71 @@ textarea {
 }
 
 .rolling {
+  position: relative;
   align-self: flex-start;
   margin-left: -8px;
   padding: 0 8px;
-  border-radius: 8px;
   color: var(--text);
   font-size: 2rem;
   font-weight: 800;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  white-space: pre;
+  transition: color 0.2s;
+}
+
+.rolling-figure {
+  position: relative;
+  display: flex;
+}
+
+/* No figure: a dash over the digits, which stay where they were to roll from there. */
+.rolling-figure[data-empty] {
+  color: transparent;
+}
+
+.rolling-figure[data-empty]::before {
+  content: "–";
+  position: absolute;
+  color: var(--text);
+}
+
+.rolling-digit {
+  width: 1ch;
+  height: 1.2em;
+  overflow: hidden;
+  transition: width 0.3s;
+}
+
+.rolling-digit[data-blank] {
+  width: 0;
+}
+
+.rolling-digit > span {
+  display: block;
+  transition: transform 0.75s cubic-bezier(0.25, 0.8, 0.3, 1);
+}
+
+.rolling-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  animation: rolling-glow 1.3s ease-out both;
 }
 
 .rolling-up {
   color: var(--rating-up);
   --glow: #bfe6c9;
-  animation: rolling-glow 1.1s ease-out;
 }
 
 .rolling-down {
   color: var(--blunder);
   --glow: #f8cdc6;
-  animation: rolling-glow 1.1s ease-out;
 }
 
 @keyframes rolling-glow {
   0%,
-  40% {
+  50% {
     background: var(--glow);
   }
 }
@@ -2962,7 +2894,7 @@ textarea {
   }
 
   .game-layout {
-    grid-template: "story" auto "board" auto "moves" auto "chart" auto "badges" auto / minmax(0, 1fr);
+    grid-template: "board" auto "moves" auto "chart" auto "badges" auto / minmax(0, 1fr);
     gap: 24px;
   }
 
@@ -3087,39 +3019,21 @@ textarea {
   stroke-linejoin: round;
 }
 
-.game-title {
-  align-self: stretch;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 24px;
-}
-
 .game-facts {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 28px;
-  margin-top: 8px;
-}
-
-.game-facts dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
+  gap: 4px 18px;
   margin: 0;
-}
-
-.game-facts dt {
-  color: var(--muted);
-  font-size: 0.85rem;
 }
 
 .game-facts dd {
   margin: 0;
-  font-weight: 700;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+.game-facts strong {
+  color: var(--text);
 }
 
 .outside-link {
@@ -3128,7 +3042,7 @@ textarea {
   gap: 8px;
   min-height: 40px;
   padding: 0 14px;
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--surface-2);
   color: var(--text);
   font-weight: 600;
@@ -3147,43 +3061,40 @@ textarea {
 .opening-chip {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
-  padding: 6px 18px 6px 6px;
-  border-radius: 10px;
-  background: var(--rail);
-  color: #fff;
+  gap: 10px;
+  min-height: 40px;
+  padding: 3px 14px 3px 4px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
   text-decoration: none;
   transition: background-color 0.15s;
 }
 
 a.opening-chip:hover {
-  background: var(--accent);
+  background: var(--accent-soft);
 }
 
 .opening-chip-board {
   flex: none;
-  width: 52px;
-  border-radius: 6px;
+  width: 34px;
+  border-radius: 5px;
   overflow: hidden;
 }
 
 .opening-chip-text {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 0 10px;
   line-height: 1.25;
 }
 
-.opening-chip-text strong {
-  font-size: 1.12rem;
-}
-
 .opening-chip-text span {
-  color: var(--rail-text);
-  font-size: 0.88rem;
+  color: var(--muted);
 }
 
 .opening-chip-arrow {
-  color: var(--highlight);
+  color: var(--accent);
   transition: transform 0.15s;
 }
 
@@ -3217,6 +3128,7 @@ a.opening-chip:hover .opening-chip-arrow {
 }
 
 .story {
+  margin-bottom: 24px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
   border-radius: 12px;
@@ -3225,17 +3137,17 @@ a.opening-chip:hover .opening-chip-arrow {
 }
 
 .story-side {
-  padding: 16px 20px;
+  padding: 12px 18px;
 }
 
 .story-side h2 {
   margin: 0 0 4px;
-  font-size: 1rem;
+  font-size: 0.95rem;
 }
 
 .story-side p {
   margin: 0;
-  font-size: 0.98rem;
+  font-size: 0.92rem;
   text-wrap: pretty;
 }
 
@@ -3244,7 +3156,7 @@ a.opening-chip:hover .opening-chip-arrow {
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 16px 22px;
+  padding: 12px 20px;
   border: 0;
   background: var(--accent);
   color: #fff;
@@ -3273,7 +3185,7 @@ button.story-moment:focus-visible {
 }
 
 .story-moment-text strong {
-  font-size: 1.32rem;
+  font-size: 1.12rem;
   line-height: 1.2;
 }
 
@@ -3287,7 +3199,7 @@ button.story-moment:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  font-size: 0.88rem;
+  font-size: 0.82rem;
 }
 
 .story-win {
@@ -3295,7 +3207,7 @@ button.story-moment:focus-visible {
   align-items: center;
   gap: 8px;
   color: var(--highlight);
-  font-size: 1.9rem;
+  font-size: 1.5rem;
   font-weight: 800;
   line-height: 1.1;
   white-space: nowrap;
@@ -3303,15 +3215,6 @@ button.story-moment:focus-visible {
 
 .story-win svg {
   height: 0.45em;
-}
-
-.story-go {
-  margin-top: 6px;
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: var(--highlight);
-  color: var(--text);
-  font-weight: 700;
 }
 
 .clock {
@@ -3912,9 +3815,6 @@ button.story-moment:focus-visible {
     align-items: flex-start;
   }
 
-  .game-facts {
-    gap: 12px 20px;
-  }
 }
 
 /* --- accounts of a published Teachess --- */

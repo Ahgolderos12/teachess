@@ -8,7 +8,7 @@ import { Board, PieceIcon } from "../components/Board";
 import { BoardViews } from "../components/BoardViews";
 import { Alert, JobProgress, Loading } from "../components/common";
 import { GameDepth } from "../components/GameDepth";
-import { GameHeader, GameStory, turningLabel } from "../components/GameHeader";
+import { GameHeader, turningLabel } from "../components/GameHeader";
 import { BadgeCounts } from "../components/gameSummary";
 import { MoveStrip } from "../components/MoveStrip";
 import { Moves } from "../components/Moves";
@@ -265,7 +265,6 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
       )}
 
       <div className="game-layout">
-        <GameStory game={game} onSelect={showOnBoard} />
         <div className="board-column" ref={boardRef}>
           <PlayerBar game={game} color={orientation === "white" ? "black" : "white"} fen={boardFen} clocks={clocks} />
           <div className="board-wrap">

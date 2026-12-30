@@ -34,7 +34,7 @@ def game_story(
         "ply": moment.ply if moment else None,
         "before": _before_text(facts, moves, moment),
         "why": _why_text(facts, moment) if moment else None,
-        "after": _after_text(facts, moves, moment),
+        "after": _ending_text(facts),
         "average_accuracy": None if average_accuracy is None else round(average_accuracy, 1),
     }
 
@@ -49,8 +49,8 @@ def _before_text(
         return None
     start = facts.win_curve[opening[-1] - 1]
     if moment and moment.phase == "opening":  # decided before the opening was over
-        return f"Aún estabas en la apertura e ibas {_standing(start)} ({round(start)} %)."
-    text = f"Saliste de la apertura {_standing(start)} ({round(start)} %)"
+        return f"En plena apertura, {_standing(start)} ({round(start)} %)."
+    text = f"{_standing(start).capitalize()} tras la apertura ({round(start)} %)"
     later = range(opening[-1], limit)  # indexes in the curve, after the opening
     if not later:
         return f"{text}."
@@ -58,11 +58,9 @@ def _before_text(
     # The turn that matters most: how high they got, or how far they fell.
     up, down = facts.win_curve[peak] - start, start - facts.win_curve[low]
     if max(up, down) < NOTABLE_SWING:
-        return f"{text} y la partida siguió pareja."
+        return f"{text}, y siguió así."
     index = peak if up >= down else low
-    verb = "llegaste a tener" if up >= down else "bajaste hasta"
-    where = f"{move_label(moves[index])}{moves[index].san}"
-    return f"{text} y {verb} un {round(facts.win_curve[index])} % tras {where}."
+    return f"{text}, luego {round(facts.win_curve[index])} %."
 
 
 def _why_text(facts: GameFacts, moment: MoveAnalysis) -> str | None:
@@ -74,20 +72,6 @@ def _why_text(facts: GameFacts, moment: MoveAnalysis) -> str | None:
         spent, left = round(own.seconds_spent), clock_text(moment.clock_seconds)
         parts.append(f"La jugaste en {spent} s, con {left} en el reloj.")
     return " ".join(parts) or None
-
-
-def _after_text(
-    facts: GameFacts, moves: Sequence[MoveAnalysis], moment: MoveAnalysis | None
-) -> str:
-    ending = _ending_text(facts)
-    rest = facts.win_curve[moment.ply :] if moment else ()
-    if not rest or facts.outcome not in ("win", "loss"):
-        return ending
-    if all(win in (0.0, 100.0) for win in rest):  # a forced mate: nothing else to tell
-        return ending
-    if facts.outcome == "win":
-        return f"Desde ahí no bajaste del {round(min(rest))} %. {ending}"
-    return f"Desde ahí no pasaste del {round(max(rest))} %. {ending}"
 
 
 def _ending_text(facts: GameFacts) -> str:
