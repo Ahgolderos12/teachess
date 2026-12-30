@@ -224,17 +224,23 @@ export function colorToMove(fen: string): Color {
   return sideToMove(fen) === "b" ? "black" : "white";
 }
 
-/** Numbered SAN line from a position: "20... Qd6 21. Qxd6 Bxd6". */
-export function lineText(fen: string, sans: string[]): string {
+/** The moves of a line one by one, numbered as in `lineText`. */
+export function lineSteps(fen: string, sans: string[]): { label: string; color: Color }[] {
   let black = sideToMove(fen) === "b";
   let number = Number(fen.split(" ")[5] ?? 1);
-  return sans
-    .map((san, index) => {
-      const prefix = !black ? `${number}. ` : index === 0 ? `${number}... ` : "";
-      if (black) number += 1;
-      black = !black;
-      return prefix + san;
-    })
+  return sans.map((san, index) => {
+    const prefix = !black ? `${number}. ` : index === 0 ? `${number}... ` : "";
+    const color: Color = black ? "black" : "white";
+    if (black) number += 1;
+    black = !black;
+    return { label: `${prefix}${san}`, color };
+  });
+}
+
+/** Numbered SAN line from a position: "20... Qd6 21. Qxd6 Bxd6". */
+export function lineText(fen: string, sans: string[]): string {
+  return lineSteps(fen, sans)
+    .map((move) => move.label)
     .join(" ");
 }
 

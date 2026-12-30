@@ -1,4 +1,3 @@
-import { Chess } from "chess.js";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -11,20 +10,16 @@ import { Alert, JobProgress, Loading } from "../components/common";
 import { GameDepth } from "../components/GameDepth";
 import { GameHeader, GameStory, turningLabel } from "../components/GameHeader";
 import { BadgeCounts } from "../components/gameSummary";
-import { MoveBadge } from "../components/MoveBadge";
 import { MoveStrip } from "../components/MoveStrip";
-import { ExplanationText, Moves } from "../components/Moves";
+import { Moves } from "../components/Moves";
 import {
   colorToMove,
-  formatPct,
   scrollWithin,
-  lineText,
   uciSquares,
 } from "../format";
 import { useAsync } from "../hooks";
-import { firstView, type JudgedMove, type Shown, showMove, triedMove, type View } from "../marks";
+import { firstView, type JudgedMove, showMove, type View, withBestArrow } from "../marks";
 import { material } from "../material";
-import { otherColor } from "../moves";
 import { useStatus } from "../status";
 import { useSync, useSyncProgress } from "../sync";
 import { useTeacherMove } from "../teacher";
@@ -36,10 +31,11 @@ import type {
   GameInsights,
   GameMove,
   Job,
-  MoveEvaluation,
-  PositionEvaluation,
 } from "../types";
+import { useVariations } from "../useVariations";
+import { type Cursor, currentMove, inGame, step } from "../variations";
 
+const BEST_ARROW_KEY = "teachess.bestArrow"; // remembered by the browser
 const LAST_MOVE: CSSProperties = { backgroundColor: "rgba(255, 210, 0, 0.38)" };
 
 export function GamePage() {
@@ -68,16 +64,6 @@ export function GamePage() {
   return <GameView key={`${game.data.id}-${game.data.user_color}`} game={game.data} reload={game.reload} />;
 }
 
-interface ExplorerState {
-  fens: string[]; // fens[0] is where exploring started
-  sans: string[];
-  moveEval: MoveEvaluation | null;
-  positionEval: PositionEvaluation | null;
-  view: View | null; // null: the first view of the move just tried
-  loading: boolean;
-  error: string | null;
-}
-
 function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const { status, reload: reloadStatus } = useStatus();
   const { refresh: refreshSync } = useSync();
@@ -86,38 +72,78 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const [params] = useSearchParams();
   // From the start, to follow how the game got to each mistake; a link to a move opens on it.
   const [initialPly] = useState(() => linkedPly(game, params.get("ply")) ?? 0);
-  const [current, setCurrent] = useState(initialPly);
-  const [view, setView] = useState<View>(() =>
-    firstView(moves[initialPly - 1]?.analysis?.explanation, true),
-  );
+  const line = useVariations({
+    moves,
+    start: initialPly,
+    user: game.user_color,
+    gameId: analyzed ? game.id : undefined,
+    engine: Boolean(status?.stockfish),
+  });
+  const { cursor, variations, move } = line;
+  const current = cursor.ply; // in a variation, where it leaves the game
+  const exploring = cursor.variation !== null;
+  // null: the first view of each move, which at a critical moment goes further.
+  const [asked, setAsked] = useState<View | null>(null);
+  const [critical, setCritical] = useState(true);
+  const [reasonStep, setReasonStep] = useState<number | null>(null); // moves of the explanation played
+  const [bestArrow, setBestArrow] = useState(() => localStorage.getItem(BEST_ARROW_KEY) === "1");
   const [orientation, setOrientation] = useState<Color>(game.user_color);
-  const [explorer, setExplorer] = useState<ExplorerState | null>(null);
   const [job, setJob] = useState<Job<AnalysisResult> | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
-  const requestRef = useRef(0);
   const boardRef = useRef<HTMLDivElement>(null);
   const insights = useAsync<GameInsights | null>(
     () => (analyzed ? api.gameInsights(game.id) : Promise.resolve(null)),
     [game],
   );
 
-  const move: GameMove | undefined = current > 0 ? moves[current - 1] : undefined;
   const analysis = move?.analysis ?? null;
-  useTeacherMove(game.id, analysis && !explorer ? current : null);
+  useTeacherMove(game.id, analysis && !exploring ? current : null);
   const shown = useMemo(() => {
-    return move ? showMove(judgedMove(move), view) : null;
-  }, [move, view]);
+    if (!move) return null;
+    const judged = judgedMove(move);
+    const drawn = showMove(judged, asked ?? firstView(judged.explanation, critical), reasonStep);
+    return judged.failed || bestArrow ? withBestArrow(drawn, judged.bestUci) : drawn;
+  }, [move, asked, critical, reasonStep, bestArrow]);
   const position = shown?.position ?? "after";
 
-  const goTo = useCallback(
-    (ply: number, critical = false) => {
-      const target = Math.min(moves.length, Math.max(0, ply));
-      setExplorer(null);
-      setCurrent(target);
-      setView(firstView(moves[target - 1]?.analysis?.explanation, critical));
+  const setView = (next: View | null) => {
+    setAsked(next);
+    setReasonStep(null);
+  };
+  const { goTo: moveCursor } = line;
+  const show = useCallback(
+    (target: Cursor, isCritical = false) => {
+      moveCursor(target);
+      setAsked(null);
+      setReasonStep(null);
+      setCritical(isCritical);
     },
-    [moves],
+    [moveCursor],
   );
+  const goTo = useCallback(
+    (ply: number, isCritical = false) =>
+      show(inGame(Math.min(moves.length, Math.max(0, ply))), isCritical),
+    [moves.length, show],
+  );
+  const back = step(moves, variations, cursor, -1);
+  const forward = step(moves, variations, cursor, 1);
+  const atEnd = forward.ply === cursor.ply && forward.at === cursor.at;
+  const variation = variations.find((v) => v.id === cursor.variation);
+  const lineEnd = variation ? { ...cursor, at: variation.moves.length } : inGame(moves.length);
+
+  const toggleBestArrow = () => {
+    localStorage.setItem(BEST_ARROW_KEY, bestArrow ? "0" : "1");
+    setBestArrow(!bestArrow);
+  };
+
+  /** Plays on the board shown: in "Mejor", instead of the move; else after it. */
+  const onMove = (from: string, to: string): boolean => {
+    const parent = position === "before" ? back : cursor;
+    if (!line.tryMove(parent, boardFen, from, to)) return false;
+    setView(null);
+    setCritical(false);
+    return true;
+  };
 
   /** From above or below the board: the page moves to it as well. */
   const showOnBoard = (ply: number) => {
@@ -128,170 +154,67 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
     board?.scrollIntoView({ block: fits ? "nearest" : "start", behavior: still ? "auto" : "smooth" });
   };
 
-  // Keyboard navigation, except while typing.
+  // Keyboard navigation, except while typing. Once inside the moves of an explanation, ← and →
+  // follow them; going back past the first one returns to the move.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-      if (explorer) return;
-      const next: Record<string, number> = {
-        ArrowLeft: current - 1,
-        ArrowRight: current + 1,
-        ArrowUp: 0,
-        ArrowDown: moves.length,
-        Home: 0,
-        End: moves.length,
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      const reason = reasonStep !== null ? shown?.line : null;
+      const keys: Record<string, () => void> = {
+        ArrowLeft: () => (reason ? setReasonStep(reason.at > 0 ? reason.at - 1 : null) : show(back)),
+        ArrowRight: () =>
+          reason ? setReasonStep(Math.min(reason.sans.length, reason.at + 1)) : show(forward),
+        ArrowUp: () => goTo(0),
+        ArrowDown: () => show(lineEnd),
+        Home: () => goTo(0),
+        End: () => show(lineEnd),
       };
-      const ply = next[event.key];
-      if (ply === undefined) return;
+      const action = keys[event.key];
+      if (!action) return;
       event.preventDefault();
-      goTo(ply);
+      action();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [current, moves.length, explorer, goTo]);
+  });
 
   // Keep the current move visible in the move list.
   useEffect(() => {
-    scrollWithin(
-      document.querySelector<HTMLElement>(".move-list"),
-      document.querySelector<HTMLElement>(`.move-list [data-ply="${current}"]`),
-    );
-  }, [current]);
+    const list = document.querySelector<HTMLElement>(".move-list");
+    scrollWithin(list, list?.querySelector<HTMLElement>("[aria-current]") ?? null);
+  }, [cursor]);
 
   // The bar describes the position on the board. Along an engine line its evaluation holds, so
   // a board further on keeps that of the position where the line starts.
   const evalBefore = position === "before" || (position === "line" && Boolean(analysis?.explanation?.reveals_best));
+  // While Stockfish looks at a new move, the bar keeps the last position it knows.
+  const known = analysis ?? (move?.pending ? currentMove(moves, variations, back)?.analysis : null);
   const evaluation: Evaluation | null =
-    current === 0
+    !move || (!known && back.ply === 0 && exploring)
       ? game.start_eval
       : evalBefore
-        ? (analysis?.eval_before ?? null)
-        : (analysis?.eval_after ?? null);
+        ? (known?.eval_before ?? null)
+        : (known?.eval_after ?? null);
 
   // --- board -----------------------------------------------------------------------
 
-  const explorerFen = explorer ? explorer.fens[explorer.fens.length - 1]! : null;
-  const tried = useMemo(() => {
-    if (!explorer?.moveEval) return null;
-    const judged = triedMove(explorer.fens.at(-2)!, explorer.sans.at(-1)!, explorer.moveEval);
-    const against = colorToMove(judged.fenBefore) !== game.user_color;
-    return showMove({ ...judged, against }, explorer.view ?? firstView(judged.explanation));
-  }, [explorer, game.user_color]);
-  const drawn = explorer ? tried : shown;
-  const boardFen = drawn?.fen ?? explorerFen ?? move?.fen_after ?? game.start_fen;
+  const boardFen = shown?.fen ?? game.start_fen;
 
   const squareStyles = useMemo(() => {
     const styles: Record<string, CSSProperties> = {};
-    if (!explorer && position === "after") {
+    if (position === "after") {
       for (const square of uciSquares(move?.uci) ?? []) styles[square] = LAST_MOVE;
     }
-    return { ...styles, ...drawn?.squareStyles };
-  }, [explorer, position, move, drawn]);
+    return { ...styles, ...shown?.squareStyles };
+  }, [position, move, shown]);
 
   // The verdict stays on the square the piece moved to, also when showing the best move.
-  const explored = explorer?.moveEval;
-  const badge = explored
-    ? tried?.position === "line" ? null : { square: destination(explorer.fens, explorer.sans), badge: explored.badge }
-    : !explorer && move && analysis && position !== "line"
-      ? { square: uciSquares(move.uci)![1], badge: analysis.badge }
+  const badge =
+    move && position !== "line" && (analysis || move.pending)
+      ? { square: uciSquares(move.uci)![1], badge: analysis?.badge ?? null }
       : null;
-
-  // --- explorer ------------------------------------------------------------------------
-
-  const engineGameId = analyzed ? game.id : undefined;
-
-  const startExplorer = () => {
-    requestRef.current += 1;
-    setExplorer({
-      fens: [boardFen],
-      sans: [],
-      moveEval: null,
-      positionEval: null,
-      view: null,
-      loading: false,
-      error: null,
-    });
-  };
-
-  const onPieceDrop = ({
-    sourceSquare,
-    targetSquare,
-    piece,
-  }: {
-    sourceSquare: string;
-    targetSquare: string | null;
-    piece: { pieceType: string };
-  }): boolean => {
-    if (!explorer || !explorerFen || !targetSquare || !status?.stockfish) return false;
-    const chess = new Chess(explorerFen);
-    const promotes = piece.pieceType[1] === "P" && /[18]$/.test(targetSquare);
-    let played;
-    try {
-      played = chess.move({ from: sourceSquare, to: targetSquare, promotion: promotes ? "q" : undefined });
-    } catch {
-      return false; // illegal: the piece goes back
-    }
-    const request = ++requestRef.current;
-    setExplorer({
-      ...explorer,
-      fens: [...explorer.fens, chess.fen()],
-      sans: [...explorer.sans, played.san],
-      moveEval: null,
-      positionEval: null,
-      view: null,
-      loading: true,
-      error: null,
-    });
-    api
-      .evaluateMove(explorerFen, played.lan, engineGameId)
-      .then((result) => {
-        if (requestRef.current === request) {
-          setExplorer((s) => (s ? { ...s, moveEval: result, loading: false } : s));
-        }
-      })
-      .catch((err: unknown) => {
-        if (requestRef.current === request) {
-          setExplorer((s) => (s ? { ...s, loading: false, error: messageOf(err) } : s));
-        }
-      });
-    return true;
-  };
-
-  const undoExplorer = () => {
-    if (!explorer || explorer.sans.length === 0) return;
-    requestRef.current += 1;
-    setExplorer({
-      ...explorer,
-      fens: explorer.fens.slice(0, -1),
-      sans: explorer.sans.slice(0, -1),
-      moveEval: null,
-      positionEval: null,
-      view: null,
-      loading: false,
-      error: null,
-    });
-  };
-
-  const evaluateExplorerPosition = () => {
-    if (!explorer || !explorerFen) return;
-    const request = ++requestRef.current;
-    setExplorer({ ...explorer, loading: true, error: null, positionEval: null });
-    api
-      .evaluate(explorerFen, engineGameId)
-      .then((result) => {
-        if (requestRef.current === request) {
-          setExplorer((s) => (s ? { ...s, positionEval: result, loading: false } : s));
-        }
-      })
-      .catch((err: unknown) => {
-        if (requestRef.current === request) {
-          setExplorer((s) => (s ? { ...s, loading: false, error: messageOf(err) } : s));
-        }
-      });
-  };
-
-  const sideToMove = (explorerFen ?? boardFen).split(" ")[1] === "b" ? "b" : "w";
 
   // --- analysis job ----------------------------------------------------------------------
 
@@ -346,7 +269,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
         <div className="board-column" ref={boardRef}>
           <PlayerBar game={game} color={orientation === "white" ? "black" : "white"} fen={boardFen} clocks={clocks} />
           <div className="board-wrap">
-            <EvalBar evaluation={explorer ? null : evaluation} orientation={orientation} />
+            <EvalBar evaluation={evaluation} orientation={orientation} waiting={move?.pending === "first"} />
             <div className="board">
               <Board
                 badge={badge}
@@ -354,63 +277,68 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
                   id: "teachess-board",
                   position: boardFen,
                   boardOrientation: orientation,
-                  arrows: drawn?.arrows ?? [],
+                  arrows: shown?.arrows ?? [],
                   squareStyles,
-                  // A board further along the line is only there to look at.
-                  allowDragging: Boolean(explorer && status?.stockfish && (tried?.position ?? "after") === "after"),
-                  canDragPiece: ({ piece }) => piece.pieceType[0] === sideToMove,
-                  onPieceDrop,
                   animationDurationInMs: 180,
                 }}
+                // A board further along an explanation is only there to look at.
+                onMove={position === "line" ? undefined : onMove}
               />
             </div>
           </div>
           <PlayerBar game={game} color={orientation} fen={boardFen} clocks={clocks} />
 
-          {!explorer ? (
-            <div className="board-controls">
-              <button type="button" className="icon-button" onClick={() => goTo(0)} disabled={current === 0} aria-label="Inicio">
-                ⏮
-              </button>
-              <button type="button" className="icon-button" onClick={() => goTo(current - 1)} disabled={current === 0} aria-label="Jugada anterior">
-                ◀
-              </button>
-              <span className="ply-indicator">
-                {current}/{moves.length}
-              </span>
-              <button type="button" className="icon-button" onClick={() => goTo(current + 1)} disabled={current === moves.length} aria-label="Jugada siguiente">
-                ▶
-              </button>
-              <button type="button" className="icon-button" onClick={() => goTo(moves.length)} disabled={current === moves.length} aria-label="Final">
-                ⏭
-              </button>
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))}
-                aria-label="Girar el tablero"
-                title="Girar el tablero"
-              >
-                ⇅
-              </button>
-              {analyzed && <BoardViews shown={shown} onChange={setView} />}
-              {status?.stockfish && (
-                <button type="button" className="button button-small button-secondary" onClick={startExplorer}>
-                  Explorar
+          <div className="board-controls">
+            <button type="button" className="icon-button" onClick={() => goTo(0)} disabled={!move} aria-label="Inicio">
+              ⏮
+            </button>
+            <button type="button" className="icon-button" onClick={() => show(back)} disabled={!move} aria-label="Jugada anterior">
+              ◀
+            </button>
+            <span className="ply-indicator">
+              {variation ? `Variante ${cursor.at}/${variation.moves.length}` : `${current}/${moves.length}`}
+            </span>
+            <button type="button" className="icon-button" onClick={() => show(forward)} disabled={atEnd} aria-label="Jugada siguiente">
+              ▶
+            </button>
+            <button type="button" className="icon-button" onClick={() => show(lineEnd)} disabled={atEnd} aria-label="Final">
+              ⏭
+            </button>
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))}
+              aria-label="Girar el tablero"
+              title="Girar el tablero"
+            >
+              ⇅
+            </button>
+            {(analyzed || exploring) && (
+              <>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-pressed={bestArrow}
+                  aria-label="Ver siempre la mejor jugada"
+                  onClick={toggleBestArrow}
+                  title="Señala siempre la mejor jugada con una flecha verde. En las imprecisiones y los errores sale aunque esté apagado"
+                >
+                  <svg className="arrow-icon" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M3 13 12 4M6 4h6v6" />
+                  </svg>
                 </button>
-              )}
-            </div>
-          ) : (
-            <ExplorerPanel
-              explorer={explorer}
-              shown={tried}
-              onView={(next) => setExplorer({ ...explorer, view: next })}
-              onUndo={undoExplorer}
-              onEvaluate={evaluateExplorerPosition}
-              onExit={() => setExplorer(null)}
+                <BoardViews shown={shown} onChange={setView} onStep={setReasonStep} />
+              </>
+            )}
+          </div>
+          {variation && move && (
+            <VariationBar
+              move={move}
+              error={line.error}
+              engine={Boolean(status?.stockfish)}
+              onExit={() => goTo(current)}
             />
           )}
-
         </div>
 
         {analyzed && (
@@ -436,10 +364,17 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
         )}
 
         <div className="side-column">
-          {!explorer && <MoveStrip move={move} game={game} shown={shown} />}
+          <MoveStrip move={move} game={game} shown={shown} />
           <section className="moves-section">
             <h2>Jugadas</h2>
-            <MoveList moves={moves} book={game.book} current={current} onSelect={(ply) => goTo(ply)} />
+            <MoveList
+              moves={moves}
+              book={game.book}
+              variations={variations}
+              cursor={cursor}
+              onSelect={show}
+              onRemove={line.remove}
+            />
           </section>
         </div>
       </div>
@@ -468,12 +403,6 @@ function judgedMove(move: GameMove): JudgedMove {
     created: move.created,
     against: !move.by_user,
   };
-}
-
-/** Square the last explored move went to. */
-function destination(fens: string[], sans: string[]): string {
-  const chess = new Chess(fens[fens.length - 2]);
-  return chess.move(sans[sans.length - 1]!).to;
 }
 
 function messageOf(err: unknown): string {
@@ -586,109 +515,37 @@ function PlayerBar({
   );
 }
 
-function ExplorerPanel({
-  explorer,
-  shown,
-  onView,
-  onUndo,
-  onEvaluate,
+/** Below the board while trying other moves: what Stockfish would answer and the way back. */
+function VariationBar({
+  move,
+  error,
+  engine,
   onExit,
 }: {
-  explorer: ExplorerState;
-  shown: Shown | null;
-  onView: (view: View) => void;
-  onUndo: () => void;
-  onEvaluate: () => void;
+  move: GameMove;
+  error: string | null;
+  engine: boolean;
   onExit: () => void;
 }) {
-  const m = explorer.moveEval;
-  const p = explorer.positionEval;
-  // Of the position on the board; the move just judged was the other side's.
-  const turn = colorToMove(explorer.fens[explorer.fens.length - 1]!);
-  const mover = otherColor(turn);
+  const answer = move.analysis?.engine_line;
   return (
-    <section className="card explorer">
-      <div className="explorer-header">
-        <h2>Explorador</h2>
-        <div className="toolbar">
-          <button type="button" className="button button-small button-secondary" onClick={onUndo} disabled={explorer.sans.length === 0}>
-            Deshacer
-          </button>
-          <button type="button" className="button button-small button-secondary" onClick={onEvaluate} disabled={explorer.loading}>
-            Evaluar posición
-          </button>
-          <button type="button" className="button button-small" onClick={onExit}>
-            Volver a la partida
-          </button>
-        </div>
-      </div>
-      <p className="muted small">
-        Mueve las piezas para probar ideas; Stockfish evalúa cada jugada. Los peones coronan en
-        dama.
+    <div className="variation-bar">
+      <p className={error ? "error-text" : "muted"} aria-live="polite">
+        {error ??
+          (!engine ? (
+            "Sin Stockfish no se pueden valorar las jugadas que pruebas."
+          ) : move.pending === "first" ? (
+            "Stockfish está pensando…"
+          ) : answer ? (
+            <>
+              Seguiría <Moves text={answer} />
+              {move.pending && " · afinando…"}
+            </>
+          ) : null)}
       </p>
-      {explorer.sans.length > 0 && (
-        <p className="mono">
-          <Moves text={lineText(explorer.fens[0]!, explorer.sans)} />
-        </p>
-      )}
-      {explorer.loading && <p className="muted">Stockfish está pensando…</p>}
-      {explorer.error && <Alert kind="error">{explorer.error}</Alert>}
-      {m && (
-        <p>
-          <MoveBadge badge={m.badge} size={22} /> <strong><Moves text={m.move} color={mover} /></strong>{" "}
-          {m.is_best ? (
-            "es la mejor jugada."
-          ) : (
-            <>
-              Mejor era <strong><Moves text={m.best_move ?? "—"} color={mover} /></strong>
-              {m.win_loss_pct > 0 && <> (pierdes {formatPct(m.win_loss_pct)})</>}.
-            </>
-          )}{" "}
-          {m.explanation && (
-            <>
-              <ExplanationText explanation={m.explanation} mover={mover} />{" "}
-            </>
-          )}
-          Evaluación: {m.eval_before} → <strong>{m.eval_after}</strong>
-          {m.best_reply_line && (
-            <>
-              <br />
-              <span className="muted small">Respuesta del motor: </span>
-              <span className="mono"><Moves text={m.best_reply_line} /></span>
-            </>
-          )}
-        </p>
-      )}
-      {shown && (shown.canWhy || shown.canBest) && (
-        <div className="board-views">
-          <BoardViews shown={shown} onChange={onView} />
-          {shown.path && <span className="muted">En el tablero, tras <Moves text={shown.path} /></span>}
-        </div>
-      )}
-      {p && (
-        <p>
-          {p.game_over ? (
-            <>Partida terminada: {p.result}</>
-          ) : (
-            <>
-              Evaluación <strong>{p.eval}</strong>
-              {p.white_win_pct !== undefined && <> · blancas {formatPct(p.white_win_pct)}</>}
-              {p.best_move && (
-                <>
-                  {" "}
-                  · mejor <strong><Moves text={p.best_move} color={turn} /></strong>
-                </>
-              )}
-              {p.engine_line && (
-                <>
-                  <br />
-                  <span className="mono"><Moves text={p.engine_line} /></span>
-                </>
-              )}
-            </>
-          )}
-        </p>
-      )}
-    </section>
+      <button type="button" className="button button-small" onClick={onExit}>
+        Volver a la partida
+      </button>
+    </div>
   );
 }

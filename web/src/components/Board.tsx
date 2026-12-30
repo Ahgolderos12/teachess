@@ -1,7 +1,9 @@
-import type { ComponentProps, CSSProperties, JSX } from "react";
+import { Chess, type Square } from "chess.js";
+import { type ComponentProps, type CSSProperties, type JSX, useMemo, useState } from "react";
 import { Chessboard, defaultArrowOptions } from "react-chessboard";
 
 import { badgePosition } from "../badges";
+import { sideToMove } from "../format";
 import type { Badge } from "../types";
 import { MoveBadge } from "./MoveBadge";
 
@@ -11,6 +13,15 @@ const BADGE_SIZE = 6; // % of the board
 const INK = "#17201c";
 const LIGHT = "#eef1dd";
 const DARK = "#6f9c7c";
+const YELLOW = "#fccb43";
+
+const SELECTED: CSSProperties = { boxShadow: `inset 0 0 0 4px ${YELLOW}` };
+const TARGET: CSSProperties = {
+  backgroundImage: "radial-gradient(circle, rgba(23, 32, 28, 0.35) 18%, transparent 20%)",
+};
+const CAPTURE: CSSProperties = {
+  backgroundImage: "radial-gradient(circle, transparent 58%, rgba(23, 32, 28, 0.35) 60%)",
+};
 
 /** Own piece set on a 45×45 grid: [outline, inner lines]. */
 export const SHAPES: Record<string, [body: string, detail: string]> = {
@@ -61,11 +72,12 @@ export function PieceIcon({ code }: { code: string }) {
 }
 
 const LOOK: BoardOptions = {
-  // The player's own arrows (right button): on every board, in a colour no explanation uses.
+  // The player's own arrows (right button): on every board, in Teachess yellow.
   allowDrawingArrows: true,
   arrowOptions: {
     ...defaultArrowOptions,
-    colors: { ...defaultArrowOptions.colors, default: "#2468b4" },
+    colors: { ...defaultArrowOptions.colors, default: YELLOW },
+    opacity: 0.85,
   },
   pieces: PIECES,
   lightSquareStyle: { backgroundColor: LIGHT },
@@ -74,24 +86,88 @@ const LOOK: BoardOptions = {
   darkSquareNotationStyle: { color: INK },
 };
 
-/** The app's chessboard: react-chessboard with Teachess colours and pieces. */
+/** Where a piece can go: a dot on empty squares, a ring on captures. */
+function moveStyles(fen: string, from: string): Record<string, CSSProperties> {
+  try {
+    const moves = new Chess(fen).moves({ verbose: true, square: from as Square });
+    const targets = moves.map((m) => [m.to, m.isCapture() || m.isEnPassant() ? CAPTURE : TARGET]);
+    return { [from]: SELECTED, ...Object.fromEntries(targets) };
+  } catch {
+    return {}; // not a position that can be played
+  }
+}
+
+/**
+ * The app's chessboard: react-chessboard with Teachess colours and pieces. On every board,
+ * clicking or picking up a piece of the side to move shows where it can go.
+ */
 export function Board({
   options,
   badge,
+  onMove,
 }: {
-  options: Omit<BoardOptions, "allowDrawingArrows">;
-  badge?: { square: string; badge: Badge } | null; // verdict pinned to a square
+  options: Omit<
+    BoardOptions,
+    | "allowDrawingArrows"
+    | "allowDragging"
+    | "canDragPiece"
+    | "onPieceDrag"
+    | "onPieceDragCancel"
+    | "onPieceDrop"
+    | "onSquareClick"
+    | "position"
+  > & { position: string }; // a full FEN
+  badge?: { square: string; badge: Badge | null } | null; // verdict pinned to a square; null: on its way
+  /** Plays a move, by dragging or with two clicks; false if it cannot be. Without it, only a look. */
+  onMove?: (from: string, to: string) => boolean;
 }) {
+  const fen = options.position;
+  // A new position or drawing starts afresh, without the piece picked before.
+  const scene = `${fen} ${JSON.stringify(options.arrows ?? [])}`;
+  const [picked, setPicked] = useState<{ square: string; scene: string } | null>(null);
+  const selected = picked?.scene === scene ? picked.square : null;
+  const turn = sideToMove(fen);
+  const squareStyles = useMemo(() => {
+    const styles = { ...options.squareStyles };
+    if (!selected) return styles;
+    for (const [square, style] of Object.entries(moveStyles(fen, selected))) {
+      styles[square] = { ...styles[square], ...style };
+    }
+    return styles;
+  }, [options.squareStyles, fen, selected]);
+  const pick = (square: string | null) => setPicked(square ? { square, scene } : null);
+
   const position = badge && badgePosition(badge.square, options.boardOrientation ?? "white", BADGE_SIZE);
   return (
     <div className="board-frame">
-      <Chessboard options={{ ...LOOK, ...options }} />
+      <Chessboard
+        options={{
+          ...LOOK,
+          ...options,
+          squareStyles,
+          allowDragging: onMove !== undefined,
+          canDragPiece: ({ piece }) => piece.pieceType[0] === turn,
+          onPieceDrag: ({ square }) => pick(square),
+          onPieceDragCancel: () => pick(null),
+          onPieceDrop: ({ sourceSquare, targetSquare }) => {
+            pick(null);
+            return Boolean(targetSquare && targetSquare !== sourceSquare && onMove?.(sourceSquare, targetSquare));
+          },
+          onSquareClick: ({ piece, square }) => {
+            if (piece?.pieceType[0] === turn) pick(square === selected ? null : square);
+            else {
+              pick(null);
+              if (selected) onMove?.(selected, square);
+            }
+          },
+        }}
+      />
       {badge && position && (
         <div
           className="board-badge"
           style={{ left: `${position.left}%`, top: `${position.top}%`, width: `${BADGE_SIZE}%` }}
         >
-          <MoveBadge badge={badge.badge} />
+          {badge.badge ? <MoveBadge badge={badge.badge} /> : <span className="badge-wait" />}
         </div>
       )}
     </div>

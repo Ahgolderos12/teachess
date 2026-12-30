@@ -22,16 +22,17 @@ export function MoveStrip({
   const evaluation = move ? a?.eval_after : game.start_eval;
   const white = evaluation?.white_win_pct;
   const win = white === undefined ? null : Math.round(game.user_color === "white" ? white : 100 - white);
+  const of = move ? `${move.ply} ${move.fen_after}` : "start";
   return (
     <section className="move-strip">
       {game.analyzed_depth !== null && (
         <div className="move-figures">
           <div>
-            <RollingNumber value={win} suffix=" %" />
+            <RollingNumber of={of} value={win} suffix=" %" />
             <span>Tu prob. de ganar</span>
           </div>
           <div>
-            <RollingNumber value={a ? Math.round(a.accuracy) : null} />
+            <RollingNumber of={of} value={a ? Math.round(a.accuracy) : null} />
             <span>Precisión de la jugada</span>
           </div>
         </div>
@@ -43,8 +44,8 @@ export function MoveStrip({
 
 function MoveText({ move, game, shown }: { move: GameMove; game: GameDetail; shown: Shown | null }) {
   const a = move.analysis;
-  const spent = secondsSpent(game.moves, move.ply, game.time_control);
-  const path = shown?.path;
+  const tried = game.moves[move.ply - 1] !== move; // in a variation: nobody spent time on it
+  const spent = tried ? null : secondsSpent(game.moves, move.ply, game.time_control);
   const created = shown?.view === "game" ? move.created?.text : undefined;
   return (
     <>
@@ -55,7 +56,7 @@ function MoveText({ move, game, shown }: { move: GameMove; game: GameDetail; sho
             <Moves text={`${move.label}${move.san}`} />
           </h2>
           <span className="muted">
-            {a ? BADGES[a.badge].label : "Sin análisis del motor"}
+            {a ? BADGES[a.badge].label : move.pending ? "Stockfish está pensando…" : "Sin análisis del motor"}
             {spent !== null && ` en ${formatThinking(spent)}`}
           </span>{" "}
           <LevelTag level={a?.level} />
@@ -71,13 +72,12 @@ function MoveText({ move, game, shown }: { move: GameMove; game: GameDetail; sho
         ) : created ? (
           created
         ) : (
-          game.book?.exit_ply === move.ply && (
+          !tried && game.book?.exit_ply === move.ply && (
             <Moves text={bookExitText(game.book)} color={move.color} />
           )
         )}
       </p>
       {a?.explanation && created && <p>{created}</p>}
-      {path && <p className="muted">En el tablero, tras <Moves text={path} /></p>}
     </>
   );
 }

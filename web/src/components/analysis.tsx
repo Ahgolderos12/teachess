@@ -3,17 +3,26 @@ import { Fragment, type MouseEvent } from "react";
 import { BADGES } from "../badges";
 import { bookExitLabel, evalBarShare, formatPct } from "../format";
 import type { BookExit, Color, Evaluation, GameMove } from "../types";
+import { type Cursor, inGame, type Variation } from "../variations";
 import { MoveBadge } from "./MoveBadge";
 import { Moves } from "./Moves";
 
 /** Vertical bar: White's share is the bottom part when the board shows White at the bottom. */
-export function EvalBar({ evaluation, orientation }: { evaluation: Evaluation | null; orientation: Color }) {
+export function EvalBar({
+  evaluation,
+  orientation,
+  waiting = false,
+}: {
+  evaluation: Evaluation | null;
+  orientation: Color;
+  waiting?: boolean; // Stockfish is still looking at this position
+}) {
   if (!evaluation) return <div className="eval-bar eval-bar-empty" aria-hidden="true" />;
   const white = evalBarShare(evaluation.white_win_pct);
   const whiteAtBottom = orientation === "white";
   return (
     <div
-      className={`eval-bar ${whiteAtBottom ? "" : "eval-bar-flipped"}`}
+      className={`eval-bar ${whiteAtBottom ? "" : "eval-bar-flipped"} ${waiting ? "eval-bar-waiting" : ""}`}
       role="img"
       aria-label={`Evaluación ${evaluation.text}, blancas ${formatPct(evaluation.white_win_pct)}`}
       title={`${evaluation.text} · blancas ${formatPct(evaluation.white_win_pct)}`}
@@ -115,17 +124,21 @@ export function WinChart({
   );
 }
 
-/** Moves in pairs ("12. Nf3 Nc6"), each with its badge, and where the game leaves the book. */
+/** Moves in pairs ("12. Nf3 Nc6"), each with its badge, where the game leaves the book, and the variations tried. */
 export function MoveList({
   moves,
   book,
-  current,
+  variations = [],
+  cursor,
   onSelect,
+  onRemove,
 }: {
   moves: GameMove[];
   book: BookExit | null;
-  current: number;
-  onSelect: (ply: number) => void;
+  variations?: Variation[];
+  cursor: Cursor;
+  onSelect: (cursor: Cursor) => void;
+  onRemove?: (variation: number) => void;
 }) {
   const rows: { number: number; white?: GameMove; black?: GameMove }[] = [];
   for (const move of moves) {
@@ -137,24 +150,31 @@ export function MoveList({
     row[move.color] = move;
   }
 
-  const cell = (move: GameMove | undefined) => {
-    if (!move) return <span className="move-cell move-empty" />;
+  const button = (move: GameMove, target: Cursor, numbered: boolean) => {
+    const here = target.variation === cursor.variation && target.ply === cursor.ply && target.at === cursor.at;
     const cls = move.analysis?.classification ?? "ok";
     return (
       <button
+        key={target.at}
         type="button"
-        className={`move-cell move-${cls} ${move.by_user ? "move-user" : ""} ${
-          move.ply === current ? "move-current" : ""
-        }`}
-        onClick={() => onSelect(move.ply)}
-        aria-current={move.ply === current ? "step" : undefined}
-        data-ply={move.ply}
+        className={`move-cell move-${cls} ${move.by_user ? "move-user" : ""} ${here ? "move-current" : ""}`}
+        onClick={() => onSelect(target)}
+        aria-current={here ? "step" : undefined}
       >
-        {move.analysis && <MoveBadge badge={move.analysis.badge} />}
-        <Moves text={move.san} color={move.color} />
+        {move.analysis ? <MoveBadge badge={move.analysis.badge} /> : move.pending && <span className="badge-wait" />}
+        <Moves text={numbered ? `${move.label} ${move.san}` : move.san} color={move.color} />
       </button>
     );
   };
+  const cell = (move: GameMove | undefined) =>
+    move ? button(move, inGame(move.ply), false) : <span className="move-cell move-empty" />;
+
+  /** Under the move they replace; those from the final position, under the last one. */
+  const branches = (row: (typeof rows)[number]) =>
+    variations.filter((v) => {
+      const at = Math.min(v.from + 1, moves.length);
+      return row.white?.ply === at || row.black?.ply === at;
+    });
 
   return (
     <ol className="move-list">
@@ -167,6 +187,28 @@ export function MoveList({
               {cell(row.white)}
               {cell(row.black)}
             </li>
+            {branches(row).map((v) => (
+              <li key={v.id} className="variation" aria-label={`Variante desde la jugada ${v.moves[0]!.label}`}>
+                {v.moves.map((move, i) =>
+                  button(
+                    move,
+                    { ply: v.from, variation: v.id, at: i + 1 },
+                    i === 0 || move.color === "white",
+                  ),
+                )}
+                {onRemove && (
+                  <button
+                    type="button"
+                    className="variation-remove"
+                    onClick={() => onRemove(v.id)}
+                    aria-label="Quitar esta variante"
+                    title="Quitar esta variante"
+                  >
+                    ×
+                  </button>
+                )}
+              </li>
+            ))}
             {book && exit && <li className="book-exit"><Moves text={bookExitLabel(book, exit)} /></li>}
           </Fragment>
         );

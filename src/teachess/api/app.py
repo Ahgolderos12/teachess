@@ -107,6 +107,7 @@ class EvaluateRequest(BaseModel):
 
 class MoveRequest(EvaluateRequest):
     move: str = Field(max_length=10)
+    quick: bool = False  # a first answer at once; the full depth is asked for afterwards
 
 
 class ExerciseAnswer(BaseModel):
@@ -680,12 +681,16 @@ def create_app(config: ApiConfig) -> FastAPI:
     def evaluate_move(request: MoveRequest) -> dict[str, Any]:
         return _engine_call(
             lambda: _with_engine(
-                request.game_id, lambda t: t.evaluate_move(request.fen, request.move, marks=True)
+                request.game_id,
+                lambda t: t.evaluate_move(request.fen, request.move, marks=True),
+                quick=request.quick,
             )
         )
 
-    def _with_engine(game_id: int | None, fn: Callable[[Any], dict[str, Any]]) -> dict[str, Any]:
-        with backend.engine_tools(game_id) as tools:
+    def _with_engine(
+        game_id: int | None, fn: Callable[[Any], dict[str, Any]], *, quick: bool = False
+    ) -> dict[str, Any]:
+        with backend.engine_tools(game_id, quick=quick) as tools:
             return fn(tools)
 
     # --- coach (paid API, opt-in) -------------------------------------------------

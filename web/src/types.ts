@@ -82,6 +82,13 @@ export interface Explanation {
   moves: number | null;
   reveals_best: boolean; // the text names the best move
   marks: ExplanationMarks | null; // what to draw to show it
+  sequence: ExplanationSequence | null; // the whole line, to play it on the board
+}
+
+/** Moves from where the line starts until everything the text says has happened. */
+export interface ExplanationSequence {
+  start_fen: string; // before the move if `reveals_best`, else after it
+  steps: { san: string; uci: string; fen: string }[];
 }
 
 /** Arrows and squares that show an explanation on the board (src/teachess/engine/lines.py). */
@@ -153,6 +160,8 @@ export interface GameMove {
   clock_seconds: number | null;
   created: CreatedTactic | null;
   analysis: MoveAnalysis | null;
+  /** Only in variations: waiting for a first answer, or with a quick one being checked. */
+  pending?: "first" | "refining";
 }
 
 export interface GameDetail extends GameRow {
@@ -291,11 +300,15 @@ export interface MoveEvaluation {
   eval_before: string;
   eval_after: string;
   win_loss_pct: number;
+  accuracy: number; // of this move alone, 0-100
   cp_loss: number;
   classification: Classification;
   badge: Badge;
   explanation: Explanation | null;
   created: CreatedTactic | null;
+  best_move_uci: string | null;
+  white_win_pct_before: number;
+  white_win_pct_after: number;
   fen_after: string;
   best_reply_line: string;
   depth: number;
