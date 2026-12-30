@@ -200,6 +200,8 @@ Decisiones de compartir desde el PC del usuario (2026-12-30; el usuario lo desca
 ## Fuentes de datos
 
 - **Chess.com** (API pública, sin autenticación): `https://api.chess.com/pub/player/{usuario}/games/archives` y `.../games/{YYYY}/{MM}`. Enviar un `User-Agent` identificable y respetar los límites de uso.
+  - Cada lista se refresca por su cuenta. El 2026-12-30 el archivo mensual seguía sin una partida que ya estaba en otras tres listas documentadas: el PGN del mes (`.../{MM}/pgn`), las estadísticas (`/stats`) y las partidas por control (`/games/live/{base}/{incremento}`, 3 MB con 1.035 partidas). `ingest/chesscom.py` usa las dos primeras para saber si falta alguna y solo entonces descarga la tercera. Si solo está en el PGN, que no trae su id, entra como importada a mano y se une a la de Chess.com cuando esta la publica.
+  - El mes actual se pide aunque no salga en `archives`, que también tarda en refrescarse.
 - **Lichess**: `https://lichess.org/api/games/user/{usuario}` (soporta `pgnInJson`, evaluaciones, relojes y aperturas si se piden). Las partidas son CC0.
 - **PGN manual**: subida de archivos para partidas sobre el tablero físico (OTB) u otras plataformas.
 - Verificar siempre la documentación oficial vigente de cada API antes de implementar; los parámetros pueden cambiar.

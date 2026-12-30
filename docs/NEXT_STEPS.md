@@ -60,7 +60,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 ## Partidas importadas a mano
 
 - [x] Una partida en la que juega tu cuenta es siempre tuya; si aun así sale mal, en la propia partida se cambia de jugador o se elimina. No se duplica cuando Chess.com la publica (decisiones en `CLAUDE.md`).
-- Si una partida recién jugada no aparece al sincronizar, suele ser Chess.com: el 2026-12-30 su lista pública tardaba más de 20 minutos en incluirla.
+- [x] Las partidas recién jugadas se buscan también en las otras listas oficiales de Chess.com, porque el archivo mensual tarda en incluirlas (2026-12-30, detalle en `CLAUDE.md`, «Fuentes de datos»). Si aun así falta alguna, es que ninguna lista la tiene todavía.
 
 ## ELO ganado o perdido
 
