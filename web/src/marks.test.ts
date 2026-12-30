@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { BEST_ARROW, drawableMarks, drawAnswer, drawMarks, PLAYED_ARROW } from "./marks";
-import type { Explanation, ExplanationMarks } from "./types";
+import { BEST_ARROW, drawableMarks, drawMarks, firstView, type JudgedMove, PLAYED_ARROW, showMove, triedMove } from "./marks";
+import type { Explanation, ExplanationMarks, MoveEvaluation } from "./types";
 
 const HANGING: ExplanationMarks = {
   position: "after",
@@ -44,9 +44,44 @@ describe("explanation marks", () => {
     expect(drawableMarks(explain())).toBe(HANGING);
   });
 
-  it("only draws on a tried move what belongs to that board and spoils nothing", () => {
-    expect(drawAnswer(explain())?.arrows).toHaveLength(1);
-    expect(drawAnswer(explain({ reveals_best: true }))).toBeNull();
-    expect(drawAnswer(explain({ marks: { ...HANGING, position: "line" } }))).toBeNull();
+  it("opens the reason by itself only if it is on the same board, or at a critical moment", () => {
+    const later = explain({ marks: { ...HANGING, position: "line" } });
+    expect(firstView(explain())).toBe("why");
+    expect(firstView(later)).toBe("game");
+    expect(firstView(later, true)).toBe("why");
+    expect(firstView(explain({ reason: "positional" }), true)).toBe("best");
+    expect(firstView(null)).toBe("game");
+  });
+});
+
+describe("board of a move", () => {
+  const FEN = "4k3/1p3ppp/p7/8/8/2N5/PP3PPP/4K3 w - - 0 1";
+  const move: JudgedMove = {
+    fenBefore: FEN,
+    fenAfter: HANGING.fen,
+    uci: "c3b5",
+    bestUci: "e1e2",
+    failed: true,
+    explanation: explain(),
+  };
+
+  it("shows the board each view belongs to", () => {
+    expect(showMove(move, "game")).toMatchObject({ fen: HANGING.fen, position: "after", arrows: [] });
+    expect(showMove(move, "why")).toMatchObject({ fen: HANGING.fen, view: "why" });
+    const best = showMove(move, "best");
+    expect(best).toMatchObject({ fen: FEN, position: "before" });
+    expect(best.arrows.map((a) => a.color)).toEqual([PLAYED_ARROW, BEST_ARROW]);
+    expect(showMove({ ...move, failed: false }, "best").arrows.map((a) => a.color)).toEqual([BEST_ARROW]);
+  });
+
+  it("falls back to the game when there is nothing to show", () => {
+    const good = { ...move, bestUci: "c3b5", failed: false, explanation: null };
+    expect(showMove(good, "why")).toMatchObject({ view: "game", canWhy: false });
+    expect(showMove(good, "best")).toMatchObject({ view: "game", canBest: false });
+  });
+
+  it("reads a tried move from Stockfish's answer", () => {
+    const result = { best_move: "Ke2", classification: "blunder", explanation: explain() } as MoveEvaluation;
+    expect(triedMove(FEN, "Nb5", result)).toEqual(move);
   });
 });

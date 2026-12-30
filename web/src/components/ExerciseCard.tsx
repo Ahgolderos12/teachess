@@ -5,10 +5,11 @@ import { Link } from "react-router-dom";
 
 import { api } from "../api";
 import { formatDay, sideToMove, standing, uciSquares } from "../format";
-import { BEST_ARROW, drawAnswer, PLAYED_ARROW } from "../marks";
+import { firstView, type JudgedMove, PLAYED_ARROW, showMove, triedMove, type View } from "../marks";
 import { useStatus } from "../status";
 import type { Exercise, ExerciseAnswer, MoveEvaluation } from "../types";
 import { Board } from "./Board";
+import { BoardViews } from "./BoardViews";
 import { LevelTag } from "./LevelTag";
 import { ThoughtForm } from "./ThoughtForm";
 
@@ -47,6 +48,7 @@ export function ExerciseCard({
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [solutionShown, setSolutionShown] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [view, setView] = useState<View | null>(null); // null: the first one of each step
   const [error, setError] = useState<string | null>(null);
   const [nextReview, setNextReview] = useState<string | null>(null);
   const request = useRef(0);
@@ -59,6 +61,7 @@ export function ExerciseCard({
 
   const reset = () => {
     request.current += 1;
+    setView(null);
     setAttempt(null);
     setSolutionShown(false);
     setSelected(null);
@@ -91,6 +94,7 @@ export function ExerciseCard({
     }
     const id = ++request.current;
     setSelected(null);
+    setView(null);
     setError(null);
     setAttempt({ san: played.san, uci: played.lan, fen: chess.fen(), result: null });
     api
@@ -114,33 +118,41 @@ export function ExerciseCard({
     else if (selected && !play(selected, square)) setSelected(null);
   };
 
-  // Why the answer fails, drawn on the board it leads to.
-  const drawing = useMemo(() => (solved ? null : drawAnswer(result?.explanation)), [solved, result]);
+  // Once finished the board explains the mistake of the game; before, only the answer just given.
+  const shown = useMemo(() => {
+    if (finished) return showMove(gameMistake(exercise), view ?? (solutionShown ? "best" : "game"));
+    if (!attempt?.result) return null;
+    const tried = triedMove(exercise.fen, attempt.san, attempt.result);
+    // The best move stays secret while there is something to solve.
+    const explanation = tried.explanation?.reveals_best ? null : tried.explanation;
+    return showMove({ ...tried, explanation }, view ?? firstView(explanation));
+  }, [exercise, attempt, finished, solutionShown, view]);
+  const explaining = shown !== null && shown.view !== "game";
 
   const squareStyles = useMemo(() => {
-    if (drawing) return drawing.squareStyles;
+    if (shown) return shown.squareStyles;
     if (!selected) return {};
     const moves = new Chess(exercise.fen).moves({ verbose: true }).filter((m) => m.from === selected);
     return { [selected]: SELECTED, ...Object.fromEntries(moves.map((m) => [m.to, TARGET])) };
-  }, [exercise.fen, selected, drawing]);
+  }, [exercise.fen, selected, shown]);
 
   const arrows = useMemo<Arrow[]>(() => {
-    const played = { squares: uciSquares(exercise.played_uci), color: PLAYED_ARROW };
-    const best = { squares: uciSquares(exercise.best_uci), color: BEST_ARROW };
-    if (!solutionShown && !thinking) return drawing?.arrows ?? [];
-    return (thinking ? [played] : [best, played]).flatMap(({ squares, color }) =>
-      squares ? [{ startSquare: squares[0], endSquare: squares[1], color }] : [],
-    );
-  }, [exercise, thinking, solutionShown, drawing]);
+    if (!thinking) return shown?.arrows ?? [];
+    const played = uciSquares(exercise.played_uci);
+    return played ? [{ startSquare: played[0], endSquare: played[1], color: PLAYED_ARROW }] : [];
+  }, [exercise.played_uci, thinking, shown]);
+
+  // The badge judges the answer, so it leaves with the board of the answer.
+  const badgeFits = finished ? !explaining : shown?.position !== "line";
 
   return (
     <section className="exercise">
       <div className="exercise-board">
         <Board
-          badge={attempt?.result && { square: uciSquares(attempt.uci)![1], badge: attempt.result.badge }}
+          badge={badgeFits && attempt?.result ? { square: uciSquares(attempt.uci)![1], badge: attempt.result.badge } : null}
           options={{
             id: "exercise-board",
-            position: attempt?.fen ?? exercise.fen,
+            position: explaining ? shown.fen : (attempt?.fen ?? exercise.fen),
             boardOrientation: exercise.color,
             arrows,
             squareStyles,
@@ -152,6 +164,14 @@ export function ExerciseCard({
             animationDurationInMs: 180,
           }}
         />
+        {shown && (finished || shown.canWhy) && (
+          <div className="board-views">
+            <BoardViews shown={shown} onChange={setView} hideBest={!finished} />
+            {shown.view === "why" && shown.position !== "before" && (finished || shown.path) && (
+              <span className="muted">En el tablero, tras {shown.path || exercise.played_san}</span>
+            )}
+          </div>
+        )}
       </div>
       <div className="exercise-text">
         <div className="exercise-kicker">
@@ -244,6 +264,18 @@ export function ExerciseCard({
       </div>
     </section>
   );
+}
+
+/** The move of the game that the exercise comes from. */
+function gameMistake(exercise: Exercise): JudgedMove {
+  return {
+    fenBefore: exercise.fen,
+    fenAfter: new Chess(exercise.fen).move(exercise.played_san).after,
+    uci: exercise.played_uci,
+    bestUci: exercise.best_uci,
+    failed: true,
+    explanation: exercise.explanation,
+  };
 }
 
 /** The point of the exercise: the player's idea next to what it missed. */

@@ -1940,6 +1940,14 @@ textarea {
   }
 }
 
+.board-views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 10px;
+}
+
 .view-button {
   gap: 0.35rem;
 }

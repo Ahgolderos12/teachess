@@ -1,12 +1,12 @@
 import { Chess } from "chess.js";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Arrow } from "react-chessboard";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
 import { BADGES } from "../badges";
 import { BadgeSummary, EvalBar, MoveList, WinChart } from "../components/analysis";
 import { Board, PieceIcon } from "../components/Board";
+import { BoardViews } from "../components/BoardViews";
 import { Alert, JobProgress, Loading } from "../components/common";
 import { LevelTag } from "../components/LevelTag";
 import { MoveBadge } from "../components/MoveBadge";
@@ -24,7 +24,7 @@ import {
   uciSquares,
 } from "../format";
 import { useAsync } from "../hooks";
-import { BEST_ARROW, drawableMarks, drawAnswer, drawMarks, PLAYED_ARROW } from "../marks";
+import { firstView, type JudgedMove, type Shown, showMove, triedMove, type View } from "../marks";
 import { material } from "../material";
 import { useStatus } from "../status";
 import { useSync, useSyncProgress } from "../sync";
@@ -68,14 +68,12 @@ export function GamePage() {
   return <GameView key={`${game.data.id}-${game.data.user_color}`} game={game.data} reload={game.reload} />;
 }
 
-/** What the board shows: the game, why the move fails, or the best move. */
-type View = "game" | "why" | "best";
-
 interface ExplorerState {
   fens: string[]; // fens[0] is where exploring started
   sans: string[];
   moveEval: MoveEvaluation | null;
   positionEval: PositionEvaluation | null;
+  view: View | null; // null: the first view of the move just tried
   loading: boolean;
   error: string | null;
 }
@@ -89,7 +87,9 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const [params] = useSearchParams();
   const [initialPly] = useState(() => linkedPly(game, params.get("ply")) ?? firstCriticalPly(game));
   const [current, setCurrent] = useState(initialPly ?? 0);
-  const [chosenView, setView] = useState<View>(() => viewOf(moves[(initialPly ?? 0) - 1], true));
+  const [view, setView] = useState<View>(() =>
+    firstView(moves[(initialPly ?? 0) - 1]?.analysis?.explanation, true),
+  );
   const [orientation, setOrientation] = useState<Color>(game.user_color);
   const [explorer, setExplorer] = useState<ExplorerState | null>(null);
   const [job, setJob] = useState<Job<AnalysisResult> | null>(null);
@@ -99,20 +99,18 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const move: GameMove | undefined = current > 0 ? moves[current - 1] : undefined;
   const analysis = move?.analysis ?? null;
   useTeacherMove(game.id, analysis && !explorer ? current : null);
-  const canShowBest = Boolean(analysis && analysis.best_move_uci && analysis.best_move_uci !== move?.uci);
-  const marks = drawableMarks(analysis?.explanation);
-  const missed = Boolean(analysis?.explanation?.reveals_best);
-  const bestView = chosenView === "best" && canShowBest;
-  const whyView = chosenView === "why" && marks !== null;
-  // Some reasons only show up on the board some moves later, or before the move.
-  const position = bestView ? "before" : whyView ? marks.position : "after";
+  const shown = useMemo(() => {
+    const judged = move && judgedMove(move);
+    return judged ? showMove(judged, view) : null;
+  }, [move, view]);
+  const position = shown?.position ?? "after";
 
   const goTo = useCallback(
     (ply: number, critical = false) => {
       const target = Math.min(moves.length, Math.max(0, ply));
       setExplorer(null);
       setCurrent(target);
-      setView(viewOf(moves[target - 1], critical));
+      setView(firstView(moves[target - 1]?.analysis?.explanation, critical));
     },
     [moves],
   );
@@ -150,7 +148,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
 
   // The bar describes the position on the board. Along an engine line its evaluation holds, so
   // a board further on keeps that of the position where the line starts.
-  const evalBefore = position === "before" || (position === "line" && missed);
+  const evalBefore = position === "before" || (position === "line" && Boolean(analysis?.explanation?.reveals_best));
   const evaluation: Evaluation | null =
     current === 0
       ? game.start_eval
@@ -161,39 +159,26 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   // --- board -----------------------------------------------------------------------
 
   const explorerFen = explorer ? explorer.fens[explorer.fens.length - 1]! : null;
-  const gameFen = position === "before" ? move?.fen_before : move?.fen_after;
-  const boardFen = explorerFen ?? (whyView ? marks.fen : (gameFen ?? game.start_fen));
-
-  const drawing = useMemo(
-    () => (explorer ? drawAnswer(explorer.moveEval?.explanation) : whyView ? drawMarks(marks, missed) : null),
-    [explorer, whyView, marks, missed],
-  );
-
-  const arrows: Arrow[] = useMemo(() => {
-    const result: Arrow[] = [...(drawing?.arrows ?? [])];
-    if (explorer || position !== "before" || !move || !analysis) return result;
-    const played = uciSquares(move.uci);
-    const best = uciSquares(analysis.best_move_uci);
-    // Red means error: a good move that was not the best one gets no arrow.
-    if (played && analysis.classification !== "ok") {
-      result.push({ startSquare: played[0], endSquare: played[1], color: PLAYED_ARROW });
-    }
-    if (best && bestView) result.push({ startSquare: best[0], endSquare: best[1], color: BEST_ARROW });
-    return result;
-  }, [explorer, position, bestView, move, analysis, drawing]);
+  const tried = useMemo(() => {
+    if (!explorer?.moveEval) return null;
+    const judged = triedMove(explorer.fens.at(-2)!, explorer.sans.at(-1)!, explorer.moveEval);
+    return showMove(judged, explorer.view ?? firstView(judged.explanation));
+  }, [explorer]);
+  const drawn = explorer ? tried : shown;
+  const boardFen = drawn?.fen ?? explorerFen ?? move?.fen_after ?? game.start_fen;
 
   const squareStyles = useMemo(() => {
     const styles: Record<string, CSSProperties> = {};
     if (!explorer && position === "after") {
       for (const square of uciSquares(move?.uci) ?? []) styles[square] = LAST_MOVE;
     }
-    return { ...styles, ...drawing?.squareStyles };
-  }, [explorer, position, move, drawing]);
+    return { ...styles, ...drawn?.squareStyles };
+  }, [explorer, position, move, drawn]);
 
   // The verdict stays on the square the piece moved to, also when showing the best move.
   const explored = explorer?.moveEval;
   const badge = explored
-    ? { square: destination(explorer.fens, explorer.sans), badge: explored.badge }
+    ? tried?.position === "line" ? null : { square: destination(explorer.fens, explorer.sans), badge: explored.badge }
     : !explorer && move && analysis && position !== "line"
       ? { square: uciSquares(move.uci)![1], badge: analysis.badge }
       : null;
@@ -209,6 +194,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
       sans: [],
       moveEval: null,
       positionEval: null,
+      view: null,
       loading: false,
       error: null,
     });
@@ -239,6 +225,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
       sans: [...explorer.sans, played.san],
       moveEval: null,
       positionEval: null,
+      view: null,
       loading: true,
       error: null,
     });
@@ -266,6 +253,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
       sans: explorer.sans.slice(0, -1),
       moveEval: null,
       positionEval: null,
+      view: null,
       loading: false,
       error: null,
     });
@@ -350,9 +338,10 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
                   id: "teachess-board",
                   position: boardFen,
                   boardOrientation: orientation,
-                  arrows,
+                  arrows: drawn?.arrows ?? [],
                   squareStyles,
-                  allowDragging: Boolean(explorer && status?.stockfish),
+                  // A board further along the line is only there to look at.
+                  allowDragging: Boolean(explorer && status?.stockfish && (tried?.position ?? "after") === "after"),
                   allowDrawingArrows: true,
                   canDragPiece: ({ piece }) => piece.pieceType[0] === sideToMove,
                   onPieceDrop,
@@ -389,41 +378,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
               >
                 ⇅
               </button>
-              {analyzed && (
-                <button
-                  type="button"
-                  className="button button-small button-secondary view-button"
-                  aria-pressed={whyView}
-                  disabled={!marks}
-                  onClick={() => setView(whyView ? "game" : "why")}
-                  title={
-                    marks
-                      ? "Dibuja en el tablero por qué falla la jugada"
-                      : "Esta jugada no tiene un fallo concreto que dibujar"
-                  }
-                >
-                  ¿Por qué?
-                </button>
-              )}
-              {analyzed && (
-                <button
-                  type="button"
-                  className="button button-small button-secondary view-button"
-                  aria-pressed={bestView}
-                  disabled={!canShowBest}
-                  onClick={() => setView(bestView ? "game" : "best")}
-                  title={
-                    canShowBest
-                      ? "Señala en el tablero la mejor jugada"
-                      : move
-                        ? "La jugada de la partida ya es la mejor"
-                        : "Elige una jugada para ver cuál era la mejor"
-                  }
-                >
-                  <MoveBadge badge="best" size={18} />
-                  Mejor
-                </button>
-              )}
+              {analyzed && <BoardViews shown={shown} onChange={setView} />}
               {status?.stockfish && (
                 <button type="button" className="button button-small button-secondary" onClick={startExplorer}>
                   Explorar
@@ -433,6 +388,8 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
           ) : (
             <ExplorerPanel
               explorer={explorer}
+              shown={tried}
+              onView={(next) => setExplorer({ ...explorer, view: next })}
               onUndo={undoExplorer}
               onEvaluate={evaluateExplorerPosition}
               onExit={() => setExplorer(null)}
@@ -442,7 +399,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
         </div>
 
         <div className="side-column">
-          {!explorer && <MoveStrip move={move} game={game} path={whyView ? marks.path : ""} />}
+          {!explorer && <MoveStrip move={move} game={game} path={shown?.path ?? ""} />}
           <section className="moves-section">
             <h2>Jugadas</h2>
             <MoveList moves={moves} book={game.book} current={current} onSelect={(ply) => goTo(ply)} />
@@ -548,14 +505,18 @@ function firstCriticalPly(game: GameDetail): number | null {
   return worst ? worst.ply : null;
 }
 
-/**
- * How a move is first shown. The reason is drawn at once if it is on the same board; going
- * straight to a critical moment also opens it when it takes another board.
- */
-function viewOf(move: GameMove | undefined, critical: boolean): View {
-  const marks = drawableMarks(move?.analysis?.explanation);
-  if (marks && (critical || marks.position === "after")) return "why";
-  return critical ? "best" : "game";
+function judgedMove(move: GameMove): JudgedMove | null {
+  const { analysis } = move;
+  return (
+    analysis && {
+      fenBefore: move.fen_before,
+      fenAfter: move.fen_after,
+      uci: move.uci,
+      bestUci: analysis.best_move_uci,
+      failed: analysis.classification !== "ok",
+      explanation: analysis.explanation,
+    }
+  );
 }
 
 /** Square the last explored move went to. */
@@ -783,11 +744,15 @@ function MoveStrip({
 
 function ExplorerPanel({
   explorer,
+  shown,
+  onView,
   onUndo,
   onEvaluate,
   onExit,
 }: {
   explorer: ExplorerState;
+  shown: Shown | null;
+  onView: (view: View) => void;
   onUndo: () => void;
   onEvaluate: () => void;
   onExit: () => void;
@@ -828,7 +793,7 @@ function ExplorerPanel({
               {m.win_loss_pct > 0 && <> (pierdes {formatPct(m.win_loss_pct)})</>}.
             </>
           )}{" "}
-          {m.explanation && !m.explanation.reveals_best && `${m.explanation.text} `}
+          {m.explanation && `${m.explanation.text} `}
           Evaluación: {m.eval_before} → <strong>{m.eval_after}</strong>
           {m.best_reply_line && (
             <>
@@ -838,6 +803,12 @@ function ExplorerPanel({
             </>
           )}
         </p>
+      )}
+      {shown && (shown.canWhy || shown.canBest) && (
+        <div className="board-views">
+          <BoardViews shown={shown} onChange={onView} />
+          {shown.path && <span className="muted">En el tablero, tras {shown.path}</span>}
+        </div>
       )}
       {p && (
         <p>

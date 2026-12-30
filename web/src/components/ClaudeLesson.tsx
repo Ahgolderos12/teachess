@@ -4,6 +4,7 @@ import type { Arrow } from "react-chessboard";
 
 import { api } from "../api";
 import { Board } from "./Board";
+import { BoardViews } from "./BoardViews";
 import { Alert, Loading } from "./common";
 import {
   TeacherTerminal,
@@ -12,7 +13,7 @@ import {
 } from "./TeacherTerminal";
 import { CLASS_LABELS, formatNumber, lineText, sideToMove, uciSquares } from "../format";
 import { useAsync } from "../hooks";
-import { BEST_ARROW } from "../marks";
+import { BEST_ARROW, firstView, showMove, triedMove, type View } from "../marks";
 import { useStatus } from "../status";
 import type { MoveEvaluation, TeacherBoard } from "../types";
 
@@ -128,6 +129,7 @@ function BoardPanel({
   const [board, setBoard] = useState<TeacherBoard | null>(null);
   const [mode, setMode] = useState<BoardMode>("answer");
   const [line, setLine] = useState<Line>(EMPTY_LINE);
+  const [view, setView] = useState<View | null>(null); // null: the first view of the last move
   const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const request = useRef(0);
@@ -144,6 +146,7 @@ function BoardPanel({
           if (shownAt.current === (next?.updated_at ?? null)) return;
           shownAt.current = next?.updated_at ?? null;
           setBoard(next);
+          setView(null);
           setLine(EMPTY_LINE); // a new position from the teacher replaces the local line
           setSent(null);
           setError(null);
@@ -161,25 +164,35 @@ function BoardPanel({
   const currentFen = line.fens[line.fens.length - 1] ?? baseFen;
   const lastEval = line.evals[line.evals.length - 1] ?? null;
   const lastSan = line.sans[line.sans.length - 1];
+  const previousFen = line.fens[line.fens.length - 2] ?? baseFen;
+  // Only while analysing: in "answer" mode the teacher has the word.
+  const shown = useMemo(() => {
+    if (!lastEval || !lastSan) return null;
+    const judged = triedMove(previousFen, lastSan, lastEval);
+    return showMove(judged, view ?? firstView(judged.explanation));
+  }, [previousFen, lastSan, lastEval, view]);
   const badge =
-    lastEval && lastSan
+    lastEval && lastSan && shown?.position !== "line"
       ? {
-          square: new Chess(line.fens[line.fens.length - 2] ?? baseFen).move(lastSan).to,
+          square: new Chess(previousFen).move(lastSan).to,
           badge: lastEval.badge,
         }
       : null;
   const answering = mode === "answer";
   const canMove =
-    Boolean(board) && (answering ? (canSend || manual) && line.sans.length === 0 : Boolean(status?.stockfish));
+    Boolean(board) &&
+    (shown?.position ?? "after") === "after" && // other boards are only there to look at
+    (answering ? (canSend || manual) && line.sans.length === 0 : Boolean(status?.stockfish));
 
   const arrows: Arrow[] = useMemo(() => {
-    if (line.sans.length) return [];
+    if (line.sans.length) return shown?.arrows ?? [];
     const squares = uciSquares(board?.arrow?.uci);
     return squares ? [{ startSquare: squares[0], endSquare: squares[1], color: BEST_ARROW }] : [];
-  }, [board, line.sans.length]);
+  }, [board, line.sans.length, shown]);
 
   const reset = () => {
     request.current += 1;
+    setView(null);
     setLine(EMPTY_LINE);
     setSent(null);
     setError(null);
@@ -204,6 +217,7 @@ function BoardPanel({
       return false; // illegal: the piece goes back
     }
     const index = line.sans.length;
+    setView(null);
     setLine((l) => ({ fens: [...l.fens, chess.fen()], sans: [...l.sans, played.san], evals: [...l.evals, null] }));
     setError(null);
     if (answering) {
@@ -237,6 +251,7 @@ function BoardPanel({
 
   const undo = () => {
     request.current += 1;
+    setView(null);
     setLine((l) => ({ fens: l.fens.slice(0, -1), sans: l.sans.slice(0, -1), evals: l.evals.slice(0, -1) }));
     setError(null);
   };
@@ -268,9 +283,10 @@ function BoardPanel({
           badge={badge}
           options={{
             id: "teacher-board",
-            position: currentFen,
+            position: shown?.fen ?? currentFen,
             boardOrientation: board?.orientation ?? "white",
             arrows,
+            squareStyles: shown?.squareStyles ?? {},
             allowDragging: canMove,
             allowDrawingArrows: true,
             canDragPiece: ({ piece }) => piece.pieceType[0] === sideToMove(currentFen),
@@ -328,6 +344,12 @@ function BoardPanel({
                     </p>
                   ) : (
                     !error && <p className="muted">Stockfish está pensando…</p>
+                  )}
+                  {shown && (shown.canWhy || shown.canBest) && (
+                    <div className="board-views">
+                      <BoardViews shown={shown} onChange={setView} />
+                      {shown.path && <span className="muted">En el tablero, tras {shown.path}</span>}
+                    </div>
                   )}
                   <p>
                     <button type="button" className="link-button" onClick={undo}>
