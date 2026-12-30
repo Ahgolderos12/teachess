@@ -10,7 +10,7 @@ const python = await loadPyodide();
 
 for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
   const path = join(entry.parentPath, entry.name);
-  const target = `/site/${relative(folder, path)}`;
+  const target = `/site/${relative(folder, path).replaceAll("\\", "/")}`; // Windows
   if (entry.isDirectory()) python.FS.mkdirTree(target);
   else {
     python.FS.mkdirTree(target.slice(0, target.lastIndexOf("/")));
