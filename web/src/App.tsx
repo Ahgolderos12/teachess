@@ -1,8 +1,9 @@
-import type { MouseEvent } from "react";
+import { type MouseEvent, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useParams } from "react-router-dom";
 
 import { useAuth } from "./auth";
 import { Alert } from "./components/common";
+import { NavIcon } from "./components/NavIcon";
 import { SyncIndicator } from "./components/SyncIndicator";
 import { CrownIcon, TeacherIcon } from "./components/TeacherIcon";
 import { TeacherDock } from "./components/TeacherPanel";
@@ -11,6 +12,7 @@ import { GamePage } from "./pages/GamePage";
 import { GamesPage } from "./pages/GamesPage";
 import { ImportPage } from "./pages/ImportPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { OpeningsPage } from "./pages/OpeningsPage";
 import { PracticePage } from "./pages/PracticePage";
 import { StatsPage } from "./pages/StatsPage";
 import { TeacherPage } from "./pages/TeacherPage";
@@ -18,11 +20,24 @@ import { TodayPage } from "./pages/TodayPage";
 import { useStatus } from "./status";
 import { NARROW, useTeacher } from "./teacher";
 
+const RAIL_KEY = "teachess.rail.collapsed";
+
 export function App() {
   const { status, error } = useStatus();
   const { user: account } = useAuth().session;
   const { panelOpen, open, close } = useTeacher();
   const { pathname } = useLocation();
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const toggleRail = () => {
+    setCollapsed(!collapsed);
+    try {
+      localStorage.setItem(RAIL_KEY, collapsed ? "0" : "1");
+    } catch {
+      // Private windows may refuse storage: the choice lasts until the page is closed.
+    }
+  };
+  // Without its text a link needs the browser's own label under the pointer.
+  const hint = (label: string) => (collapsed ? label : undefined);
 
   /** On a phone the tab is the Teacher's button: it opens the sheet over any screen. */
   const onTeacherTab = (event: MouseEvent) => {
@@ -32,30 +47,57 @@ export function App() {
     else open();
   };
   return (
-    <div className={`app ${panelOpen ? "teacher-open" : ""} ${/^\/games\/\d+$/.test(pathname) ? "on-game" : ""}`}>
+    <div className={`app ${panelOpen ? "teacher-open" : ""} ${collapsed ? "rail-collapsed" : ""} ${/^\/games\/\d+$/.test(pathname) ? "on-game" : ""}`}>
       <header className="sidebar">
         <NavLink to="/" className="brand">
           <TeacherIcon />
-          <span>
+          <span className="nav-text">
             Teach<b>ess</b>
           </span>
         </NavLink>
         <nav className="nav" aria-label="Principal">
-          <NavLink to="/" end>
-            Hoy
+          <NavLink to="/" end title={hint("Hoy")}>
+            <NavIcon name="today" />
+            <span className="nav-text">Hoy</span>
           </NavLink>
-          <NavLink to="/games">Partidas</NavLink>
-          <NavLink to="/stats">Progreso</NavLink>
+          <NavLink to="/games" title={hint("Partidas")}>
+            <NavIcon name="games" />
+            <span className="nav-text">Partidas</span>
+          </NavLink>
+          <NavLink to="/openings" title={hint("Aperturas")}>
+            <NavIcon name="openings" />
+            <span className="nav-text">Aperturas</span>
+          </NavLink>
+          <NavLink to="/stats" title={hint("Progreso")}>
+            <NavIcon name="progress" />
+            <span className="nav-text">Progreso</span>
+          </NavLink>
           <NavLink
             to="/teacher"
             className={({ isActive }) => (isActive ? "nav-teacher active" : "nav-teacher")}
             onClick={onTeacherTab}
+            title={hint("Teacher")}
           >
             <CrownIcon />
-            Teacher
+            <span className="nav-text">Teacher</span>
           </NavLink>
-          {account && <NavLink to="/account">Cuenta</NavLink>}
+          {account && (
+            <NavLink to="/account" title={hint("Cuenta")}>
+              <NavIcon name="account" />
+              <span className="nav-text">Cuenta</span>
+            </NavLink>
+          )}
         </nav>
+        <button
+          type="button"
+          className="rail-toggle"
+          onClick={toggleRail}
+          aria-expanded={!collapsed}
+          title={hint("Mostrar el menú")}
+        >
+          <NavIcon name={collapsed ? "expand" : "collapse"} />
+          <span className="nav-text">Minimizar menú</span>
+        </button>
         <SyncIndicator />
       </header>
       <div className="content">
@@ -76,6 +118,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<TodayPage />} />
             <Route path="/games" element={<GamesPage />} />
+            <Route path="/openings" element={<OpeningsPage />} />
             <Route path="/import" element={<ImportPage />} />
             <Route path="/games/:id" element={<GamePage />} />
             <Route path="/games/:id/practice" element={<PracticePage />} />
@@ -96,6 +139,14 @@ export function App() {
       <TeacherDock />
     </div>
   );
+}
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(RAIL_KEY) === "1";
+  } catch {
+    return false;
+  }
 }
 
 /** Old /report links now open the Statistics page. */

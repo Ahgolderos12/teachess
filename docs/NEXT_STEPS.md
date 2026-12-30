@@ -34,6 +34,12 @@ Cuatro hilos, cada uno con su rama y su PR. La lista viva está en la página «
 
 El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos archivos), y abrir el Teacher a los amigos necesita antes las cuentas del hilo 4 para limitar el gasto. Por decidir: cómo se paga la IA y dónde se publica.
 
+## Rediseño del análisis de partida (2026-12-30)
+
+- [x] Cabecera, historia en tres partes, relojes, gráfica e insignias junto al tablero, estadísticas, Aperturas y menú minimizable.
+- [ ] Que el usuario dé el visto bueno al diseño (se le enseñó una muestra interactiva) y lo pruebe con sus partidas.
+- [ ] La versión que funcione solo en el navegador tiene que portar `story.py`, `insights.py` y `openings.py`.
+
 ## Análisis rápido (hilo 4, primer paso)
 
 - [x] Primera pasada en segundos y afinado a profundidad completa en segundo plano (cifras en `CLAUDE.md`).
