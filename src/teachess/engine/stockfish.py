@@ -1,5 +1,6 @@
 """Stockfish UCI wrapper with a (FEN, depth) cache."""
 
+import contextlib
 from pathlib import Path
 from types import TracebackType
 from typing import Self
@@ -43,7 +44,9 @@ class StockfishEngine:
         tb: TracebackType | None,
     ) -> None:
         if self._engine is not None:
-            self._engine.quit()
+            # Ctrl+C in a Windows console also closes Stockfish: quit() would fail.
+            with contextlib.suppress(chess.engine.EngineTerminatedError):
+                self._engine.quit()
             self._engine = None
 
     def analyse(self, board: chess.Board, depth: int) -> PositionEval:

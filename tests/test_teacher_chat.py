@@ -23,7 +23,7 @@ from teachess.coach.claude_code import (
     child_env,
 )
 from teachess.coach.prompts import teacher_chat_system_prompt
-from teachess.coach.tools import line_facts
+from teachess.coach.tools import line_facts, move_facts
 from tests.test_api import config as api_config  # noqa: F401 - fixture
 from tests.test_api import import_and_analyse, make_client, ok
 
@@ -170,6 +170,22 @@ def test_what_a_move_attacks_is_computed() -> None:
         "el peón de g4",
     }
     assert [fact["material"] for fact in facts][-2:] == ["blancas +2", "blancas +2"]
+
+
+def test_what_a_move_changes_is_computed() -> None:
+    # From real games: "opens the way to Qh5+", which was already possible.
+    board = chess.Board("rnbqkbnr/pppp2pp/5p2/4P3/4P3/8/PPP2PPP/RNBQKBNR b KQkq - 0 3")
+    facts = move_facts(board, board.parse_san("fxe5"))
+    assert "Qh5" in facts["rival_checks_already_possible"] and facts["rival_checks_new"] == []
+    # "Protects the knight before it can be attacked": it already was.
+    board = chess.Board("r1bqkb1r/ppp2ppp/2n5/3np3/2B5/3P1N1P/PPP2PP1/RNBQ1RK1 b kq - 1 7")
+    facts = move_facts(board, board.parse_san("Bd6"))
+    before, after = (
+        next(p for p in facts[key] if p["piece"] == "el caballo de d5")
+        for key in ("own_attacked_before", "own_attacked_after")
+    )
+    assert before["attacked_by"] == after["attacked_by"] == ["el alfil de c4"]
+    assert before["defended_by"] == ["la dama de d8"] and after["defended_by"] == []
 
 
 def test_an_answer_that_never_comes_is_cut(tmp_path: Path) -> None:

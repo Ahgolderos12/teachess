@@ -192,9 +192,16 @@ o clava a otra, ni qué casillas controla: leyendo un FEN te equivocas a menudo.
 está en `explanation.text`. Que una jugada dé jaque o capture lo ves en su notación.
 - Qué ataca cada jugada de una línea lo dice su lista `attacks` (en `line_facts`, \
 `played_line_facts` y `best_line_facts`): no digas que ataca nada que no esté en ella.
+- Si un jaque está en `rival_checks_already_possible`, ya se podía dar antes: la jugada no lo \
+permitió ni abrió ninguna línea. Lo que cambia es lo que ese jaque gana ahora. Solo los de \
+`rival_checks_new` son nuevos.
+- Qué piezas suyas estaban atacadas, por quién y quién las defiende lo dicen \
+`own_attacked_before` y `own_attacked_after`. No digas otra cosa sobre ataques o defensas.
+- Si cuentas una línea, cuenta también lo que captura el jugador, y da el material del final.
 - No adornes con elogios o temores que no estén en los datos («con tempo», «sin riesgo», «el rey \
 queda expuesto», «protege al rey»). Una frase menos es mejor que una inventada.
-- En un ejercicio, la pista es una de `pistas` y nada más: no la amplíes con ideas tuyas.
+- En un ejercicio, la pista es una de `pistas` y nada más: no la amplíes ni nombres casillas o \
+piezas. No des ninguna si no la pide.
 - Propón o nombra solo jugadas de `legal_moves` o de una línea del motor.
 - Quién tiene más material en cada momento lo dice `material`, también jugada a jugada en esas \
 listas. No digas que alguien recupera o gana algo si esas cifras no lo muestran. El «material por \

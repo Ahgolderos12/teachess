@@ -28,6 +28,7 @@ from teachess.report.builder import (
 )
 
 MAX_LINE_PLIES = 5  # explanations use short lines, not long engine variations
+MAX_FACT_PLIES = 10  # further only to finish an exchange
 
 LEVELS: tuple[Classification, ...] = ("inaccuracy", "mistake", "blunder")
 _LEVEL_RANK: dict[str, int] = {level: rank for rank, level in enumerate(LEVELS)}
@@ -211,6 +212,7 @@ class GameTools:
         board = chess.Board(found.fen_before)
         return {
             **self._describe(found),
+            **move_facts(board, chess.Move.from_uci(found.uci)),
             "played_line_facts": line_facts(board, (found.uci, *found.eval_after.pv)),
             "best_line_facts": line_facts(board, found.eval_before.pv),
         }
@@ -293,6 +295,7 @@ class EngineTools:
             "fen_after": board.fen(),
             "best_reply_line": line_san(board.fen(), after.pv, MAX_LINE_PLIES),
             "material_before": material(board_before),
+            **move_facts(board_before, move),
             "line_facts": line_facts(board_before, (move.uci(), *after.pv)),
             "depth": after.depth,
         }
@@ -355,13 +358,55 @@ def material(board: chess.Board) -> str:
     return f"{'blancas' if white > black else 'negras'} +{abs(white - black)}"
 
 
+def move_facts(board: chess.Board, move: chess.Move) -> dict[str, Any]:
+    """What a move changes on the board: the rival's checks and the mover's attacked pieces."""
+    after = board.copy(stack=False)
+    after.push(move)
+    before = board.copy(stack=False)
+    in_check = before.is_check()
+    before.push(chess.Move.null())  # what the rival could do if it were their turn
+    already = set() if in_check else _checks(before)
+    now = _checks(after)
+    return {
+        "rival_checks_already_possible": sorted(now & already),
+        "rival_checks_new": sorted(now - already),
+        "own_attacked_before": _attacked(board, board.turn),
+        "own_attacked_after": _attacked(after, board.turn),
+    }
+
+
+def _checks(board: chess.Board) -> set[str]:
+    checks = (move for move in board.legal_moves if board.gives_check(move))
+    return {board.san(move).rstrip("+#") for move in checks}
+
+
+def _attacked(board: chess.Board, color: chess.Color) -> list[dict[str, Any]]:
+    """Pieces of `color` under attack, with who attacks and who defends each one."""
+
+    def names(squares: chess.SquareSet) -> list[str]:
+        return [piece_name(piece, s) for s in squares if (piece := board.piece_type_at(s))]
+
+    return [
+        {
+            "piece": piece_name(piece.piece_type, square),
+            "attacked_by": names(board.attackers(not color, square)),
+            "defended_by": names(board.attackers(color, square)),
+        }
+        for square, piece in board.piece_map().items()
+        if piece.color == color
+        and piece.piece_type != chess.KING
+        and board.is_attacked_by(not color, square)
+    ]
+
+
 def line_facts(board: chess.Board, line: Sequence[str]) -> list[dict[str, Any]]:
     """What each move of a line attacks and the balance after it, so nobody has to guess."""
     end = board.copy(stack=False)
     facts = []
-    for uci in line[: MAX_LINE_PLIES + 1]:
+    for index, uci in enumerate(line[:MAX_FACT_PLIES]):
         move = chess.Move.from_uci(uci)
-        if not end.is_legal(move):
+        # Never stop in the middle of an exchange: the balance would mislead.
+        if not end.is_legal(move) or (index > MAX_LINE_PLIES and not end.is_capture(move)):
             break
         san = end.variation_san([move])
         end.push(move)
