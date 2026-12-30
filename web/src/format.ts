@@ -224,10 +224,11 @@ export function lineText(fen: string, sans: string[]): string {
     .join(" ");
 }
 
-/** Changes whenever the sync job moves on. Null until the first answer of the server. */
+/** Changes whenever the sync job moves on or another game is refined. Null until the first answer of the server. */
 export function syncProgressKey(sync: SyncStatus | null): string | null {
   if (!sync) return null;
-  return sync.job ? `${sync.job.id}:${sync.job.status}:${sync.job.current}` : "";
+  const job = sync.job ? `${sync.job.id}:${sync.job.status}:${sync.job.current}` : "";
+  return sync.refining ? `${job}:${sync.refining}` : job;
 }
 
 const RUNNING_POLL_MS = 1_500;
@@ -236,7 +237,7 @@ const IDLE_POLL_MS = 60_000;
 /** Time until the next sync poll; an idle page wakes up just after the next scheduled sync. */
 export function nextSyncPollMs(sync: SyncStatus | null, nowSeconds: number): number {
   const status = sync?.job?.status;
-  if (status === "running" || status === "queued") return RUNNING_POLL_MS;
+  if (status === "running" || status === "queued" || sync?.refining) return RUNNING_POLL_MS;
   if (!sync?.next_run_at) return IDLE_POLL_MS;
   const untilNextRun = (sync.next_run_at - nowSeconds) * 1000 + 500;
   return Math.min(IDLE_POLL_MS, Math.max(RUNNING_POLL_MS, untilNextRun));

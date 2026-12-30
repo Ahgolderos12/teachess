@@ -34,6 +34,13 @@ Cuatro hilos, cada uno con su rama y su PR. La lista viva está en la página «
 
 El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos archivos), y abrir el Teacher a los amigos necesita antes las cuentas del hilo 4 para limitar el gasto. Por decidir: cómo se paga la IA y dónde se publica.
 
+## Análisis rápido (hilo 4, primer paso)
+
+- [x] Primera pasada en segundos y afinado a profundidad completa en segundo plano (cifras en `CLAUDE.md`).
+- [ ] Que el usuario lo pruebe en su PC con sus partidas.
+- [x] Dónde se publica: Oracle gratis (elegido por el usuario el 2026-12-30). El registro, con su tarjeta, lo hace él.
+- [ ] Cuentas con contraseña y datos separados, antes de abrirlo a internet. En el servidor, `TEACHESS_WORKERS=2`.
+
 ## Analizador (hilo 2)
 
 - [x] Más motivos en las explicaciones. En las 50 partidas reales, la frase genérica pasa de 94 a 55 de 370 fallos; en tus fallos, de 46 a 30 de 183, y en tus errores de 20 puntos o más, de 7 a 6 de 84.

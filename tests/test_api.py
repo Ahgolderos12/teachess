@@ -13,9 +13,10 @@ from fastapi.testclient import TestClient
 from teachess.api.app import ApiConfig, create_app
 from teachess.api.jobs import JobManager
 from teachess.api.serializers import game_detail
+from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.analysis import analyse_game
-from teachess.engine.models import Engine
+from teachess.engine.models import QUICK_DEPTH, Engine
 from teachess.engine.stockfish import StockfishNotConfiguredError
 from teachess.ingest import http
 from teachess.ingest.models import ImportedGame
@@ -422,14 +423,37 @@ def test_sync_imports_and_analyses_new_games(config: ApiConfig) -> None:
         assert again["result"]["new"] == 0 and again["result"]["analyzed"] == 0
 
 
-def test_sync_upgrades_shallower_analyses(config: ApiConfig) -> None:
+def test_shallower_analyses_are_refined_when_the_server_starts(config: ApiConfig) -> None:
     for client in make_client(config):
         ok(client.post("/api/sync"), 202)
     for client in make_client(replace(config, engine_depth=config.engine_depth + 2)):
-        result = ok(client.post("/api/sync"), 202)["result"]
-        assert (result["analyzed"], result["upgraded"]) == (0, 1)
         assert ok(client.get("/api/games/1"))["analyzed_depth"] == config.engine_depth + 2
-        assert ok(client.post("/api/sync"), 202)["result"]["upgraded"] == 0
+        assert ok(client.get("/api/sync"))["refining"] == 0
+
+
+@pytest.mark.parametrize("path", ["/api/sync", "/api/analyses", "/api/imports"])
+def test_new_games_get_a_quick_analysis_and_then_the_full_one(
+    config: ApiConfig, monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    depths: list[int] = []
+
+    def save(conn: Any, game_id: int, moves: Any, depth: int) -> None:
+        depths.append(depth)
+        save_move_analysis(conn, game_id, moves, depth)
+
+    save_move_analysis = repo.save_move_analysis
+    monkeypatch.setattr(repo, "save_move_analysis", save)
+    body = {"platform": "lichess", "analyze": path == "/api/imports"}
+    for client in make_client(replace(config, engine_depth=18)):
+        if path != "/api/sync":
+            ok(client.post("/api/imports", json=body), 202)
+        if path == "/api/analyses":
+            ok(client.post(path, json={"game_id": 1}), 202)
+        if path == "/api/sync":
+            ok(client.post(path), 202)
+        assert depths == [QUICK_DEPTH, 18]
+        game = ok(client.get("/api/games/1"))
+        assert (game["analyzed_depth"], game["refining"]) == (18, False)
 
 
 def test_sync_needs_a_configured_player(config: ApiConfig) -> None:

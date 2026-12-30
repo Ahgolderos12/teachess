@@ -18,6 +18,7 @@ interface SyncContextValue {
   error: string | null;
   running: boolean;
   syncNow: () => void;
+  refresh: () => void; // look now: an analysis just left games to refine
 }
 
 const SyncContext = createContext<SyncContextValue>({
@@ -25,6 +26,7 @@ const SyncContext = createContext<SyncContextValue>({
   error: null,
   running: false,
   syncNow: () => undefined,
+  refresh: () => undefined,
 });
 
 /** Polls the automatic sync once for the whole app: often while it runs, seldom otherwise. */
@@ -65,24 +67,30 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   const running = sync?.job?.status === "running" || sync?.job?.status === "queued";
   return (
-    <SyncContext.Provider value={{ sync, error, running, syncNow }}>{children}</SyncContext.Provider>
+    <SyncContext.Provider value={{ sync, error, running, syncNow, refresh }}>
+      {children}
+    </SyncContext.Provider>
   );
 }
 
 export const useSync = () => useContext(SyncContext);
 
-/** Calls `onProgress` whenever the running sync imports or analyses another game, or ends. */
+/** Calls `onProgress` whenever a game is imported, analysed or refined, or the sync ends. */
 export function useSyncProgress(onProgress: () => void) {
   useKeyChange(syncProgressKey(useSync().sync), onProgress);
 }
 
-/** Calls `onNewData` when a sync ends having imported or analysed something. */
+/** Calls `onNewData` when a sync ends with something new, and when the last game is refined. */
 export function useSyncFinished(onNewData: () => void) {
   const { sync } = useSync();
   const job = sync?.job;
   const changed = job?.status === "done" && Boolean(job.result?.new || job.result?.analyzed);
   useKeyChange(sync && (changed ? job.id : ""), () => {
     if (changed) onNewData();
+  });
+  const refining = Boolean(sync?.refining);
+  useKeyChange(sync && String(refining), () => {
+    if (!refining) onNewData();
   });
 }
 

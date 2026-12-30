@@ -9,10 +9,24 @@ function relative(seconds: number): string {
   return `${Math.round(abs / 86_400)} d`;
 }
 
+const REFINING_TITLE = "Ya puedes ver las partidas: se repasan más a fondo en segundo plano";
+
 /** Menu footer: last automatic sync with Chess.com/Lichess and a button to sync now. */
 export function SyncIndicator() {
   const { sync: status, error, running, syncNow } = useSync();
-  if (!status?.configured) return null;
+  if (!status) return null;
+  const refining = status.refining
+    ? `Afinando el análisis de ${status.refining} partida${status.refining === 1 ? "" : "s"}…`
+    : null;
+  if (!status.configured) {
+    return refining ? (
+      <div className="sync">
+        <span title={REFINING_TITLE}>
+          <span className="spinner spinner-small" aria-hidden="true" /> {refining}
+        </span>
+      </div>
+    ) : null;
+  }
 
   const job = status.job;
   const now = Date.now() / 1000;
@@ -20,6 +34,9 @@ export function SyncIndicator() {
   let title = `Importa y analiza tus partidas nuevas de ${Object.values(status.users).join(", ")}`;
   if (running) {
     label = job?.message || "Sincronizando…";
+  } else if (refining && job?.status !== "error") {
+    label = refining;
+    title = REFINING_TITLE;
   } else if (job?.status === "error") {
     label = "Error al sincronizar";
     title = job.error ?? title;
@@ -36,7 +53,7 @@ export function SyncIndicator() {
   return (
     <div className="sync">
       <span className={job?.status === "error" || error ? "sync-error" : undefined} title={error ?? title}>
-        {running && <span className="spinner spinner-small" aria-hidden="true" />} {label}
+        {(running || label === refining) && <span className="spinner spinner-small" aria-hidden="true" />} {label}
       </span>
       <button
         type="button"

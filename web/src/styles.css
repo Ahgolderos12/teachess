@@ -765,6 +765,10 @@ textarea {
   gap: 32px;
 }
 
+.refining {
+  margin-left: 1rem;
+}
+
 .back-link {
   font-weight: 600;
 }

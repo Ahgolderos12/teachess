@@ -44,7 +44,7 @@ export function GamesPage() {
   const [search, setSearch] = useState(query);
   useEffect(() => setSearch((typed) => (typed.trim() === query ? typed : query)), [query]);
   const games = useAsync(() => api.games(user || undefined), [user]);
-  const { running: syncing } = useSync();
+  const { running: syncing, refresh: refreshSync } = useSync();
   useSyncProgress(games.reload);
   const [job, setJob] = useState<Job<AnalysisResult> | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
@@ -126,10 +126,11 @@ export function GamesPage() {
           onFinish={() => {
             games.reload();
             reloadStatus();
+            refreshSync();
           }}
           renderResult={(result) => (
             <Alert kind="success">
-              Análisis terminado: {result.analyzed} partida(s) a profundidad {result.depth}.{" "}
+              Análisis terminado: {result.analyzed} partida(s). Ya puedes verlas; las afino en segundo plano.{" "}
               <button type="button" className="link-button" onClick={() => setJob(null)}>
                 Cerrar
               </button>

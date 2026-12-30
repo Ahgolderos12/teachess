@@ -147,6 +147,7 @@ export interface GameDetail extends GameRow {
   start_eval: Evaluation | null;
   moves: GameMove[];
   book: BookExit | null; // null if the game never was in the opening book
+  refining: boolean; // quick analysis on screen: the full one is on its way
   story: { text: string; ply: number | null } | null; // null until analysed
   exercises: number; // own mistakes of this game that can be practised
 }
@@ -186,7 +187,7 @@ export interface AnalysisResult {
 
 export interface Job<R = unknown> {
   id: string;
-  kind: "import" | "analysis" | "sync";
+  kind: "import" | "analysis" | "sync" | "refine";
   status: JobStatus;
   current: number;
   total: number;
@@ -462,6 +463,7 @@ export interface SyncStatus {
   next_run_at: number | null; // epoch seconds
   job: Job<SyncResult> | null;
   users: Partial<Record<Platform, string>>;
+  refining: number; // games with a quick analysis still to be redone at full depth
 }
 
 export interface TeacherInfo {

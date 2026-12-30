@@ -54,7 +54,8 @@ JobFunction = Callable[[Progress], dict[str, Any]]
 
 class JobManager:
     def __init__(self, executor: Executor | None = None):
-        self._executor = executor or ThreadPoolExecutor(max_workers=2, thread_name_prefix="job")
+        # Two for what the player asks for, one for the background refinement.
+        self._executor = executor or ThreadPoolExecutor(max_workers=3, thread_name_prefix="job")
         self._jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
 

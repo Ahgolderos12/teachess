@@ -90,12 +90,12 @@ def list_games(
     return [_row_to_game(row) for row in rows]
 
 
-def list_outdated_games(conn: sqlite3.Connection, username: str, depth: int) -> list[int]:
+def list_outdated_games(conn: sqlite3.Connection, depth: int) -> list[int]:
     """Analysed games, newest first, whose analysis is shallower or older than today's."""
     rows = conn.execute(
-        "SELECT id FROM games WHERE username = ? AND analyzed_depth IS NOT NULL "
+        "SELECT id FROM games WHERE analyzed_depth IS NOT NULL "
         "AND (analyzed_depth < ? OR analysis_version < ?) ORDER BY played_at DESC, id DESC",
-        (username, depth, ANALYSIS_VERSION),
+        (depth, ANALYSIS_VERSION),
     ).fetchall()
     return [row["id"] for row in rows]
 

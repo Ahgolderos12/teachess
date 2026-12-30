@@ -5,6 +5,7 @@ import { api } from "../api";
 import { Alert, JobProgress } from "../components/common";
 import { PLATFORM_LABELS } from "../format";
 import { useStatus } from "../status";
+import { useSync } from "../sync";
 import type { Color, ImportResult, Job, Platform } from "../types";
 
 const PLATFORMS: Platform[] = ["chesscom", "lichess", "pgn"];
@@ -12,6 +13,7 @@ const MAX_PGN_BYTES = 5_000_000;
 
 export function ImportPage() {
   const { status, reload: reloadStatus } = useStatus();
+  const { refresh: refreshSync } = useSync();
   const [platform, setPlatform] = useState<Platform>("chesscom");
   const [user, setUser] = useState("");
   const [maxGames, setMaxGames] = useState(20);
@@ -160,7 +162,10 @@ export function ImportPage() {
       {job && (
         <JobProgress
           job={job}
-          onFinish={() => reloadStatus()}
+          onFinish={() => {
+            reloadStatus();
+            refreshSync();
+          }}
           renderResult={(result) => <ImportSummary result={result} />}
         />
       )}
@@ -175,7 +180,7 @@ function ImportSummary({ result }: { result: ImportResult }) {
         <strong>{result.new}</strong> partida(s) nueva(s), {result.existing} ya importada(s),{" "}
         {result.skipped} descartada(s) (variantes, partidas inválidas o en las que no jugabas).
       </p>
-      {result.analysis && <p>Analizadas: {result.analysis.analyzed} (profundidad {result.analysis.depth}).</p>}
+      {result.analysis && <p>Analizadas: {result.analysis.analyzed}. Se afinan en segundo plano.</p>}
       {result.analysis_error && <p>No se pudieron analizar: {result.analysis_error}</p>}
       <p>
         <Link to={`/?user=${encodeURIComponent(result.username)}`}>Ver las partidas</Link>

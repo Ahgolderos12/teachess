@@ -21,6 +21,7 @@ from teachess.api.coach_sessions import (
     SessionNotFoundError,
 )
 from teachess.api.jobs import JobError, JobManager, Progress
+from teachess.api.refine import Refiner
 from teachess.api.services import EngineFactory, HttpClientFactory, analyse_games, import_games
 from teachess.api.sync import SyncBusyError, SyncService
 from teachess.api.terminal import TeacherTerminal
@@ -28,6 +29,7 @@ from teachess.coach.backend import CoachBackend
 from teachess.coach.tools import ToolInputError
 from teachess.config import Effort
 from teachess.db import repository as repo
+from teachess.engine.models import QUICK_DEPTH
 from teachess.ingest.models import Platform
 from teachess.memory.models import MAX_THOUGHT
 from teachess.patterns.filters import DAY_BLOCKS, GameFilter
@@ -153,12 +155,49 @@ def create_app(config: ApiConfig) -> FastAPI:
         if (user := config.default_users.get(platform))
     ]
 
-    def run_sync(progress: Progress) -> dict[str, Any]:
-        """Import the newest games of every configured player and analyse what is new.
+    def outdated_games() -> list[int]:
+        with backend.connection() as conn:
+            return repo.list_outdated_games(conn, config.engine_depth)
 
-        Then redo the analyses made with an older or shallower engine setup.
+    refiner = Refiner(
+        jobs,
+        outdated_games,
+        lambda game_id, checkpoint: analyse_games(
+            config.db_path,
+            config.open_engine,
+            [game_id],
+            config.engine_depth,
+            lambda *_: None,
+            config.analysis_workers,
+            keep_deeper=True,
+            before_position=checkpoint,
+        ),
+    )
+
+    def start_refining() -> None:
+        if config.stockfish_configured:
+            refiner.start()
+
+    def quick_analysis(
+        game_ids: list[int], progress: Progress, depth: int | None = None
+    ) -> dict[str, Any]:
+        """The analysis the player waits for: shallow unless they asked for a `depth`."""
+        with refiner.paused():
+            return analyse_games(
+                config.db_path,
+                config.open_engine,
+                game_ids,
+                depth or min(QUICK_DEPTH, config.engine_depth),
+                progress,
+                config.analysis_workers,
+            )
+
+    def run_sync(progress: Progress) -> dict[str, Any]:
+        """Import the newest games of every configured player and analyse what is new, quickly.
+
+        The refiner then redoes the quick, older or shallower analyses in the background.
         """
-        report: dict[str, Any] = {"platforms": [], "new": 0, "analyzed": 0, "upgraded": 0}
+        report: dict[str, Any] = {"platforms": [], "new": 0, "analyzed": 0}
         for platform, user in sync_users:
             entry: dict[str, Any] = {"platform": platform, "user": user}
             try:
@@ -176,36 +215,16 @@ def create_app(config: ApiConfig) -> FastAPI:
                 report["new"] += imported["new"]
                 pending = _pending_games(user)
                 if pending:
-                    analysed = analyse_games(
-                        config.db_path,
-                        config.open_engine,
-                        pending,
-                        config.engine_depth,
-                        progress,
-                        config.analysis_workers,
-                    )
+                    analysed = quick_analysis(pending, progress)
                     entry["analyzed"] = analysed["analyzed"]
                     report["analyzed"] += analysed["analyzed"]
-                outdated = _outdated_games(user) if config.stockfish_configured else []
-                if outdated:
-                    upgraded = analyse_games(
-                        config.db_path,
-                        config.open_engine,
-                        outdated,
-                        config.engine_depth,
-                        lambda done, total, _: progress(
-                            done, total, f"Mejorando análisis anteriores: {done} de {total}…"
-                        ),
-                        config.analysis_workers,
-                        keep_deeper=True,
-                    )
-                    report["upgraded"] += upgraded["analyzed"]
             except JobError as exc:
                 entry["error"] = str(exc)
             report["platforms"].append(entry)
         errors = [e["error"] for e in report["platforms"] if "error" in e]
         if errors and len(errors) == len(sync_users):
             raise JobError(" · ".join(errors))
+        start_refining()
         progress(1, 1, "Sincronización terminada.")
         return report
 
@@ -220,8 +239,10 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        start_refining()  # whatever was left when the server last closed
         sync.start()
         yield
+        refiner.stop()
         sync.stop()
         terminal.close()
         jobs.shutdown()
@@ -274,7 +295,10 @@ def create_app(config: ApiConfig) -> FastAPI:
             detail = serializers.game_detail(stored, report, analysis)
         except ValueError:
             raise HTTPException(422, f"El PGN de la partida {game_id} no se puede leer.") from None
-        return {**detail, **backend.game_overview(game_id)}
+        refining = config.stockfish_configured and game_id in outdated_games()
+        if refining:
+            refiner.prefer(game_id)
+        return {**detail, **backend.game_overview(game_id), "refining": refining}
 
     @app.get("/api/games/{game_id}/exercises")
     def exercises_of_game(game_id: int) -> dict[str, Any]:
@@ -391,14 +415,8 @@ def create_app(config: ApiConfig) -> FastAPI:
                 pending = _pending_games(username)
                 if pending:
                     try:
-                        result["analysis"] = analyse_games(
-                            config.db_path,
-                            config.open_engine,
-                            pending,
-                            config.engine_depth,
-                            progress,
-                            config.analysis_workers,
-                        )
+                        result["analysis"] = quick_analysis(pending, progress)
+                        start_refining()
                     except JobError as exc:  # the import itself did succeed
                         result["analysis_error"] = str(exc)
             return result
@@ -407,7 +425,8 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     @app.post("/api/analyses", status_code=202)
     def start_analysis(request: AnalysisRequest) -> dict[str, Any]:
-        depth = request.depth or config.engine_depth
+        # Redoing an analysis the player already has is worth the full depth from the start.
+        depth = request.depth or (config.engine_depth if request.reanalyze else None)
         with backend.connection() as conn:
             if request.game_id is not None:
                 stored = repo.get_game(conn, request.game_id)
@@ -423,16 +442,13 @@ def create_app(config: ApiConfig) -> FastAPI:
         if not targets:
             raise HTTPException(409, "No hay partidas pendientes de analizar.")
         ids = [g.id for g in targets]
-        return jobs.submit(
-            "analysis",
-            lambda progress: analyse_games(
-                config.db_path, config.open_engine, ids, depth, progress, config.analysis_workers
-            ),
-        )
 
-    def _outdated_games(username: str) -> list[int]:
-        with backend.connection() as conn:
-            return repo.list_outdated_games(conn, username, config.engine_depth)
+        def run(progress: Progress) -> dict[str, Any]:
+            result = quick_analysis(ids, progress, depth)
+            start_refining()
+            return result
+
+        return jobs.submit("analysis", run)
 
     def _pending_games(username: str) -> list[int]:
         with backend.connection() as conn:
@@ -440,7 +456,11 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     @app.get("/api/sync")
     def sync_status() -> dict[str, Any]:
-        return {**sync.status(), "users": dict(sync_users)}
+        return {
+            **sync.status(),
+            "users": dict(sync_users),
+            "refining": refiner.remaining(),  # games being redone at full depth
+        }
 
     @app.post("/api/sync", status_code=202)
     def sync_now() -> dict[str, Any]:

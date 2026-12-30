@@ -10,10 +10,11 @@ import pytest
 from teachess.api.jobs import JobError
 from teachess.api.services import analyse_games
 from teachess.db import repository as repo
+from teachess.engine.analysis import analyse_game
 from teachess.engine.models import Engine, PositionEval
 from teachess.engine.stockfish import StockfishNotConfiguredError
 from teachess.ingest.pgn_file import load_pgn_text
-from tests.fakes import SCHOLAR_PGN, ScriptedEngine
+from tests.fakes import SCHOLAR_PGN, ScriptedEngine, read
 
 GAMES = 6
 
@@ -56,15 +57,20 @@ def test_workers_run_at_the_same_time(db: Path) -> None:
         assert all(len(repo.get_move_analysis(conn, game_id)) == 7 for game_id in ids)
 
 
-def test_no_more_engines_than_games(db: Path) -> None:
+def test_one_game_is_shared_among_the_workers(db: Path) -> None:
     opened: list[ScriptedEngine] = []
 
     def open_engine() -> AbstractContextManager[Engine]:
         opened.append(ScriptedEngine())
         return nullcontext(opened[-1])
 
-    analyse_games(db, open_engine, pending(db)[:2], 10, lambda *_: None, 8)
-    assert len(opened) == 2 and len(pending(db)) == GAMES - 2
+    game_id = pending(db)[0]
+    analyse_games(db, open_engine, [game_id], 10, lambda *_: None, 8)
+    assert len(opened) == 2  # its 8 positions make two chunks: no engine is left idle
+    assert game_id not in pending(db) and len(pending(db)) == GAMES - 1
+    with closing(repo.connect(db)) as conn:
+        moves = repo.get_move_analysis(conn, game_id)
+    assert moves == analyse_game(read(SCHOLAR_PGN), ScriptedEngine(), 10)
 
 
 def test_games_are_saved_one_by_one_and_survive_a_crash(db: Path) -> None:

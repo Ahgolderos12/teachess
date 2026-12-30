@@ -130,12 +130,12 @@ def test_second_move_is_stored_and_old_cache_entries_can_be_skipped(
 
 def test_outdated_games(conn: sqlite3.Connection) -> None:
     repo.insert_game(conn, GAME)
-    assert repo.list_outdated_games(conn, GAME.username, 12) == []  # pending, not outdated
+    assert repo.list_outdated_games(conn, 12) == []  # pending, not outdated
     repo.save_move_analysis(conn, 1, [MOVE], depth=12)
-    assert repo.list_outdated_games(conn, GAME.username, 12) == []
-    assert repo.list_outdated_games(conn, GAME.username, 14) == [1]
+    assert repo.list_outdated_games(conn, 12) == []
+    assert repo.list_outdated_games(conn, 14) == [1]
     conn.execute("UPDATE games SET analysis_version = 1")
-    assert repo.list_outdated_games(conn, GAME.username, 12) == [1]
+    assert repo.list_outdated_games(conn, 12) == [1]
 
 
 def test_only_the_first_attempt_of_the_day_is_kept(conn: sqlite3.Connection) -> None:

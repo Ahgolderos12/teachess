@@ -27,7 +27,7 @@ import { useAsync } from "../hooks";
 import { BEST_ARROW, drawableMarks, drawAnswer, drawMarks, PLAYED_ARROW } from "../marks";
 import { material } from "../material";
 import { useStatus } from "../status";
-import { useSyncProgress } from "../sync";
+import { useSync, useSyncProgress } from "../sync";
 import { useTeacher, useTeacherMove } from "../teacher";
 import type {
   AnalysisResult,
@@ -53,7 +53,7 @@ export function GamePage() {
     [gameId],
   );
   useSyncProgress(() => {
-    if (game.data?.analyzed_depth === null) game.reload();
+    if (game.data?.analyzed_depth === null || game.data?.refining) game.reload();
   });
 
   if (game.error) {
@@ -81,6 +81,7 @@ interface ExplorerState {
 
 function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const { status, reload: reloadStatus } = useStatus();
+  const { refresh: refreshSync } = useSync();
   const { open: openTeacher } = useTeacher();
   const moves = game.moves;
   const analyzed = game.analyzed_depth !== null;
@@ -316,6 +317,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
                 if (finished.status === "done") {
                   reload();
                   reloadStatus();
+                  refreshSync();
                 }
               }}
             />
@@ -577,7 +579,16 @@ function GameHeader({ game, onSelect }: { game: GameDetail; onSelect: (ply: numb
   const { story } = game;
   return (
     <header className="game-header">
-      <Link to={`/games${state?.list ?? ""}`}>Volver a Partidas</Link>
+      {/* The notice shares the line of the link, so the board does not move when it goes away. */}
+      <div>
+        <Link to={`/games${state?.list ?? ""}`}>Volver a Partidas</Link>
+        {game.refining && (
+          <span className="muted small refining" role="status">
+            <span className="spinner spinner-small" aria-hidden="true" /> Análisis rápido: lo estoy
+            afinando y alguna insignia puede cambiar.
+          </span>
+        )}
+      </div>
       <h1>
         {HEADLINES[game.user_result]} {game.opponent}
       </h1>

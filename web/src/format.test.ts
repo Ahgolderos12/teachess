@@ -130,6 +130,7 @@ describe("sync polling", () => {
     next_run_at: null,
     job: null,
     users: {},
+    refining: 0,
     ...over,
   });
 
@@ -140,6 +141,8 @@ describe("sync polling", () => {
     expect(syncProgressKey(sync({ job: job("running", 3) }))).toBe(three);
     expect(syncProgressKey(sync({ job: job("running", 4) }))).not.toBe(three);
     expect(syncProgressKey(sync({ job: job("done", 3) }))).not.toBe(three);
+    const refining = syncProgressKey(sync({ job: job("done", 3), refining: 2 }));
+    expect(syncProgressKey(sync({ job: job("done", 3), refining: 1 }))).not.toBe(refining);
   });
 
   it("polls fast while running and wakes up for the next sync", () => {
@@ -148,6 +151,7 @@ describe("sync polling", () => {
     expect(nextSyncPollMs(sync({ next_run_at: 990 }), 1000)).toBe(1500);
     expect(nextSyncPollMs(sync({ next_run_at: 99_000 }), 1000)).toBe(60_000);
     expect(nextSyncPollMs(null, 1000)).toBe(60_000);
+    expect(nextSyncPollMs(sync({ refining: 2, next_run_at: 99_000 }), 1000)).toBe(1500);
   });
 });
 
