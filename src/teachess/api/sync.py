@@ -25,14 +25,16 @@ class SyncService:
     def __init__(
         self,
         jobs: JobManager,
-        run: JobFunction | None,  # None: no platform user configured
+        run: JobFunction,
         interval_seconds: float,  # 0: no automatic sync (manual only)
         clock: Callable[[], float] = time.time,
+        has_players: Callable[[], bool] = lambda: True,  # the player can say who they are later
     ):
         self._jobs = jobs
         self._run = run
         self._interval = interval_seconds
         self._clock = clock
+        self._has_players = has_players
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -41,11 +43,11 @@ class SyncService:
 
     @property
     def configured(self) -> bool:
-        return self._run is not None
+        return self._has_players()
 
     def start(self) -> None:
-        """Start the periodic sync thread (no-op if disabled or not configured)."""
-        if not self.configured or self._interval <= 0 or self._thread is not None:
+        """Start the periodic sync thread (no-op if disabled)."""
+        if self._interval <= 0 or self._thread is not None:
             return
         self._thread = threading.Thread(target=self._loop, name="sync", daemon=True)
         self._thread.start()
@@ -55,7 +57,7 @@ class SyncService:
 
     def trigger(self) -> dict[str, Any]:
         """Start a sync now. Raises SyncBusyError if one is already running."""
-        if self._run is None:
+        if not self.configured:
             raise RuntimeError("Sincronización no configurada.")
         with self._lock:
             current = self._jobs.get(self._job_id) if self._job_id else None
@@ -84,7 +86,8 @@ class SyncService:
             if self._stop.wait(delay):
                 return
             try:
-                self.trigger()
+                if self.configured:
+                    self.trigger()
             except SyncBusyError:
                 pass  # a manual sync is already running: that counts
             except Exception:  # noqa: BLE001 - the scheduler must survive anything

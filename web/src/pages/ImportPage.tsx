@@ -2,7 +2,9 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../api";
+import { useAuth } from "../auth";
 import { Alert, JobProgress } from "../components/common";
+import { PlayersForm } from "../components/PlayersForm";
 import { PLATFORM_LABELS } from "../format";
 import { useStatus } from "../status";
 import { useSync } from "../sync";
@@ -14,6 +16,7 @@ const MAX_PGN_BYTES = 5_000_000;
 export function ImportPage() {
   const { status, reload: reloadStatus } = useStatus();
   const { refresh: refreshSync } = useSync();
+  const { user: account } = useAuth().session;
   const [platform, setPlatform] = useState<Platform>("chesscom");
   const [user, setUser] = useState("");
   const [maxGames, setMaxGames] = useState(20);
@@ -169,6 +172,22 @@ export function ImportPage() {
           }}
           renderResult={(result) => <ImportSummary result={result} />}
         />
+      )}
+
+      {status && !account && (
+        <>
+          <h2>Tus usuarios</h2>
+          <p className="muted">Teachess descarga y analiza solo las partidas nuevas de estos usuarios.</p>
+          <PlayersForm
+            key={`${own?.chesscom}-${own?.lichess}`}
+            players={own}
+            button="Guardar"
+            onSaved={() => {
+              reloadStatus();
+              refreshSync();
+            }}
+          />
+        </>
       )}
     </section>
   );

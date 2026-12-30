@@ -81,6 +81,7 @@ class PersonalApps:
             base,
             anthropic_client=None,
             teacher_enabled=False,
+            editable_players=False,
             static_dir=None,
             # One background refinement at a time for everybody.
             processor=base.processor or Processor(),

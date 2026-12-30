@@ -66,7 +66,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       headers: { "Content-Type": "application/json", ...init?.headers },
     });
   } catch {
-    throw new ApiError("No hay conexión con Teachess. ¿Sigue abierto `teachess serve`?", 0);
+    throw new ApiError("No hay conexión con Teachess. ¿Sigue abierta su ventana?", 0);
   }
   const body: unknown = await response.json().catch(() => null);
   if (response.status === 401 && path !== "/api/auth/login") window.dispatchEvent(new Event(SIGNED_OUT));
@@ -94,6 +94,9 @@ export const api = {
   signOut: () => post<Session>("/api/auth/logout", {}),
   setPlayers: (chesscom: string, lichess: string) =>
     put<Session>("/api/auth/players", { chesscom, lichess }),
+  /** Whose games to download, in a Teachess without accounts. It starts a sync. */
+  setLocalPlayers: (chesscom: string, lichess: string) =>
+    put<unknown>("/api/players", { chesscom, lichess }),
   changePassword: (current: string, next: string) =>
     post<Session>("/api/auth/password", { current, new: next }),
   invite: () => post<{ url: string }>("/api/auth/invitations", {}).then((r) => r.url),

@@ -113,7 +113,7 @@ class AccountStore:
                 "El usuario debe tener de 3 a 30 letras sin tilde, números o guiones."
             )
         _check_password(password)
-        players = (_player(chesscom, "Chess.com"), _player(lichess, "Lichess"))
+        players = (player_name(chesscom, "Chess.com"), player_name(lichess, "Lichess"))
         salt = secrets.token_bytes(16)
         account = Account(secrets.token_hex(8), name, owner, *players, self._clock())
         password_hash = _hash_password(password, salt)
@@ -177,7 +177,7 @@ class AccountStore:
             conn.execute("DELETE FROM sessions WHERE account_id = ?", (account_id,))
 
     def set_players(self, account_id: str, chesscom: str | None, lichess: str | None) -> None:
-        players = (_player(chesscom, "Chess.com"), _player(lichess, "Lichess"))
+        players = (player_name(chesscom, "Chess.com"), player_name(lichess, "Lichess"))
         with closing(self._connect()) as conn, conn:
             conn.execute(
                 "UPDATE accounts SET chesscom = ?, lichess = ? WHERE id = ?",
@@ -283,7 +283,8 @@ def _account(row: sqlite3.Row) -> Account:
     )
 
 
-def _player(name: str | None, platform: str) -> str | None:
+def player_name(name: str | None, platform: str) -> str | None:
+    """The username on a chess platform, tidied up; None if empty. Raises AccountError."""
     name = (name or "").strip()
     if name and not _PLAYER.fullmatch(name):
         raise AccountError(f"El usuario de {platform} no es válido.")

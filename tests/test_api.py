@@ -494,6 +494,22 @@ def test_sync_needs_a_configured_player(config: ApiConfig) -> None:
         assert client.post("/api/sync").status_code == 400
 
 
+def test_the_player_is_chosen_in_the_web_and_remembered(config: ApiConfig) -> None:
+    config = replace(config, default_users={})
+    for client in make_client(config):
+        assert client.put("/api/players", json={"lichess": " "}).status_code == 400
+        assert client.put("/api/players", json={"lichess": "../x"}).status_code == 400
+        ok(client.put("/api/players", json={"lichess": " alice "}))
+        sync = ok(client.get("/api/sync"))
+        assert sync["users"] == {"lichess": "alice"} and sync["job"]["result"]["new"] == 1
+    for client in make_client(config):  # opened again
+        status = ok(client.get("/api/status"))
+        assert status["default_users"]["lichess"] == "alice" and status["users"] == ["alice"]
+    for client in make_client(replace(config, editable_players=False)):  # with accounts
+        assert client.put("/api/players", json={"lichess": "bob"}).status_code in (404, 405)
+        assert ok(client.get("/api/sync"))["users"] == {}
+
+
 def test_sync_reports_platform_errors(config: ApiConfig) -> None:
     def failing(request: httpx.Request) -> httpx.Response:
         return httpx.Response(404)

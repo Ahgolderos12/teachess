@@ -62,8 +62,8 @@ export function App() {
         <main className="main">
           {error && (
             <Alert kind="error">
-              No se pudo conectar con Teachess: {error}. Arranca el servidor con{" "}
-              <code>uv run teachess serve</code>.
+              No se pudo conectar con Teachess: {error}. Si has cerrado su ventana, vuelve a
+              abrirlo.
             </Alert>
           )}
           {status && !status.stockfish && (

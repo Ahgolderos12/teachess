@@ -46,7 +46,7 @@ def test_manual_sync_is_refused_while_one_is_running() -> None:
 
 
 def test_disabled_sync_never_starts_a_thread() -> None:
-    service = SyncService(JobManager(), None, interval_seconds=3600)
+    service = SyncService(JobManager(), lambda _: {}, interval_seconds=0, has_players=lambda: False)
     service.start()
     assert service.status()["configured"] is False
     with pytest.raises(RuntimeError):

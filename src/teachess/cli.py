@@ -333,6 +333,26 @@ def mcp_server() -> None:
         backend.close()
 
 
+def web_config(settings: Settings, allowed_hosts: list[str]) -> ApiConfig:
+    api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    return ApiConfig(
+        db_path=settings.db_path,
+        engine_depth=settings.engine_depth,
+        open_engine=lambda: _open_engine(settings),
+        http_client=_http_client,
+        stockfish_configured=_stockfish_configured(settings),
+        model=settings.model,
+        effort=settings.effort,
+        default_users={"chesscom": settings.chesscom_user, "lichess": settings.lichess_user},
+        anthropic_client=_anthropic_client if api_key else None,
+        static_dir=WEB_DIST,
+        allowed_hosts=allowed_hosts,
+        sync_hours=settings.sync_hours,
+        teacher_model=settings.teacher_model,
+        analysis_workers=settings.analysis_workers,
+    )
+
+
 @app.command()
 def serve(
     host: Annotated[str, typer.Option(help="Dirección (por defecto, solo este equipo).")] = (
@@ -359,24 +379,8 @@ def serve(
             "Compílala con: cd web && npm install && npm run build",
             err=True,
         )
-    api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     allowed_hosts = ["*"] if host in ("0.0.0.0", "::") else ["127.0.0.1", "localhost", host]
-    config = ApiConfig(
-        db_path=settings.db_path,
-        engine_depth=settings.engine_depth,
-        open_engine=lambda: _open_engine(settings),
-        http_client=_http_client,
-        stockfish_configured=_stockfish_configured(settings),
-        model=settings.model,
-        effort=settings.effort,
-        default_users={"chesscom": settings.chesscom_user, "lichess": settings.lichess_user},
-        anthropic_client=_anthropic_client if api_key else None,
-        static_dir=WEB_DIST,
-        allowed_hosts=allowed_hosts,
-        sync_hours=settings.sync_hours,
-        teacher_model=settings.teacher_model,
-        analysis_workers=settings.analysis_workers,
-    )
+    config = web_config(settings, allowed_hosts)
     if public_url:
         try:
             web_app = _hosted_app(settings, config, public_url)

@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from teachess import __version__
+from teachess.accounts.store import AccountError, player_name
 from teachess.api import serializers
 from teachess.api.coach_sessions import (
     CoachSessions,
@@ -38,6 +39,7 @@ from teachess.patterns.filters import DAY_BLOCKS, GameFilter
 from teachess.report.builder import load_game_report, load_user_report
 
 MCP_COACH_COMMAND = "/mcp__teachess__coach"
+PLAYERS_KEY = "players"  # ui_state: the usernames typed in the web
 
 
 @dataclass(frozen=True)
@@ -61,6 +63,7 @@ class ApiConfig:
     teacher_command: list[str] | None = None  # tests replace Claude Code with a fake
     teacher_model: str | None = None  # Claude Code model for the Teacher (None: user default)
     teacher_enabled: bool = True  # False when published: it runs on the owner's subscription
+    editable_players: bool = True  # False with accounts: each account has its own (hosted.py)
     processor: Processor | None = None  # shared between the accounts of a published Teachess
 
 
@@ -106,6 +109,11 @@ class ExerciseAnswer(BaseModel):
 
 class PlayerRequest(BaseModel):
     color: Literal["white", "black"]
+
+
+class PlayersRequest(BaseModel):
+    chesscom: str | None = Field(default=None, max_length=100)
+    lichess: str | None = Field(default=None, max_length=100)
 
 
 class ThoughtRequest(BaseModel):
@@ -157,13 +165,23 @@ def create_app(config: ApiConfig) -> FastAPI:
     backend = CoachBackend(config.db_path, config.engine_depth, config.open_engine)
     jobs = config.job_manager or JobManager()
     coach = CoachSessions(backend, config.anthropic_client, config.model, config.effort)
-    sync_users: list[tuple[Platform, str]] = [
-        (platform, user)
-        for platform in ("chesscom", "lichess")
-        if (user := config.default_users.get(platform))
-    ]
 
-    own_names = [user for _, user in sync_users]
+    def default_users() -> dict[str, str | None]:
+        """Whose games these are: what the player said in the web or, before that, `.env`."""
+        if config.editable_players:
+            with backend.connection() as conn:
+                saved = repo.get_ui_state(conn, PLAYERS_KEY)
+            if saved is not None:
+                return {"chesscom": saved["chesscom"], "lichess": saved["lichess"]}
+        return config.default_users
+
+    def sync_users() -> list[tuple[Platform, str]]:
+        users = default_users()
+        platforms: tuple[Platform, ...] = ("chesscom", "lichess")
+        return [(platform, user) for platform in platforms if (user := users.get(platform))]
+
+    def own_names() -> list[str]:
+        return [user for _, user in sync_users()]
 
     def outdated_games() -> list[int]:
         with backend.connection() as conn:
@@ -209,7 +227,8 @@ def create_app(config: ApiConfig) -> FastAPI:
         The refiner then redoes the quick, older or shallower analyses in the background.
         """
         report: dict[str, Any] = {"platforms": [], "new": 0, "analyzed": 0}
-        for platform, user in sync_users:
+        players = sync_users()
+        for platform, user in players:
             entry: dict[str, Any] = {"platform": platform, "user": user}
             try:
                 imported = import_games(
@@ -233,13 +252,15 @@ def create_app(config: ApiConfig) -> FastAPI:
                 entry["error"] = str(exc)
             report["platforms"].append(entry)
         errors = [e["error"] for e in report["platforms"] if "error" in e]
-        if errors and len(errors) == len(sync_users):
+        if errors and len(errors) == len(players):
             raise JobError(" · ".join(errors))
         start_refining()
         progress(1, 1, "Sincronización terminada.")
         return report
 
-    sync = SyncService(jobs, run_sync if sync_users else None, config.sync_hours * 3600)
+    sync = SyncService(
+        jobs, run_sync, config.sync_hours * 3600, has_players=lambda: bool(sync_users())
+    )
     terminal = TeacherTerminal(
         config.project_dir,
         config.allowed_hosts,
@@ -272,7 +293,7 @@ def create_app(config: ApiConfig) -> FastAPI:
             "published": not config.teacher_enabled,
             "stockfish": config.stockfish_configured,
             "engine_depth": config.engine_depth,
-            "default_users": config.default_users,
+            "default_users": default_users(),
             "users": users,
             "games": len(games),
             "games_analyzed": sum(g.analyzed_depth is not None for g in games),
@@ -282,6 +303,28 @@ def create_app(config: ApiConfig) -> FastAPI:
                 "mcp_command": MCP_COACH_COMMAND,
             },
         }
+
+    if config.editable_players:
+
+        @app.put("/api/players")
+        def set_players(body: PlayersRequest) -> dict[str, Any]:
+            """Say whose games to download, and start with them."""
+            try:
+                players = {
+                    "chesscom": player_name(body.chesscom, "Chess.com"),
+                    "lichess": player_name(body.lichess, "Lichess"),
+                }
+            except AccountError as exc:
+                raise HTTPException(400, str(exc)) from None
+            if not any(players.values()):
+                raise HTTPException(400, "Escribe tu usuario de Chess.com o de Lichess.")
+            with backend.connection() as conn:
+                repo.set_ui_state(conn, PLAYERS_KEY, players)
+            try:
+                sync.trigger()
+            except SyncBusyError:
+                pass  # the next one brings them
+            return {"default_users": players}
 
     @app.get("/api/auth/me")
     def me() -> dict[str, Any]:
@@ -330,7 +373,7 @@ def create_app(config: ApiConfig) -> FastAPI:
         """Which side the player had, for a PGN imported with the wrong one."""
         with backend.connection() as conn:
             game = imported_by_hand(conn, game_id).game
-            username = _player_name(game, player.color, own_names)
+            username = _player_name(game, player.color, own_names())
             if player.color != game.user_color:
                 repo.set_player(conn, game_id, username, player.color)
         return {"username": username, "user_color": player.color}
@@ -436,9 +479,10 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     @app.post("/api/imports", status_code=202)
     def start_import(request: ImportRequest) -> dict[str, Any]:
-        username = (request.user or "").strip() or config.default_users.get(request.platform)
-        if not username and request.platform == "pgn" and own_names:
-            username = own_names[0]
+        username = (request.user or "").strip() or default_users().get(request.platform)
+        names = own_names()
+        if not username and request.platform == "pgn" and names:
+            username = names[0]
         if not username:
             raise HTTPException(400, "Indica el usuario.")
         if request.platform == "pgn" and not (request.pgn or "").strip():
@@ -454,7 +498,7 @@ def create_app(config: ApiConfig) -> FastAPI:
                 request.pgn,
                 request.color,
                 progress,
-                own_names,
+                names,
             )
             if request.analyze:
                 pending = _pending_games(result["username"])
@@ -503,7 +547,7 @@ def create_app(config: ApiConfig) -> FastAPI:
     def sync_status() -> dict[str, Any]:
         return {
             **sync.status(),
-            "users": dict(sync_users),
+            "users": dict(sync_users()),
             "refining": refiner.remaining(),  # games being redone at full depth
         }
 
@@ -511,7 +555,7 @@ def create_app(config: ApiConfig) -> FastAPI:
     def sync_now() -> dict[str, Any]:
         if not sync.configured:
             raise HTTPException(
-                400, "Configura CHESSCOM_USER o LICHESS_USER en .env para sincronizar."
+                400, "Di primero cuál es tu usuario de Chess.com o Lichess, en Importar partidas."
             )
         try:
             return sync.trigger()
