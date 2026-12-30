@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:  # only the newest build matters
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   STOCKFISH_TAG: sf_19
   PYTHON_VERSION: "3.13"
