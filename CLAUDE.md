@@ -193,7 +193,7 @@ Decisiones de las cuentas (2026-12-30, para publicar Teachess en Oracle con dos 
 - `teachess accounts create <usuario> --owner --database <archivo>` copia una base existente sin modificarla. Invitar, borrar cuentas y cambiar usuarios o contraseña, en la página Cuenta.
 
 Decisiones del instalador de Windows (2026-12-30: el usuario prefiere que sus amigos se lo descarguen a que su PC haga de servidor):
-- Un solo `.exe` (Inno Setup, `packaging/teachess.iss`) con Python, las dependencias, la web compilada y Stockfish. Se instala para el usuario actual, sin permisos de administrador. No está firmado: Windows avisa de «editor desconocido».
+- Un solo `.exe` (NSIS, `packaging/teachess.nsi`; lo monta en Linux `packaging/build.sh`) con Python, las dependencias, la web compilada y Stockfish. Se instala para el usuario actual, sin permisos de administrador. No está firmado: Windows avisa de «editor desconocido».
 - El programa es `python -m teachess.desktop`: usa el puerto 8765 (no choca con `teachess serve`) y guarda las partidas en `%LOCALAPPDATA%\Teachess`, fuera del programa, para que actualizar no las toque. Ignora `ANTHROPIC_API_KEY` y no ofrece el chat del Teacher con Claude Code.
 - **El usuario de Chess.com o Lichess se escribe en la web** (`PUT /api/players`, guardado en `ui_state`) y manda sobre `.env`. Con cuentas no existe esa ruta: cada cuenta tiene los suyos.
 - **Licencia GPL v3 o posterior** (`LICENSE`, aprobada por el usuario el 2026-12-30): el instalador reparte Stockfish y `python-chess`, que son GPL. No añadir dependencias incompatibles.
@@ -271,6 +271,9 @@ cd web && npm test && npm run typecheck
 
 # Web (compilar tras cambiar web/; en desarrollo: `npm run dev` con `teachess serve` en marcha)
 cd web && npm install && npm run build
+
+# Instalador de Windows (en Linux, con nsis) -> build/Teachess-instalador.exe
+packaging/build.sh
 
 # CLI
 uv run teachess --version

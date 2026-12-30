@@ -15,68 +15,17 @@ concurrency:  # one at a time; only the newest waits, and a build never loses it
   group: installer-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  STOCKFISH_TAG: sf_19
-  PYTHON_VERSION: "3.13"
-
 jobs:
   build:
-    runs-on: windows-2022
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: Web
-        run: cd web && npm ci && npm run build
-      - name: Python with the dependencies
-        run: |
-          pip install uv
-          uv python install "$PYTHON_VERSION" --install-dir build/pythons
-          mkdir -p build/program/app
-          python_dir=$(ls -d build/pythons/cpython-*/ | head -1)
-          cp -rL "$python_dir" build/program/python
-          cd build/program/python
-          rm -rf Lib/test Lib/idlelib Lib/tkinter Lib/ensurepip tcl include libs Lib/EXTERNALLY-MANAGED
-          cd ../../..
-          uv export --no-dev --no-emit-project --frozen -o build/requirements.txt -q
-          uv pip install --python build/program/python/python.exe -r build/requirements.txt
-          printf '../../../app/src\n' > build/program/python/Lib/site-packages/teachess.pth
-      - name: Teachess
-        run: |
-          mkdir -p build/program/app/web
-          cp -r src build/program/app/src
-          cp -r web/dist build/program/app/web/dist
-          cp LICENSE build/program/LICENSE.txt
-          find build/program -name __pycache__ -type d -prune -exec rm -rf {} +
-      - name: Stockfish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view "$STOCKFISH_TAG" -R official-stockfish/Stockfish --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"'
-          mkdir -p build/sf build/program/engine
-          gh release download "$STOCKFISH_TAG" -R official-stockfish/Stockfish -p 'stockfish-windows-x86-64-universal.zip' -D build/sf
-          7z x -y -obuild/sf build/sf/*.zip > /dev/null
-          find build/sf -type f | grep -v /src/ | head -30
-          cp "$(find build/sf -name '*.exe' | head -1)" build/program/engine/stockfish.exe
-          find build/sf -name 'Copying.txt' -exec cp {} build/program/engine/ \;
-          test -f build/program/engine/Copying.txt
-          printf 'Stockfish (%s), GPL v3. Codigo fuente: https://github.com/official-stockfish/Stockfish/tree/%s\n' "$STOCKFISH_TAG" "$STOCKFISH_TAG" > build/program/engine/LEEME.txt
-      - name: Installer
-        shell: pwsh
-        run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          $version = python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
-          & $iscc /Qp "/DVersion=$version" packaging\teachess.iss
-          if ($LASTEXITCODE) { exit 1 }
-          Get-Item build\Teachess-instalador.exe | Select-Object Name, @{n='MB';e={[math]::Round($_.Length/1MB)}}
+      - run: pip install uv && sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+      - run: packaging/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Teachess-instalador
@@ -98,7 +47,7 @@ jobs:
           name: Teachess-instalador
       - name: Install and open from the desktop icon
         run: |
-          Start-Process .\Teachess-instalador.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          Start-Process .\Teachess-instalador.exe /S -Wait
           $icon = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Teachess.lnk'
           if (-not (Test-Path $icon)) { throw 'No desktop icon' }
           Start-Process $icon
@@ -107,7 +56,7 @@ jobs:
           if (-not (Test-Path "$env:LOCALAPPDATA\Teachess\teachess.sqlite")) { throw 'Games not in the user folder' }
       - name: Update while it is open, keeping the games
         run: |
-          Start-Process .\Teachess-instalador.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          Start-Process .\Teachess-instalador.exe /S -Wait
           Start-Process (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Teachess.lnk')
           python -c "import json,time,urllib.request as u; time.sleep(20); s=json.load(u.urlopen('http://127.0.0.1:8765/api/status')); print(s); assert s['games_analyzed']==1"
           if ($LASTEXITCODE) { exit 1 }
