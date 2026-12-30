@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Entrenador personal de ajedrez con IA que aprende del jugador."
 readme = "README.md"
 requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
 dependencies = [
     "anthropic>=2.14.0",
     "chess>=1.11",

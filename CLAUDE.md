@@ -190,6 +190,7 @@ Decisiones del instalador de Windows (2026-12-30: el usuario prefiere que sus am
 - Un solo `.exe` (Inno Setup, `packaging/teachess.iss`) con Python, las dependencias, la web compilada y Stockfish. Se instala para el usuario actual, sin permisos de administrador. No está firmado: Windows avisa de «editor desconocido».
 - El programa es `python -m teachess.desktop`: usa el puerto 8765 (no choca con `teachess serve`) y guarda las partidas en `%LOCALAPPDATA%\Teachess`, fuera del programa, para que actualizar no las toque. Ignora `ANTHROPIC_API_KEY` y no enseña la clase con Claude Code, que necesita el repositorio.
 - **El usuario de Chess.com o Lichess se escribe en la web** (`PUT /api/players`, guardado en `ui_state`) y manda sobre `.env`. Con cuentas no existe esa ruta: cada cuenta tiene los suyos.
+- **Licencia GPL v3 o posterior** (`LICENSE`, aprobada por el usuario el 2026-12-30): el instalador reparte Stockfish y `python-chess`, que son GPL. No añadir dependencias incompatibles.
 - `.github/workflows/installer.yml` lo monta en cada subida, lo instala en un Windows limpio, analiza una partida y comprueba que actualizar conserva los datos. Una etiqueta `v…` lo publica como descarga: solo con el visto bueno del usuario.
 
 Decisiones de compartir desde el PC del usuario (2026-12-30; el usuario lo descartó ese mismo día, no está activado):
