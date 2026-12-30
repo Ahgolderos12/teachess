@@ -56,6 +56,7 @@ def game_row(stored: StoredGame, report: GameReport | None) -> dict[str, Any]:
         "result": game.result,
         "user_result": user_result(stored),
         "played_at": game.played_at,
+        "sort_date": stored.sort_date,
         "time_control": game.time_control,
         "url": game.url,
         "opening": opening_name(game.pgn),

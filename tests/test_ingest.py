@@ -159,3 +159,25 @@ def test_pgn_name_wins_over_color_and_own_account_over_typed_name(tmp_path: Path
     assert (game.username, game.user_color) == ("ALICE", "white")
     # None of the player's accounts is in the game: the typed name counts.
     assert load_pgn_file(path, "Bob", own_names=["zoe"]).games[0].user_color == "black"
+
+
+@pytest.mark.parametrize(
+    ("headers", "expected"),
+    [
+        ('[Date "2026.12.30"]', "2026-12-30"),
+        (
+            '[UTCDate "2026.12.30"]\n[UTCTime "16:20:00"]\n[EndDate "2026.12.30"]\n'
+            '[EndTime "16:33:10 GMT+0000"]',
+            "2026-12-30T16:33:10+00:00",
+        ),
+        ('[UTCDate "2026.12.30"]\n[UTCTime "16:20:00"]', "2026-12-30T16:20:00+00:00"),
+        ('[Date "2026.12.30"]\n[EndTime "8:33:10 PST"]', "2026-12-30"),
+        ('[Date "2026.??.??"]\n[EndTime "8:33:10"]', None),
+    ],
+)
+def test_pgn_time_is_used_only_when_it_is_known(
+    tmp_path: Path, headers: str, expected: str | None
+) -> None:
+    path = tmp_path / "game.pgn"
+    path.write_text(f"{headers}\n{SCHOLAR_PGN}", encoding="utf-8")
+    assert load_pgn_file(path, "alice").games[0].played_at == expected

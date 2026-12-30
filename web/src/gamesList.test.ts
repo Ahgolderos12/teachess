@@ -10,6 +10,7 @@ const game = (id: number, values: Partial<GameRow> & { accuracy?: number }): Gam
     opponent: "Bob",
     opening: null,
     played_at: "2026-10-01T10:00:00+00:00",
+    sort_date: "2026-10-01T10:00:00+00:00",
     user_elo: null,
     opponent_elo: null,
     summary: values.accuracy === undefined ? null : { accuracy: values.accuracy },
@@ -18,8 +19,8 @@ const game = (id: number, values: Partial<GameRow> & { accuracy?: number }): Gam
 
 const GAMES = [
   game(1, { opponent: "Ángel", opening: "Caro-Kann Defense", accuracy: 70, opponent_elo: 1010 }),
-  game(2, { opponent: "bruno", opening: "Queens Gambit Declined", played_at: "2026-11-01" }),
-  game(3, { opponent: "Carla", accuracy: 92.5, opponent_elo: 995, played_at: "2026-09-01" }),
+  game(2, { opponent: "bruno", opening: "Queens Gambit Declined", sort_date: "2026-11-01" }),
+  game(3, { opponent: "Carla", accuracy: 92.5, opponent_elo: 995, sort_date: "2026-09-01" }),
 ];
 const ids = (games: GameRow[]) => games.map((g) => g.id);
 

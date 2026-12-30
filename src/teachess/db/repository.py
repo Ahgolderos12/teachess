@@ -22,6 +22,15 @@ class StoredGame:
     imported_at: str
     analyzed_depth: int | None  # None until the game has been analysed
 
+    @property
+    def sort_date(self) -> str:
+        """Moment to order games by. A PGN may give only the day: then the end of that day,
+        or the import if it came earlier, since the game was already over."""
+        played = self.game.played_at or ""
+        if len(played) != 10:
+            return played
+        return min(f"{played}T23:59:59+00:00", self.imported_at)
+
 
 def connect(path: Path | str) -> sqlite3.Connection:
     """Open (creating if needed) the database and apply pending migrations."""
@@ -149,10 +158,8 @@ def list_games(
     if pending_only:
         clauses.append("analyzed_depth IS NULL")
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-    rows = conn.execute(
-        f"SELECT * FROM games {where} ORDER BY played_at DESC, id DESC", params
-    ).fetchall()
-    return [_row_to_game(row) for row in rows]
+    rows = conn.execute(f"SELECT * FROM games {where}", params).fetchall()
+    return sorted(map(_row_to_game, rows), key=lambda g: (g.sort_date, g.id), reverse=True)
 
 
 def list_outdated_games(conn: sqlite3.Connection, depth: int) -> list[int]:
