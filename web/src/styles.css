@@ -1294,7 +1294,17 @@ textarea {
   padding-top: 0;
 }
 
-.teacher-chat :is(.teacher-talk-list, .teacher-form) {
+.teacher-connect {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.teacher-connect p {
+  margin: 0;
+}
+
+.teacher-chat :is(.teacher-talk-list, .teacher-form, .teacher-connect) {
   max-width: 46rem;
 }
 
@@ -1307,6 +1317,17 @@ textarea {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
+}
+
+.teacher-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.teacher-choice .tabs {
+  margin-bottom: 0;
 }
 
 .teacher-free summary {
