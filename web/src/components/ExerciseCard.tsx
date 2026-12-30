@@ -180,7 +180,6 @@ export function ExerciseCard({
             arrows,
             squareStyles,
             allowDragging: canMove,
-            allowDrawingArrows: false,
             canDragPiece: ({ piece }) => piece.pieceType[0] === turn,
             onPieceDrop: ({ sourceSquare, targetSquare }) => play(sourceSquare, targetSquare),
             onSquareClick,
