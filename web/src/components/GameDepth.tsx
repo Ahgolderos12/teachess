@@ -7,6 +7,8 @@ import type { AsyncState } from "../hooks";
 import type { GameDetail, GameInsights, GameMove, SideTime, TacticSeen } from "../types";
 import { RecordBar } from "./RecordBar";
 import { Loading } from "./common";
+import { AccuracyDuel } from "./gameSummary";
+import { MaterialBlock } from "./MaterialBlock";
 import { MiniBoard } from "./MiniBoard";
 import { Moves } from "./Moves";
 import { openingPath } from "./OpeningChip";
@@ -28,7 +30,10 @@ export function GameDepth({
     <section className="depth">
       <h2>La partida a fondo</h2>
       <div className="depth-grid">
-        <OpeningBlock game={game} opening={data.opening} />
+        <div className="depth-pair">
+          <OpeningBlock game={game} opening={data.opening} />
+          <MaterialBlock game={game} onSelect={onSelect} />
+        </div>
         <PhasesBlock game={game} phases={data.phases} />
         <TimeBlock game={game} time={data.time} onSelect={onSelect} />
         <TacticsBlock game={game} tactics={data.tactics} onSelect={onSelect} />
@@ -82,8 +87,9 @@ function PhasesBlock({ game, phases }: { game: GameDetail; phases: GameInsights[
   );
   return (
     <section className="depth-block">
-      <h3>Precisión en cada fase</h3>
-      <SideLegend rival={game.opponent} />
+      <h3>Precisión</h3>
+      <AccuracyDuel game={game} />
+      <h4>En cada fase</h4>
       <table className="phase-table">
         <thead className="sr-only">
           <tr>

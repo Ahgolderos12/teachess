@@ -88,27 +88,36 @@ export function GameHeader({
   );
 }
 
+/** A drawn game was not decided: it only had a biggest swing. */
+export function turningLabel(game: GameDetail): string {
+  return game.user_result === "win" || game.user_result === "loss" ? "Aquí se decidió" : "El mayor vuelco";
+}
+
+/** Keeps a figure and its % on the same line. */
+function unbroken(text: string): string {
+  return text.replace(/ %/g, "\u00a0%");
+}
+
 /** What decided the game, between how it got there and what came of it. */
 export function GameStory({ game, onSelect }: { game: GameDetail; onSelect: (ply: number) => void }) {
   const { story } = game;
   if (!story) return null;
   const move = story.ply ? game.moves[story.ply - 1] : undefined;
   const own = (white: number) => Math.round(game.user_color === "white" ? white : 100 - white);
-  const decided = game.user_result === "win" || game.user_result === "loss";
   return (
     <section className="story" aria-label="Resumen de la partida">
       {story.before && (
         <div className="story-side">
           <h2>Cómo se llegó</h2>
           <p>
-            <Moves text={story.before} />
+            <Moves text={unbroken(story.before)} />
           </p>
         </div>
       )}
       {move?.analysis ? (
         <button type="button" className="story-moment" onClick={() => onSelect(move.ply)}>
           <span className="story-moment-text">
-            <span className="story-label">{decided ? "Aquí se decidió" : "El mayor vuelco"}</span>
+            <span className="story-label">{turningLabel(game)}</span>
             <strong>
               <Moves text={`${move.label}${move.san}`} />
               {!move.by_user && " de tu rival"}
@@ -138,7 +147,7 @@ export function GameStory({ game, onSelect }: { game: GameDetail; onSelect: (ply
       <div className="story-side">
         <h2>Cómo acabó</h2>
         <p>
-          <Moves text={story.after} />
+          <Moves text={unbroken(story.after)} />
         </p>
       </div>
     </section>

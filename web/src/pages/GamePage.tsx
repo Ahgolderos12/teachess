@@ -3,25 +3,22 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState }
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
-import { BADGES } from "../badges";
-import { clocksAt, formatClock, formatThinking, secondsSpent } from "../clock";
+import { clocksAt, formatClock } from "../clock";
 import { EvalBar, MoveList, WinChart } from "../components/analysis";
 import { Board, PieceIcon } from "../components/Board";
 import { BoardViews } from "../components/BoardViews";
 import { Alert, JobProgress, Loading } from "../components/common";
 import { GameDepth } from "../components/GameDepth";
-import { GameHeader, GameStory } from "../components/GameHeader";
-import { AccuracyDuel, BadgeCounts, CriticalChips } from "../components/gameSummary";
-import { LevelTag } from "../components/LevelTag";
+import { GameHeader, GameStory, turningLabel } from "../components/GameHeader";
+import { BadgeCounts } from "../components/gameSummary";
 import { MoveBadge } from "../components/MoveBadge";
+import { MoveStrip } from "../components/MoveStrip";
 import { ExplanationText, Moves } from "../components/Moves";
 import {
-  bookExitText,
   colorToMove,
   formatPct,
   scrollWithin,
   lineText,
-  shortExplanation,
   uciSquares,
 } from "../format";
 import { useAsync } from "../hooks";
@@ -30,7 +27,7 @@ import { material } from "../material";
 import { otherColor } from "../moves";
 import { useStatus } from "../status";
 import { useSync, useSyncProgress } from "../sync";
-import { useTeacher, useTeacherMove } from "../teacher";
+import { useTeacherMove } from "../teacher";
 import type {
   AnalysisResult,
   Color,
@@ -84,7 +81,6 @@ interface ExplorerState {
 function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const { status, reload: reloadStatus } = useStatus();
   const { refresh: refreshSync } = useSync();
-  const { open: openTeacher } = useTeacher();
   const moves = game.moves;
   const analyzed = game.analyzed_depth !== null;
   const [params] = useSearchParams();
@@ -308,16 +304,13 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
     }
   };
 
-  const critical = moves.filter((m) => m.by_user && m.analysis && m.analysis.classification !== "ok");
   const clocks = clocksAt(moves, current, game.time_control);
-  const nextCritical = critical.find((m) => m.ply > current) ?? critical[0];
 
   return (
     <div className="game-page">
       <GameHeader game={game} insights={insights.data}>
         {game.platform === "pgn" && <ImportedGameActions game={game} reload={reload} />}
       </GameHeader>
-      <GameStory game={game} onSelect={showOnBoard} />
 
       {!analyzed && (
         <div className="analyse-banner">
@@ -349,6 +342,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
       )}
 
       <div className="game-layout">
+        <GameStory game={game} onSelect={showOnBoard} />
         <div className="board-column" ref={boardRef}>
           <PlayerBar game={game} color={orientation === "white" ? "black" : "white"} fen={boardFen} clocks={clocks} />
           <div className="board-wrap">
@@ -428,12 +422,10 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
                 moves={moves}
                 user={game.user_color}
                 current={current}
+                turning={game.story?.ply ? { ply: game.story.ply, label: turningLabel(game) } : null}
                 onSelect={goTo}
               />
-              <h3>Tus momentos críticos</h3>
-              <CriticalChips moves={critical} current={current} onSelect={(ply) => goTo(ply, true)} />
             </section>
-            <AccuracyDuel game={game} />
             <BadgeCounts
               moves={moves}
               user={game.user_color}
@@ -449,18 +441,6 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
             <h2>Jugadas</h2>
             <MoveList moves={moves} book={game.book} current={current} onSelect={(ply) => goTo(ply)} />
           </section>
-          {!explorer && analyzed && (
-            <div className="exercise-actions">
-              {nextCritical && nextCritical.ply !== current && (
-                <button type="button" className="button" onClick={() => goTo(nextCritical.ply, true)}>
-                  Siguiente momento
-                </button>
-              )}
-              <button type="button" className="button button-secondary" onClick={openTeacher}>
-                Preguntar al Teacher
-              </button>
-            </div>
-          )}
         </div>
       </div>
 
@@ -603,77 +583,6 @@ function PlayerBar({
         </span>
       )}
     </div>
-  );
-}
-
-/** The current move in a few lines of fixed height, so the move list below hardly moves. */
-function MoveStrip({
-  move,
-  game,
-  shown,
-}: {
-  move: GameMove | undefined;
-  game: GameDetail;
-  shown: Shown | null; // what the board draws, to put it into words
-}) {
-  if (!move) {
-    return (
-      <section className="move-strip">
-        <div className="move-strip-head">
-          <h2>Posición inicial</h2>
-        </div>
-        <p className="muted">← y → pasan jugada; ↑ y ↓ van al inicio y al final.</p>
-      </section>
-    );
-  }
-  const a = move.analysis;
-  const own = (whitePct: number) => Math.round(game.user_color === "white" ? whitePct : 100 - whitePct);
-  const spent = secondsSpent(game.moves, move.ply, game.time_control);
-  const failed = a !== null && a.classification !== "ok" && move.by_user;
-  const path = shown?.path;
-  const created = shown?.view === "game" ? move.created?.text : undefined;
-  return (
-    <section className="move-strip">
-      <div className="move-strip-head">
-        {a && <MoveBadge badge={a.badge} size={32} />}
-        <div>
-          <h2>
-            <Moves text={`${move.label}${move.san}`} />
-          </h2>
-          <span className="muted">
-            {a ? BADGES[a.badge].label : "Sin análisis del motor"}
-            {spent !== null && ` en ${formatThinking(spent)}`}
-          </span>{" "}
-          <LevelTag level={a?.level} />
-        </div>
-        {a && (
-          <div className="move-strip-win">
-            <span>
-              {own(a.eval_before.white_win_pct)} →{" "}
-              <strong className={failed ? "move-bad" : ""}>{own(a.eval_after.white_win_pct)} %</strong>
-            </span>
-            <span className="muted">Tu prob. de ganar</span>
-          </div>
-        )}
-      </div>
-      <p title={a?.explanation?.text}>
-        {a?.explanation ? (
-          <ExplanationText
-            explanation={a.explanation}
-            mover={move.color}
-            text={shortExplanation(a.explanation.text)}
-          />
-        ) : created ? (
-          created
-        ) : (
-          game.book?.exit_ply === move.ply && (
-            <Moves text={bookExitText(game.book)} color={move.color} />
-          )
-        )}
-      </p>
-      {a?.explanation && created && <p>{created}</p>}
-      {path && <p className="muted">En el tablero, tras <Moves text={path} /></p>}
-    </section>
   );
 }
 

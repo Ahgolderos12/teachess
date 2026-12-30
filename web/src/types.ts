@@ -131,6 +131,7 @@ export interface MoveAnalysis {
   best_move_uci: string | null;
   engine_line: string;
   win_loss: number;
+  accuracy: number; // of this move alone, 0-100
   cp_loss: number;
   classification: Classification;
   badge: Badge;

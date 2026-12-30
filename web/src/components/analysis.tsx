@@ -30,12 +30,14 @@ export function WinChart({
   moves,
   user,
   current,
+  turning,
   onSelect,
 }: {
   start: Evaluation | null;
   moves: GameMove[];
   user: Color;
   current: number;
+  turning: { ply: number; label: string } | null; // the move the game turned on
   onSelect: (ply: number, mistake: boolean) => void;
 }) {
   const own = (e: Evaluation) => (user === "white" ? e.white_win_pct : 100 - e.white_win_pct);
@@ -58,6 +60,18 @@ export function WinChart({
 
   return (
     <>
+      {turning && (
+        <div className="win-chart-turning">
+          <button
+            type="button"
+            className={x(turning.ply) > 500 ? "win-chart-turning-left" : ""}
+            style={{ left: `${x(turning.ply) / 10}%` }}
+            onClick={() => onSelect(turning.ply, true)}
+          >
+            {turning.label}
+          </button>
+        </div>
+      )}
       <div className="win-chart">
         <svg
           viewBox="0 0 1000 200"
@@ -68,6 +82,9 @@ export function WinChart({
         >
           <path className="win-chart-area" d={`${line}L${end} 200L0 200z`} />
           <path className="win-chart-mid" d="M0 100H1000" vectorEffect="non-scaling-stroke" />
+          {turning && (
+            <path className="win-chart-turn" d={`M${x(turning.ply)} 0V200`} vectorEffect="non-scaling-stroke" />
+          )}
           <path className="win-chart-line" d={line} vectorEffect="non-scaling-stroke" />
           <path className="win-chart-cursor" d={`M${x(current)} 0V200`} vectorEffect="non-scaling-stroke" />
         </svg>

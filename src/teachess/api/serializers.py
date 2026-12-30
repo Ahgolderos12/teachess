@@ -13,7 +13,7 @@ from teachess.engine.created import created_tactic
 from teachess.engine.explain import explain_analysis
 from teachess.engine.level import mistake_level
 from teachess.engine.models import MoveAnalysis, PositionEval
-from teachess.engine.scoring import win_percent
+from teachess.engine.scoring import move_accuracy, win_percent
 from teachess.report.builder import (
     ERROR_CLASSES,
     PHASES,
@@ -164,6 +164,7 @@ def _move_analysis(
         "best_move_uci": m.eval_before.best_move,
         "engine_line": best_line_san(m, LINE_PLIES),
         "win_loss": round(m.win_loss, 1),
+        "accuracy": round(move_accuracy(m.win_loss), 1),
         "cp_loss": m.cp_loss,
         "classification": m.classification,
         "badge": analysis_badge(m, previous),

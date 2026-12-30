@@ -2,7 +2,6 @@ import { BADGE_ORDER, BADGES, badgePlies } from "../badges";
 import { formatNumber } from "../format";
 import type { Badge, Color, GameDetail, GameMove } from "../types";
 import { MoveBadge } from "./MoveBadge";
-import { Moves } from "./Moves";
 
 /** Both accuracies in figures and on one scale, with the player's usual one as reference. */
 export function AccuracyDuel({ game }: { game: GameDetail }) {
@@ -16,8 +15,7 @@ export function AccuracyDuel({ game }: { game: GameDetail }) {
   // Compared as shown, so it never says that 71 is above 71.
   const gap = average === null ? 0 : Math.round(own) - Math.round(average);
   return (
-    <section className="duel">
-      <h2>Precisión</h2>
+    <div className="duel">
       <div className="duel-figures">
         <span>
           <strong className="duel-own">{formatNumber(own)}</strong> Tú
@@ -47,7 +45,7 @@ export function AccuracyDuel({ game }: { game: GameDetail }) {
           </>
         )}
       </p>
-    </section>
+    </div>
   );
 }
 
@@ -104,35 +102,5 @@ export function BadgeCounts({
         ))}
       </tbody>
     </table>
-  );
-}
-
-/** The player's mistakes, one tap away from the board. */
-export function CriticalChips({
-  moves,
-  current,
-  onSelect,
-}: {
-  moves: GameMove[];
-  current: number;
-  onSelect: (ply: number) => void;
-}) {
-  if (moves.length === 0) return <p className="muted small">Sin imprecisiones ni errores tuyos.</p>;
-  return (
-    <ul className="critical-chips">
-      {moves.map((m) => (
-        <li key={m.ply}>
-          <button
-            type="button"
-            className={m.ply === current ? "critical-chip critical-chip-current" : "critical-chip"}
-            onClick={() => onSelect(m.ply)}
-            title={m.analysis!.explanation?.text}
-          >
-            <MoveBadge badge={m.analysis!.badge} size={20} />
-            <Moves text={`${m.label}${m.san}`} />
-          </button>
-        </li>
-      ))}
-    </ul>
   );
 }
