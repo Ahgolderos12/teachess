@@ -3,7 +3,7 @@
 import io
 import sqlite3
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager, closing
 from dataclasses import dataclass
@@ -41,16 +41,17 @@ def import_games(
     pgn: str | None,
     color: Color | None,
     progress: ProgressCallback,
+    own_names: Sequence[str] = (),  # the player's accounts, to recognise them in a PGN
 ) -> dict[str, Any]:
     progress(0, 0, "Descargando partidas…" if platform != "pgn" else "Leyendo el PGN…")
-    fetched = _fetch(http_client, platform, username, max_games, pgn, color)
+    fetched = _fetch(http_client, platform, username, max_games, pgn, color, own_names)
     with closing(repo.connect(db_path)) as conn:
         new = 0
         for index, game in enumerate(fetched.games, start=1):
             new += repo.insert_game(conn, game)
             progress(index, len(fetched.games), "Guardando partidas…")
     return {
-        "username": username,
+        "username": fetched.games[0].username if fetched.games else username,
         "new": new,
         "existing": len(fetched.games) - new,
         "skipped": fetched.skipped,
@@ -64,12 +65,13 @@ def _fetch(
     max_games: int,
     pgn: str | None,
     color: Color | None,
+    own_names: Sequence[str],
 ) -> FetchResult:
     try:
         if platform == "pgn":
             if not pgn or not pgn.strip():
                 raise JobError("El PGN está vacío.")
-            return load_pgn_text(pgn, username, color)
+            return load_pgn_text(pgn, username, color, own_names)
         fetch = chesscom.fetch_games if platform == "chesscom" else lichess.fetch_games
         with http_client() as client:
             return fetch(client, username, max_games)

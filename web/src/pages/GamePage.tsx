@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Arrow } from "react-chessboard";
-import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
 import { BADGES } from "../badges";
@@ -64,7 +64,8 @@ export function GamePage() {
     );
   }
   if (!game.data) return <Loading label="Cargando la partida…" />;
-  return <GameView key={game.data.id} game={game.data} reload={game.reload} />;
+  // A new side starts the view afresh: board, critical moments and all.
+  return <GameView key={`${game.data.id}-${game.data.user_color}`} game={game.data} reload={game.reload} />;
 }
 
 /** What the board shows: the game, why the move fails, or the best move. */
@@ -306,7 +307,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
 
   return (
     <div className="game-page">
-      <GameHeader game={game} onSelect={(ply) => goTo(ply, true)} />
+      <GameHeader game={game} reload={reload} onSelect={(ply) => goTo(ply, true)} />
 
       {!analyzed && (
         <div className="analyse-banner">
@@ -574,7 +575,77 @@ const HEADLINES: Record<GameDetail["user_result"], string> = {
   unknown: "Partida contra",
 };
 
-function GameHeader({ game, onSelect }: { game: GameDetail; onSelect: (ply: number) => void }) {
+/** Fix or delete a game imported by hand; the rest come back with the next sync. */
+function ImportedGameActions({ game, reload }: { game: GameDetail; reload: () => void }) {
+  const { state } = useLocation() as { state: { list?: string } | null };
+  const { reload: reloadStatus } = useStatus();
+  const navigate = useNavigate();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const other: Color = game.user_color === "white" ? "black" : "white";
+
+  const run = (action: Promise<unknown>, done: () => void) => {
+    setBusy(true);
+    setError(null);
+    action
+      .then(() => {
+        reloadStatus();
+        done();
+      })
+      .catch((err: unknown) => setError(messageOf(err)))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <div className="imported-actions">
+      <span className="muted">Importada a mano.</span>
+      {confirming ? (
+        <>
+          <span>¿Eliminar la partida y su análisis?</span>
+          <button
+            type="button"
+            className="link-button error-text"
+            disabled={busy}
+            onClick={() =>
+              run(api.deleteGame(game.id), () => navigate(`/games${state?.list ?? ""}`, { replace: true }))
+            }
+          >
+            Sí, eliminar
+          </button>
+          <button type="button" className="link-button" disabled={busy} onClick={() => setConfirming(false)}>
+            Cancelar
+          </button>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="link-button"
+            disabled={busy}
+            onClick={() => run(api.setPlayer(game.id, other), reload)}
+          >
+            Yo era {game.opponent} ({other === "white" ? "blancas" : "negras"})
+          </button>
+          <button type="button" className="link-button" disabled={busy} onClick={() => setConfirming(true)}>
+            Eliminar partida
+          </button>
+        </>
+      )}
+      {error && <Alert kind="error">{error}</Alert>}
+    </div>
+  );
+}
+
+function GameHeader({
+  game,
+  onSelect,
+  reload,
+}: {
+  game: GameDetail;
+  onSelect: (ply: number) => void;
+  reload: () => void;
+}) {
   const { state } = useLocation() as { state: { list?: string } | null };
   const { story } = game;
   return (
@@ -604,6 +675,7 @@ function GameHeader({ game, onSelect }: { game: GameDetail; onSelect: (ply: numb
           </>
         )}
       </p>
+      {game.platform === "pgn" && <ImportedGameActions game={game} reload={reload} />}
       {story && (
         <p className="game-story">
           {story.text}{" "}

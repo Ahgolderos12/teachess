@@ -148,7 +148,8 @@ def import_games(
         if platform is PlatformOption.pgn:
             if file is None:
                 _fail("Indica el archivo con --file.")
-            fetched = load_pgn_file(file, username, color.value if color else None)
+            own_names = [u for u in (settings.chesscom_user, settings.lichess_user) if u]
+            fetched = load_pgn_file(file, username, color.value if color else None, own_names)
         else:
             fetcher = chesscom if platform is PlatformOption.chesscom else lichess
             with _http_client() as client:

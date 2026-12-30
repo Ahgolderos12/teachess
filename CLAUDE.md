@@ -121,6 +121,11 @@ Decisiones del Teacher en la web (2026-12-30, maqueta aprobada por el usuario; s
 - El profesor con IA lee esa memoria con `get_player_memory` y apunta lo que le cuentan con `save_player_thought`, que añade y nunca pisa lo ya escrito.
 - La clase de la página Teacher son los ejercicios del día (`web/src/exercises.ts`, compartido con Hoy) y funciona igual en Windows. La terminal de Claude Code sigue al final de la página y solo arranca al pulsar «Abrir la clase con Claude». Escribir libremente sin Claude Code no está disponible: falta decidir cómo se paga.
 
+Decisiones de las partidas importadas a mano (2026-12-30):
+- En un PGN, el nombre manda sobre el color: si juega una cuenta configurada del usuario (Chess.com o Lichess), la partida es suya aunque se escriba el nombre del rival; el color solo decide cuando no coincide ningún nombre.
+- Solo las partidas con plataforma `pgn` se pueden corregir (`PUT /api/games/{id}/player`) o eliminar (`DELETE /api/games/{id}`) desde la propia partida; las demás volverían con la siguiente sincronización. Cambiar de bando no repite el análisis, pero borra las respuestas a sus ejercicios (eran jugadas del rival).
+- La misma partida importada a mano y descargada después (mismos jugadores, jugadas y fecha ±1 día) es una sola: la fila pasa a ser la de la plataforma y conserva el análisis.
+
 Decisiones de la aplicación web (plan en `docs/WEB_PLAN.md`):
 - `uv run teachess serve` levanta la API y la web compilada (`web/dist`) en `http://127.0.0.1:8000`. Solo escucha en local y rechaza cabeceras `Host` ajenas.
 - En Windows, los accesos directos del usuario ejecutan `scripts/teachess.ps1`: descarga la rama actual (`git pull --ff-only`), recompila la web si ha cambiado, arranca el servidor, abre solo el navegador si ya está en marcha y lo reinicia si el código es más nuevo que el proceso. El usuario no tiene que ejecutar comandos para actualizar (pedido el 2026-12-30).

@@ -153,6 +153,38 @@ def test_import_pgn_text(client: TestClient) -> None:
     assert game["summary"] is None  # not analysed
 
 
+def test_fix_the_player_of_an_imported_game_and_delete_it(client: TestClient) -> None:
+    pgn = f'[White "Carol"]\n[Black "Bob"]\n[Result "1-0"]\n\n{SCHOLAR_PGN}'
+    body = {"platform": "pgn", "user": "Bob", "pgn": pgn, "analyze": True}
+    assert ok(client.post("/api/imports", json=body), 202)["result"]["username"] == "Bob"
+    before = ok(client.get("/api/games/1"))
+    rival = "white" if before["user_color"] == "black" else "black"
+
+    fixed = ok(client.put("/api/games/1/player", json={"color": rival}))
+    assert fixed == {"username": "Carol", "user_color": rival}
+    after = ok(client.get("/api/games/1"))
+    assert after["opponent"] == "Bob" and after["user_result"] != before["user_result"]
+    assert after["summary"]["accuracy"] == before["summary"]["opponent_accuracy"]
+
+    assert ok(client.delete("/api/games/1")) == {"deleted": True}
+    assert ok(client.get("/api/games"))["games"] == []
+    assert client.delete("/api/games/1").status_code == 404
+
+
+def test_own_account_in_a_pgn_and_downloaded_games_are_protected(client: TestClient) -> None:
+    pgn = f'[White "Bob"]\n[Black "Alice"]\n[Result "1-0"]\n\n{SCHOLAR_PGN}'
+    body = {"platform": "pgn", "user": "Bob", "pgn": pgn, "analyze": True}
+    result = ok(client.post("/api/imports", json=body), 202)["result"]
+    assert result["username"] == "alice" and result["analysis"]["analyzed"] == 1
+
+    import_and_analyse(client)
+    for game in ok(client.get("/api/games"))["games"]:
+        if game["platform"] == "lichess":
+            assert client.delete(f"/api/games/{game['id']}").status_code == 409
+            url = f"/api/games/{game['id']}/player"
+            assert client.put(url, json={"color": "white"}).status_code == 409
+
+
 def test_analysis_without_stockfish_keeps_the_import(config: ApiConfig) -> None:
     for no_engine in make_client(replace(config, open_engine=no_stockfish)):
         job = ok(no_engine.post("/api/imports", json={"platform": "lichess", "analyze": True}), 202)

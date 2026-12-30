@@ -149,3 +149,13 @@ def test_pgn_file_color_override_and_unknown_player(tmp_path: Path) -> None:
     assert load_pgn_file(path, "zoe").skipped == 1
     forced = load_pgn_file(path, "zoe", color="black")
     assert forced.games[0].user_color == "black"
+
+
+def test_pgn_name_wins_over_color_and_own_account_over_typed_name(tmp_path: Path) -> None:
+    path = tmp_path / "live.pgn"
+    path.write_text(SCHOLAR_PGN, encoding="utf-8")
+    assert load_pgn_file(path, "alice", color="black").games[0].user_color == "white"
+    game = load_pgn_file(path, "Bob", color="black", own_names=["ALICE"]).games[0]
+    assert (game.username, game.user_color) == ("ALICE", "white")
+    # None of the player's accounts is in the game: the typed name counts.
+    assert load_pgn_file(path, "Bob", own_names=["zoe"]).games[0].user_color == "black"

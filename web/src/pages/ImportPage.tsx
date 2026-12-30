@@ -24,8 +24,9 @@ export function ImportPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const defaultUser = platform === "pgn" ? "" : (status?.default_users[platform] ?? "");
-  useEffect(() => setUser(defaultUser ?? ""), [defaultUser]);
+  const own = status?.default_users;
+  const defaultUser = (platform === "pgn" ? (own?.chesscom ?? own?.lichess) : own?.[platform]) ?? "";
+  useEffect(() => setUser(defaultUser), [defaultUser]);
   useEffect(() => {
     if (status && !status.stockfish) setAnalyze(false);
   }, [status]);
@@ -113,7 +114,7 @@ export function ImportPage() {
               />
             </label>
             <label className="field">
-              Tu color (si tu nombre no aparece en el PGN)
+              Tu color (solo se usa si tu nombre no aparece en el PGN)
               <select value={color} onChange={(e) => setColor(e.target.value as Color | "")}>
                 <option value="">Detectar por el nombre</option>
                 <option value="white">Blancas</option>

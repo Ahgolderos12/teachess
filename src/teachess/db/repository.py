@@ -9,7 +9,8 @@ from typing import Any
 
 from teachess.db.schema import migrate
 from teachess.engine.models import ANALYSIS_VERSION, ENGINE_LINES, MoveAnalysis, PositionEval
-from teachess.ingest.models import ImportedGame
+from teachess.ingest.models import Color, ImportedGame
+from teachess.ingest.pgn_file import same_game
 from teachess.memory.models import Thought
 from teachess.training.review import Attempt
 
@@ -43,7 +44,16 @@ _GAME_FIELDS = (
 
 
 def insert_game(conn: sqlite3.Connection, game: ImportedGame) -> bool:
-    """Store a game unless it was already imported. Returns True if it is new."""
+    """Store a game unless it was already imported. Returns True if it is new.
+
+    A game imported by hand and then downloaded from its platform is one game: the stored row
+    becomes the platform's, keeping its analysis.
+    """
+    twin = _find_twin(conn, game)
+    if twin is not None:
+        if game.platform != "pgn":
+            _adopt(conn, twin, game)
+        return False
     with conn:
         cursor = conn.execute(
             f"INSERT INTO games ({_GAME_FIELDS}, imported_at) "
@@ -65,6 +75,61 @@ def insert_game(conn: sqlite3.Connection, game: ImportedGame) -> bool:
             ),
         )
     return cursor.rowcount == 1
+
+
+def _find_twin(conn: sqlite3.Connection, game: ImportedGame) -> StoredGame | None:
+    """The same game imported another way: one by hand, the other downloaded."""
+    rows = conn.execute(
+        "SELECT * FROM games WHERE white = ? COLLATE NOCASE AND black = ? COLLATE NOCASE "
+        "AND (platform = 'pgn') <> (? = 'pgn')",
+        (game.white, game.black, game.platform),
+    ).fetchall()
+    return next((g for g in map(_row_to_game, rows) if same_game(g.game, game)), None)
+
+
+def _adopt(conn: sqlite3.Connection, twin: StoredGame, game: ImportedGame) -> None:
+    known = conn.execute(
+        "SELECT 1 FROM games WHERE platform = ? AND external_id = ?",
+        (game.platform, game.external_id),
+    ).fetchone()
+    if known:  # both were stored before duplicates were detected: the player may delete one
+        return
+    if twin.game.user_color != game.user_color:
+        set_player(conn, twin.id, game.username, game.user_color)
+    with conn:
+        # Version 0: scored again from the engine cache, now with the platform's clock times.
+        conn.execute(
+            "UPDATE games SET platform = ?, external_id = ?, username = ?, result = ?, "
+            "time_control = ?, played_at = ?, url = ?, pgn = ?, analysis_version = 0 "
+            "WHERE id = ?",
+            (
+                game.platform,
+                game.external_id,
+                game.username,
+                game.result,
+                game.time_control,
+                game.played_at,
+                game.url,
+                game.pgn,
+                twin.id,
+            ),
+        )
+
+
+def set_player(conn: sqlite3.Connection, game_id: int, username: str, color: Color) -> None:
+    """Say which side the player had. Their exercises were the rival's moves: forget them."""
+    with conn:
+        conn.execute(
+            "UPDATE games SET username = ?, user_color = ? WHERE id = ?",
+            (username, color, game_id),
+        )
+        conn.execute("DELETE FROM exercise_attempts WHERE game_id = ?", (game_id,))
+
+
+def delete_game(conn: sqlite3.Connection, game_id: int) -> None:
+    """Delete a game with its analysis, exercise answers and thoughts."""
+    with conn:
+        conn.execute("DELETE FROM games WHERE id = ?", (game_id,))
 
 
 def get_game(conn: sqlite3.Connection, game_id: int) -> StoredGame | None:
@@ -139,6 +204,8 @@ def save_move_analysis(
 ) -> None:
     """Replace any previous analysis of the game and mark it as analysed."""
     with conn:
+        if not conn.execute("SELECT 1 FROM games WHERE id = ?", (game_id,)).fetchone():
+            return  # deleted while it was being analysed
         conn.execute("DELETE FROM move_analysis WHERE game_id = ?", (game_id,))
         conn.executemany(
             f"INSERT INTO move_analysis ({_MOVE_COLUMNS}) VALUES "

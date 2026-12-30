@@ -107,6 +107,9 @@ export const api = {
       user ? `/api/games?user=${encodeURIComponent(user)}` : "/api/games",
     ).then((r) => r.games),
   game: (id: number) => request<GameDetail>(`/api/games/${id}`),
+  /** Only for games imported by hand, like `deleteGame`. */
+  setPlayer: (id: number, color: Color) => put<unknown>(`/api/games/${id}/player`, { color }),
+  deleteGame: (id: number) => request<unknown>(`/api/games/${id}`, { method: "DELETE" }),
   gameExercises: (id: number) => request<GameExercises>(`/api/games/${id}/exercises`),
   stats: (user: string, query = "") =>
     request<PlayerStats>(`/api/users/${encodeURIComponent(user)}/stats${query ? `?${query}` : ""}`),

@@ -185,3 +185,45 @@ def test_migration_from_v1_rescores_stored_moves(tmp_path: Path) -> None:
     assert moves[0].cp_loss == 400  # kept for the ACPL
     assert moves[1].win_loss == 0.0
     connection.close()
+
+
+def by_hand(**changes: str) -> ImportedGame:
+    values = {"external_id": "hash", "played_at": "2026-10-02", "url": None, **changes}
+    return replace(GAME, platform="pgn", **values)  # type: ignore[arg-type]
+
+
+def test_downloading_a_game_imported_by_hand_does_not_duplicate_it(
+    conn: sqlite3.Connection,
+) -> None:
+    assert repo.insert_game(conn, by_hand(username="Bob", user_color="black"))
+    game_id = repo.list_games(conn)[0].id
+    repo.save_move_analysis(conn, game_id, [MOVE], depth=12)
+    repo.record_attempt(conn, Attempt(game_id, 1, date(2026, 10, 2), True), "e2e4")
+
+    assert repo.insert_game(conn, GAME) is False
+    (stored,) = repo.list_games(conn)
+    assert (stored.id, stored.game, stored.analyzed_depth) == (game_id, GAME, 12)
+    assert repo.list_outdated_games(conn, 12) == [game_id]  # scored again, with the clocks
+    assert repo.list_attempts(conn, "Alice") == []
+
+    assert repo.insert_game(conn, by_hand()) is False  # and the other way round
+    assert len(repo.list_games(conn)) == 1
+
+
+def test_different_games_between_the_same_players_are_kept(conn: sqlite3.Connection) -> None:
+    repo.insert_game(conn, by_hand())
+    assert repo.insert_game(conn, replace(GAME, pgn=GAME.pgn.replace("e5", "c5")))
+    assert repo.insert_game(conn, replace(GAME, external_id="later", played_at="2026-11-02"))
+    assert repo.insert_game(conn, by_hand(external_id="another round"))
+
+
+def test_delete_game_removes_what_hangs_from_it(conn: sqlite3.Connection) -> None:
+    repo.insert_game(conn, GAME)
+    game_id = repo.list_games(conn)[0].id
+    repo.save_move_analysis(conn, game_id, [MOVE], depth=12)
+    repo.set_thought(conn, game_id, 1, "centro")
+    repo.delete_game(conn, game_id)
+    assert repo.list_games(conn) == [] and repo.get_move_analysis(conn, game_id) == []
+    assert repo.get_thought(conn, game_id, 1) is None
+    repo.save_move_analysis(conn, game_id, [MOVE], depth=12)  # an analysis under way
+    assert repo.get_move_analysis(conn, game_id) == []

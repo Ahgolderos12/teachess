@@ -1902,6 +1902,13 @@ textarea {
   margin: 0;
 }
 
+.imported-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
 .game-header a {
   font-weight: 600;
 }

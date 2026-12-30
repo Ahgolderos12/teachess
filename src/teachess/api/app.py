@@ -1,5 +1,6 @@
 """FastAPI application: JSON API under /api and the compiled web app at /."""
 
+import sqlite3
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -29,8 +30,9 @@ from teachess.coach.backend import CoachBackend
 from teachess.coach.tools import ToolInputError
 from teachess.config import Effort
 from teachess.db import repository as repo
+from teachess.db.repository import StoredGame
 from teachess.engine.models import QUICK_DEPTH
-from teachess.ingest.models import Platform
+from teachess.ingest.models import Color, ImportedGame, Platform
 from teachess.memory.models import MAX_THOUGHT
 from teachess.patterns.filters import DAY_BLOCKS, GameFilter
 from teachess.report.builder import load_game_report, load_user_report
@@ -102,6 +104,10 @@ class ExerciseAnswer(BaseModel):
     move: str | None = Field(default=None, max_length=10)  # None: show me the solution
 
 
+class PlayerRequest(BaseModel):
+    color: Literal["white", "black"]
+
+
 class ThoughtRequest(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_THOUGHT)
 
@@ -156,6 +162,8 @@ def create_app(config: ApiConfig) -> FastAPI:
         for platform in ("chesscom", "lichess")
         if (user := config.default_users.get(platform))
     ]
+
+    own_names = [user for _, user in sync_users]
 
     def outdated_games() -> list[int]:
         with backend.connection() as conn:
@@ -309,6 +317,31 @@ def create_app(config: ApiConfig) -> FastAPI:
             refiner.prefer(game_id)
         return {**detail, **backend.game_overview(game_id), "refining": refining}
 
+    def imported_by_hand(conn: sqlite3.Connection, game_id: int) -> StoredGame:
+        stored = repo.get_game(conn, game_id)
+        if stored is None:
+            raise HTTPException(404, f"No existe la partida {game_id}.")
+        if stored.game.platform != "pgn":  # the next sync would undo the change
+            raise HTTPException(409, "Solo se pueden cambiar las partidas importadas a mano.")
+        return stored
+
+    @app.put("/api/games/{game_id}/player")
+    def set_player(game_id: int, player: PlayerRequest) -> dict[str, Any]:
+        """Which side the player had, for a PGN imported with the wrong one."""
+        with backend.connection() as conn:
+            game = imported_by_hand(conn, game_id).game
+            username = _player_name(game, player.color, own_names)
+            if player.color != game.user_color:
+                repo.set_player(conn, game_id, username, player.color)
+        return {"username": username, "user_color": player.color}
+
+    @app.delete("/api/games/{game_id}")
+    def delete_game(game_id: int) -> dict[str, Any]:
+        with backend.connection() as conn:
+            imported_by_hand(conn, game_id)
+            repo.delete_game(conn, game_id)
+        return {"deleted": True}
+
     @app.get("/api/games/{game_id}/exercises")
     def exercises_of_game(game_id: int) -> dict[str, Any]:
         try:
@@ -404,6 +437,8 @@ def create_app(config: ApiConfig) -> FastAPI:
     @app.post("/api/imports", status_code=202)
     def start_import(request: ImportRequest) -> dict[str, Any]:
         username = (request.user or "").strip() or config.default_users.get(request.platform)
+        if not username and request.platform == "pgn" and own_names:
+            username = own_names[0]
         if not username:
             raise HTTPException(400, "Indica el usuario.")
         if request.platform == "pgn" and not (request.pgn or "").strip():
@@ -419,9 +454,10 @@ def create_app(config: ApiConfig) -> FastAPI:
                 request.pgn,
                 request.color,
                 progress,
+                own_names,
             )
             if request.analyze:
-                pending = _pending_games(username)
+                pending = _pending_games(result["username"])
                 if pending:
                     try:
                         result["analysis"] = quick_analysis(pending, progress)
@@ -567,6 +603,18 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     mount_web(app, config.static_dir)
     return app
+
+
+def _player_name(game: ImportedGame, color: Color, own_names: list[str]) -> str:
+    """Whose game it is when the player had `color`: an account of theirs if it is there."""
+    names = {"white": game.white, "black": game.black}
+    for own in own_names:
+        if own.casefold() == names[color].casefold():
+            return own
+    # The game was filed under the name on the other side: use the one on this side.
+    if color != game.user_color and game.username.casefold() == names[game.user_color].casefold():
+        return names[color]
+    return game.username
 
 
 def _engine_call(fn: Callable[[], dict[str, Any]]) -> dict[str, Any]:

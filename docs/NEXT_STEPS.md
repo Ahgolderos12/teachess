@@ -56,6 +56,11 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [x] «Errores a tu nivel» (`engine/level.py`, decisiones en `CLAUDE.md`): etiquetas en la partida y en los ejercicios, y Hoy empieza por los que podías ver.
 - [ ] Ajustar los límites de «Errores a tu nivel» cuando el usuario lo pruebe con sus partidas (en el repositorio solo hay 47 fallos suyos de muestra).
 
+## Partidas importadas a mano
+
+- [x] Una partida en la que juega tu cuenta es siempre tuya; si aun así sale mal, en la propia partida se cambia de jugador o se elimina. No se duplica cuando Chess.com la publica (decisiones en `CLAUDE.md`).
+- Si una partida recién jugada no aparece al sincronizar, suele ser Chess.com: el 2026-12-30 su lista pública tardaba más de 20 minutos en incluirla.
+
 ## Puesta en marcha en otro equipo
 
 ```
