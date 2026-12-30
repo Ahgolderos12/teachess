@@ -119,7 +119,9 @@ def game_detail(
         if analysed is not None and analysed.uci == node.move.uci():
             entry["label"] = move_label(analysed)
             entry["analysis"] = _move_analysis(
-                analysed, by_ply.get(ply - 1), row["user_elo"] if turn == user_turn else None
+                analysed,
+                by_ply.get(ply - 1),
+                row["user_elo"] if turn == user_turn else row["opponent_elo"],
             )
         else:
             entry["label"] = f"{entry['move_number']}{'.' if turn == chess.WHITE else '...'}"
@@ -155,7 +157,7 @@ def _book(game: chess.pgn.Game, user_turn: chess.Color) -> dict[str, Any] | None
 def _move_analysis(
     m: MoveAnalysis, previous: MoveAnalysis | None, elo: int | None
 ) -> dict[str, Any]:
-    """`elo`: the player's rating; None for the rival's moves, whose mistakes get no level."""
+    """`elo`: the rating of who moved, so a mistake is judged by their own level."""
     explanation = explain_analysis(m)
     return {
         "eval_before": _eval(m.eval_before),

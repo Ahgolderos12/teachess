@@ -22,6 +22,12 @@ export const BADGES: Record<Badge, BadgeInfo> = {
     color: "#3f6fa8",
     glyph: "!",
   },
+  tricky: {
+    label: "Astuta",
+    meaning: "No era la mejor, pero plantea un problema con una sola buena respuesta.",
+    color: "#7d56a8",
+    glyph: "!?",
+  },
   best: {
     label: "Mejor jugada",
     meaning: "La que elige Stockfish.",

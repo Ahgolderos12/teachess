@@ -574,7 +574,7 @@ function MoveStrip({
             {a ? BADGES[a.badge].label : move.pending ? "Stockfish está pensando…" : "Sin análisis del motor"}
             {spent !== null && ` en ${formatThinking(spent)}`}
           </span>{" "}
-          <LevelTag level={a?.level} />
+          <LevelTag level={a?.level} rival={!move.by_user} />
         </div>
         {a && (
           <div className="move-strip-win">

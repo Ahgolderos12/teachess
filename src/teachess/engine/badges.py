@@ -3,7 +3,9 @@
 Badges add nuance to `Classification`, they never contradict it: the three error badges are the
 same classes, "miss" is an error made right after the opponent's own error, and the rest split
 the moves classified as "ok". A known opening move that is not an error is "book", however good
-it is. Nothing here calls the engine.
+it is. "tricky" is a move
+classified as "ok", not the best, that sets a problem with a single way out.
+Nothing here calls the engine.
 """
 
 from typing import Literal
@@ -11,12 +13,15 @@ from typing import Literal
 import chess
 
 from teachess.engine.book import is_book_move
+from teachess.engine.created import created_tactic
+from teachess.engine.lines import exchange
 from teachess.engine.models import MoveAnalysis, PositionEval
 from teachess.engine.scoring import MISTAKE_WIN, classify, win_percent
 
 Badge = Literal[
     "brilliant",
     "great",
+    "tricky",
     "best",
     "excellent",
     "good",
@@ -33,6 +38,9 @@ ONLY_MOVE_GAP = MISTAKE_WIN  # any other move would have been a mistake
 SACRIFICE_MATERIAL = 2  # net pawns offered: from the exchange upwards
 CAPTURE_PLIES = 4  # captures followed to tell a sacrifice from a trade
 ALREADY_WINNING = 90.0  # a sacrifice when everything wins is not brilliant
+TRICKY_REPLY_GAP = 10.0  # any other answer is at least an inaccuracy
+TRICKY_THREAT = 2  # net pawns threatened: from winning the exchange upwards
+UNDECIDED = (10.0, 90.0)  # win probability after a tricky move: the game is still on
 STILL_FINE = 40.0  # a missed chance leaves the player roughly level, not lost
 
 _VALUES = {
@@ -90,6 +98,8 @@ def move_badge(
         return "brilliant"
     if is_best:
         return "great" if _only_good_move(board, move, before, previous) else "best"
+    if _is_tricky(board, move, before, after, loss, previous):
+        return "tricky"
     return "excellent" if loss < EXCELLENT_WIN else "good"
 
 
@@ -103,12 +113,82 @@ def _only_good_move(
     gap = _mover_win(before, board.turn) - _mover_win(second, board.turn)
     if gap < ONLY_MOVE_GAP:
         return False
-    recapture = (
+    return not _is_recapture(move, previous) and not _wins_material(board, move)
+
+
+def _is_tricky(
+    board: chess.Board,
+    move: chess.Move,
+    before: PositionEval,
+    after: PositionEval,
+    loss: float,
+    previous: MoveAnalysis | None,
+) -> bool:
+    """An offer or a threat that only one answer, and not an obvious one, holds.
+
+    Chess.com's "Tricky" (December 2026): a good move or an inaccuracy that puts the opponent
+    in a hard spot, by a sacrifice or a tactical threat, when the best move was not of that
+    kind. It also asks that few players of that rating would play it, which is not measured.
+    """
+    if after.second is None or after.best_move is None:
+        return False
+    if not UNDECIDED[0] <= _mover_win(after, board.turn) <= UNDECIDED[1]:
+        return False
+    rival = not board.turn
+    if _mover_win(after, rival) - _mover_win(after.second, rival) < TRICKY_REPLY_GAP:
+        return False
+    if _is_recapture(move, previous) or not _sets_problem(board, move):
+        return False
+    # A move as good as the best counts anyway: which one the engine prefers is then luck.
+    if (
+        loss >= EXCELLENT_WIN
+        and before.best_move is not None
+        and _sets_problem(board, chess.Move.from_uci(before.best_move))
+    ):
+        return False
+    return not _is_obvious(_after(board, move), chess.Move.from_uci(after.best_move), move)
+
+
+def _sets_problem(board: chess.Board, move: chess.Move) -> bool:
+    return (
+        _is_sacrifice(board, move) or _threatens(board, move) or bool(created_tactic(board, move))
+    )
+
+
+def _threatens(board: chess.Board, move: chess.Move) -> bool:
+    """If the opponent did nothing, the next move would mate or win material. New: not so before."""
+    played = _after(board, move)
+    if played.is_check():
+        return False
+    waiting = _after(played, chess.Move.null())
+    if _mates_at_once(waiting):
+        return board.is_check() or not _mates_at_once(board)
+    old = 0 if board.is_check() else _won_by_captures(board)
+    return _won_by_captures(waiting) >= max(TRICKY_THREAT, old + 1)
+
+
+def _mates_at_once(board: chess.Board) -> bool:
+    return any(_after(board, move).is_checkmate() for move in board.legal_moves)
+
+
+def _is_obvious(played: chess.Board, reply: chess.Move, move: chess.Move) -> bool:
+    """Anyone would look at it: it takes the piece that moved or something loose, or it moves
+    away the only piece under attack."""
+    if reply.to_square == move.to_square or _wins_material(played, reply):
+        return True
+    if played.is_check():
+        return False
+    waiting = _after(played, chess.Move.null())
+    attacked = [s for s in chess.SquareSet(played.occupied_co[played.turn]) if exchange(waiting, s)]
+    return attacked == [reply.from_square]
+
+
+def _is_recapture(move: chess.Move, previous: MoveAnalysis | None) -> bool:
+    return (
         previous is not None
         and "x" in previous.san
         and chess.Move.from_uci(previous.uci).to_square == move.to_square
     )
-    return not recapture and not _wins_material(board, move)
 
 
 def _win_without_it(before: PositionEval, mover: chess.Color) -> float:

@@ -524,7 +524,7 @@
   },
   "loss": 24.7,
   "reason": "allows_trap",
-  "text": "Permite atrapar una pieza: Re5 ataca a la dama de c5, que no tiene ninguna casilla segura (al final, material por valor de 2 peones)."
+  "text": "Permite atrapar una pieza: Re5 ataca a la dama de c5, que no tiene ninguna casilla segura (al final, material por valor de 3 peones)."
  },
  {
   "fen": "5rk1/5qpp/p1pQp3/3b4/3P4/7P/P3RP2/1R3K2 b - - 7 36",
