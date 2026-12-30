@@ -128,7 +128,9 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const showOnBoard = (ply: number) => {
     goTo(ply, true);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    boardRef.current?.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+    const board = boardRef.current;
+    const fits = board && board.offsetHeight <= window.innerHeight;
+    board?.scrollIntoView({ block: fits ? "nearest" : "start", behavior: still ? "auto" : "smooth" });
   };
 
   // Keyboard navigation, except while typing.

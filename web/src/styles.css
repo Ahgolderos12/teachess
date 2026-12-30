@@ -2080,6 +2080,7 @@ textarea {
 
 .game-layout > .board-column {
   grid-area: board;
+  align-self: start; /* its own height, to bring it whole into view */
 }
 
 .game-layout > .side-column {
