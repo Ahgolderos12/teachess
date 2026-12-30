@@ -109,6 +109,9 @@ export interface MarkSquare {
     | "outpost";
 }
 
+/** Whether the player could have seen a mistake; null when in between or without a rating. */
+export type Level = "visible" | "hard";
+
 export interface MoveAnalysis {
   eval_before: Evaluation;
   eval_after: Evaluation;
@@ -120,6 +123,7 @@ export interface MoveAnalysis {
   classification: Classification;
   badge: Badge;
   explanation: Explanation | null;
+  level: Level | null; // only in the player's own mistakes
   phase: Phase;
 }
 
@@ -419,6 +423,7 @@ export interface Exercise {
   win_before: number; // player's win probability (0-100)
   win_after: number;
   explanation: Explanation | null;
+  level: Level | null;
   review: boolean; // failed before
 }
 

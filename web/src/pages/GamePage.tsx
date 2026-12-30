@@ -9,6 +9,7 @@ import { BadgeSummary, EvalBar, MoveList, WinChart } from "../components/analysi
 import { BEST_ARROW, Board, PieceIcon, PLAYED_ARROW } from "../components/Board";
 import { CoachPanel } from "../components/CoachPanel";
 import { Alert, JobProgress, Loading } from "../components/common";
+import { LevelTag } from "../components/LevelTag";
 import { MoveBadge } from "../components/MoveBadge";
 import {
   formatAcpl,
@@ -484,7 +485,8 @@ function CriticalMoments({
                 {m.label}
                 {m.san}
               </strong>{" "}
-              <span className="muted small">−{formatPct(m.analysis!.win_loss)}</span>
+              <span className="muted small">−{formatPct(m.analysis!.win_loss)}</span>{" "}
+              <LevelTag level={m.analysis!.level} />
               <span className="critical-why">{m.analysis!.explanation?.text}</span>
             </span>
           </button>
@@ -619,7 +621,8 @@ function MoveStrip({ move, game }: { move: GameMove | undefined; game: GameDetai
             {move.label}
             {move.san}
           </h2>
-          <span className="muted">{a ? BADGES[a.badge].label : "Sin análisis del motor"}</span>
+          <span className="muted">{a ? BADGES[a.badge].label : "Sin análisis del motor"}</span>{" "}
+          <LevelTag level={a?.level} />
         </div>
         {a && (
           <div className="move-strip-win">

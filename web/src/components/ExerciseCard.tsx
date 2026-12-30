@@ -8,6 +8,7 @@ import { formatDay, sideToMove, standing, uciSquares } from "../format";
 import { useStatus } from "../status";
 import type { Exercise, ExerciseAnswer, MoveEvaluation } from "../types";
 import { BEST_ARROW, Board, PLAYED_ARROW } from "./Board";
+import { LevelTag } from "./LevelTag";
 
 const SELECTED: CSSProperties = { boxShadow: "inset 0 0 0 4px #f5c944" };
 const TARGET: CSSProperties = {
@@ -146,7 +147,7 @@ export function ExerciseCard({
       <div className="exercise-text">
         <div className="exercise-kicker">
           {position} · {exercise.review ? "Repaso: ya la fallaste" : "Tu error"} contra{" "}
-          {exercise.opponent}
+          {exercise.opponent} <LevelTag level={exercise.level} />
         </div>
         <h1>
           Juegan {exercise.color === "white" ? "blancas" : "negras"}.

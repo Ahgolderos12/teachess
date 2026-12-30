@@ -12,10 +12,14 @@ from fastapi.testclient import TestClient
 
 from teachess.api.app import ApiConfig, create_app
 from teachess.api.jobs import JobManager
+from teachess.api.serializers import game_detail
+from teachess.db.repository import StoredGame
+from teachess.engine.analysis import analyse_game
 from teachess.engine.models import Engine
 from teachess.engine.stockfish import StockfishNotConfiguredError
 from teachess.ingest import http
-from tests.fakes import SCHOLAR_PGN, FakeAnthropic, ScriptedEngine, api_message, text_block
+from teachess.ingest.models import ImportedGame
+from tests.fakes import SCHOLAR_PGN, FakeAnthropic, ScriptedEngine, api_message, read, text_block
 
 LICHESS_PGN = (
     '[Site "https://lichess.org/Abc12345"]\n[White "Bob"]\n[Black "alice"]\n[Result "1-0"]\n'
@@ -203,9 +207,33 @@ def test_game_detail(client: TestClient) -> None:
     assert nf6["analysis"]["best_move_san"] == "g6"
     assert nf6["analysis"]["best_move_uci"] == "g7g6"
     assert nf6["analysis"]["eval_after"]["white_win_pct"] == 100.0
+    assert nf6["analysis"]["level"] is None  # the PGN has no ratings
     assert moves[0]["clock_seconds"] == 600.0
     assert moves[-1]["analysis"]["eval_after"]["text"] == "1-0"
     assert client.get("/api/games/42").status_code == 404
+
+
+def test_only_the_players_mistakes_get_a_level() -> None:
+    headers = '[WhiteElo "1010"]\n[BlackElo "990"]\n\n'
+    game = ImportedGame(
+        platform="lichess",
+        external_id="1",
+        username="alice",
+        user_color="black",
+        white="Bob",
+        black="alice",
+        result="1-0",
+        time_control="600",
+        played_at=None,
+        url=None,
+        pgn=headers + SCHOLAR_PGN,
+    )
+    analysis = analyse_game(read(SCHOLAR_PGN), ScriptedEngine(), 10)
+    detail = game_detail(StoredGame(1, game, "2026-10-01", 10), None, analysis)
+    levels = {m["ply"]: m["analysis"]["level"] for m in detail["moves"]}
+    assert levels[6] == "visible"  # 3...Nf6 allows mate in one
+    assert detail["moves"][2]["analysis"]["classification"] == "inaccuracy"
+    assert levels[3] is None  # 2. Qh5, the rival's
 
 
 def test_game_story_and_practice(client: TestClient) -> None:

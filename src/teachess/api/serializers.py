@@ -10,6 +10,7 @@ from teachess.db.repository import StoredGame
 from teachess.engine.badges import analysis_badge
 from teachess.engine.book import book_exit
 from teachess.engine.explain import explain_analysis
+from teachess.engine.level import mistake_level
 from teachess.engine.models import MoveAnalysis, PositionEval
 from teachess.engine.scoring import win_percent
 from teachess.report.builder import (
@@ -90,6 +91,7 @@ def game_detail(
     start_fen = parsed.board().fen()
     by_ply = {m.ply: m for m in analysis}
     user_turn = chess.WHITE if stored.game.user_color == "white" else chess.BLACK
+    row = game_row(stored, report)
     moves = []
     board = parsed.board()
     for ply, node in enumerate(parsed.mainline(), start=1):
@@ -112,14 +114,16 @@ def game_detail(
         analysed = by_ply.get(ply)
         if analysed is not None and analysed.uci == node.move.uci():
             entry["label"] = move_label(analysed)
-            entry["analysis"] = _move_analysis(analysed, by_ply.get(ply - 1))
+            entry["analysis"] = _move_analysis(
+                analysed, by_ply.get(ply - 1), row["user_elo"] if turn == user_turn else None
+            )
         else:
             entry["label"] = f"{entry['move_number']}{'.' if turn == chess.WHITE else '...'}"
         moves.append(entry)
 
     first = by_ply.get(1)
     return {
-        **game_row(stored, report),
+        **row,
         "start_fen": start_fen,
         "start_eval": _eval(first.eval_before) if first else None,
         "moves": moves,
@@ -144,7 +148,10 @@ def _book(game: chess.pgn.Game, user_turn: chess.Color) -> dict[str, Any] | None
     }
 
 
-def _move_analysis(m: MoveAnalysis, previous: MoveAnalysis | None) -> dict[str, Any]:
+def _move_analysis(
+    m: MoveAnalysis, previous: MoveAnalysis | None, elo: int | None
+) -> dict[str, Any]:
+    """`elo`: the player's rating; None for the rival's moves, whose mistakes get no level."""
     explanation = explain_analysis(m)
     return {
         "eval_before": _eval(m.eval_before),
@@ -157,6 +164,7 @@ def _move_analysis(m: MoveAnalysis, previous: MoveAnalysis | None) -> dict[str, 
         "classification": m.classification,
         "badge": analysis_badge(m, previous),
         "explanation": explanation.to_dict() if explanation else None,
+        "level": mistake_level(m, explanation, elo),
         "phase": m.phase,
     }
 

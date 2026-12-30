@@ -27,7 +27,7 @@
 Cuatro hilos, cada uno con su rama y su PR. La lista viva está en la página «Teachess» de Notion.
 
 1. **[Hecho el 2026-12-30, en la PR #6]** **Pantalla de análisis y Partidas** (`web/src/pages/GamePage.tsx`, `GamesPage.tsx`): quitar el bloque de texto de la jugada (quita sitio a la lista de jugadas y explica poco); llevar la probabilidad de ganar a otro sitio; botón «Mejor» que señale la mejor jugada en el tablero, como en Chess.com; frase resumen de la partida (error decisivo y precisión frente a la media del jugador); «Practicar esta partida»; buscar y ordenar por rival, apertura, precisión o ELO. Decisiones en `CLAUDE.md`. Falta que el usuario lo pruebe y diga si la probabilidad de ganar está bien en la franja junto al tablero.
-2. **Analizador** (`engine/`): más motivos (clavadas, descubiertas, peones débiles, cambios malos) y datos para dibujarlos en el tablero, como en Chessigma; libro de aperturas con la jugada en que se sale; doble comprobación de las jugadas dudosas; errores al nivel del jugador (método por aprobar).
+2. **Analizador** (`engine/`): más motivos (clavadas, descubiertas, peones débiles, cambios malos) y datos para dibujarlos en el tablero, como en Chessigma; libro de aperturas con la jugada en que se sale; doble comprobación de las jugadas dudosas; errores al nivel del jugador.
    **[Hecho el 2026-12-30, en la PR #6]**: ver «Analizador» abajo.
 3. **Teacher**: presente desde Hoy, con icono propio y minimizable a un botón en todas las pantallas; integrado por API para cualquiera que abra la web (sustituye a la terminal); «¿Qué estabas pensando?» con memoria.
 4. **Nube y amigos**: publicar la web, una cuenta por persona con los datos separados, y un botón de opiniones.
@@ -41,7 +41,8 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [x] Libro de aperturas, insignia «De libro» y jugada en que se sale (`book` en `GET /api/games/{id}`).
 - [x] Repaso de jugadas dudosas: medido y descartado (cifras en `CLAUDE.md`).
 - [ ] Pintar en el tablero los `marks` y enseñar la salida del libro (ya se puede: los hilos 1 y 2 están juntos).
-- [ ] «Errores a tu nivel»: propuesta pendiente de que el usuario la apruebe.
+- [x] «Errores a tu nivel» (`engine/level.py`, decisiones en `CLAUDE.md`): etiquetas en la partida y en los ejercicios, y Hoy empieza por los que podías ver.
+- [ ] Ajustar los límites de «Errores a tu nivel» cuando el usuario lo pruebe con sus partidas (en el repositorio solo hay 47 fallos suyos de muestra).
 
 ## Puesta en marcha en otro equipo
 
