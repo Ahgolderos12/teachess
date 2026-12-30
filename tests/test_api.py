@@ -469,9 +469,9 @@ def test_new_games_get_a_quick_analysis_and_then_the_full_one(
 ) -> None:
     depths: list[int] = []
 
-    def save(conn: Any, game_id: int, moves: Any, depth: int) -> None:
+    def save(conn: Any, game_id: int, moves: Any, depth: int, pgn: str) -> None:
         depths.append(depth)
-        save_move_analysis(conn, game_id, moves, depth)
+        save_move_analysis(conn, game_id, moves, depth, pgn)
 
     save_move_analysis = repo.save_move_analysis
     monkeypatch.setattr(repo, "save_move_analysis", save)

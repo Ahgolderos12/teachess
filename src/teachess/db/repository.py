@@ -200,12 +200,21 @@ def _row_to_game(row: sqlite3.Row) -> StoredGame:
 
 
 def save_move_analysis(
-    conn: sqlite3.Connection, game_id: int, moves: list[MoveAnalysis], depth: int
+    conn: sqlite3.Connection,
+    game_id: int,
+    moves: list[MoveAnalysis],
+    depth: int,
+    pgn: str | None = None,
 ) -> None:
-    """Replace any previous analysis of the game and mark it as analysed."""
+    """Replace any previous analysis of the game and mark it as analysed.
+
+    `pgn`: the text that was analysed. If the game was deleted or changed meanwhile, nothing is
+    saved: SQLite gives the id of a deleted game to the next one imported.
+    """
     with conn:
-        if not conn.execute("SELECT 1 FROM games WHERE id = ?", (game_id,)).fetchone():
-            return  # deleted while it was being analysed
+        row = conn.execute("SELECT pgn FROM games WHERE id = ?", (game_id,)).fetchone()
+        if row is None or (pgn is not None and row["pgn"] != pgn):
+            return
         conn.execute("DELETE FROM move_analysis WHERE game_id = ?", (game_id,))
         conn.executemany(
             f"INSERT INTO move_analysis ({_MOVE_COLUMNS}) VALUES "

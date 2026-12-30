@@ -84,6 +84,7 @@ class _GameWork:
     """A game whose positions are shared out among the workers."""
 
     game_id: int
+    pgn: str
     parsed: chess.pgn.Game
     depth: int
     positions: list[chess.Board]
@@ -150,7 +151,7 @@ def analyse_games(
                         continue
                     # Every position is in the cache by now: this only scores the moves.
                     moves = analyse_game(game.parsed, engine, game.depth)
-                    repo.save_move_analysis(conn, game.game_id, moves, game.depth)
+                    repo.save_move_analysis(conn, game.game_id, moves, game.depth, game.pgn)
                     with lock:
                         finished += 1
                         progress(finished, total, f"Analizadas {finished} de {total} partidas…")
@@ -184,4 +185,4 @@ def _plan_game(
     for move in parsed.mainline_moves():
         board.push(move)
         positions.append(board.copy())
-    return _GameWork(game_id, parsed, depth, positions)
+    return _GameWork(game_id, stored.game.pgn, parsed, depth, positions)

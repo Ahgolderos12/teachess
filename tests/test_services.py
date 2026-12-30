@@ -110,3 +110,22 @@ def test_upgrading_keeps_a_deeper_analysis(db: Path) -> None:
     with closing(repo.connect(db)) as conn:
         depths = [game.analyzed_depth for i in ids if (game := repo.get_game(conn, i))]
     assert depths == [20, 10]
+
+
+def test_a_game_replaced_during_its_analysis_does_not_get_the_old_one(db: Path) -> None:
+    last = max(pending(db))
+    other = load_pgn_text('[White "Zoe"]\n[Black "Ana"]\n\n1. d4 d5 2. c4 *', "Zoe").games[0]
+    swapped = threading.Event()
+
+    def swap() -> None:
+        if not swapped.is_set():
+            swapped.set()
+            with closing(repo.connect(db)) as conn:
+                repo.delete_game(conn, last)
+                repo.insert_game(conn, other)
+                assert repo.get_game(conn, last)  # SQLite reuses the id
+
+    engine = lambda: nullcontext(ScriptedEngine())  # noqa: E731
+    analyse_games(db, engine, [last], 10, lambda *_: None, before_position=swap)
+    with closing(repo.connect(db)) as conn:
+        assert swapped.is_set() and repo.get_move_analysis(conn, last) == []
