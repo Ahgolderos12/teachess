@@ -27,7 +27,7 @@ from typing import Any
 from teachess.coach.agent import ParagraphPrinter
 from teachess.coach.prompts import teacher_chat_system_prompt
 
-DEFAULT_MODEL = "sonnet"  # quicker than Opus, and it uses less of the player's plan
+DEFAULT_MODEL = "opus"  # Sonnet is quicker, but kept inventing reasons in the real tests
 TIMEOUT_SECONDS = 240.0
 FOLDER_PREFIX = "teachess-teacher-"
 TOOL_PREFIX = "mcp__teachess__"

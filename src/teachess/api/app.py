@@ -63,7 +63,7 @@ class ApiConfig:
     analysis_workers: int = 1  # games analysed at the same time, one Stockfish each
     sync_max_games: int = 50  # newest games fetched per platform on each sync
     teacher_command: list[str] | None = None  # tests replace Claude Code with a fake
-    teacher_model: str | None = None  # Claude model of the Teacher (None: Sonnet)
+    teacher_model: str | None = None  # Claude model of the Teacher (None: Opus)
     teacher_enabled: bool = True  # False when published: it runs on the owner's subscription
     editable_players: bool = True  # False with accounts: each account has its own (hosted.py)
     processor: Processor | None = None  # shared between the accounts of a published Teachess

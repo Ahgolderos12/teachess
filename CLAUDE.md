@@ -127,7 +127,7 @@ Decisiones del chat con IA del Teacher (2026-12-30, pedido por el usuario; susti
 - **No razona sobre el tablero por su cuenta**: en la primera prueba real inventó qué diagonal abría una jugada, propuso una ilegal y contó mal el material. Por eso recibe `legal_moves` y el material ya contado (`position_facts`), y qué ataca cada jugada de las líneas con el material tras ella (`line_facts`; en la segunda prueba dijo que una dama atacaba a otra) y qué cambia cada jugada (`move_facts`: jaques del rival que ya existían o son nuevos, piezas atacadas y quién las defiende), y el motivo de un fallo es solo el de `explanation`.
 - Claude Code guarda las conversaciones en `~/.claude/projects`; Teachess borra las suyas al cerrarse, y las que quedaran, al día siguiente.
 - `show_position` sale como un tablero dentro del chat y en el último se puede responder moviendo una pieza. En ese tablero no hay «¿Por qué?» ni «Mejor», para no dar la respuesta.
-- Modelo: Sonnet por defecto (más rápido y gasta menos plan que Opus); se cambia con `TEACHESS_TEACHER_MODEL`.
+- Modelo: Opus por defecto; se cambia con `TEACHESS_TEACHER_MODEL`. En las pruebas reales del 2026-12-30, Sonnet inventaba algún motivo en casi todas las respuestas aunque tuviera el dato delante; Opus acertó en las dos preguntas comparadas, con unos 5 s más por respuesta y más gasto del plan.
 - Las preguntas preparadas siguen, sin IA y sin gastar plan. Los tests usan `tests/fake_claude.py`; nunca llaman a Claude.
 
 Decisiones de las partidas importadas a mano (2026-12-30):
