@@ -241,6 +241,10 @@ def get_move_analysis(conn: sqlite3.Connection, game_id: int) -> list[MoveAnalys
     return [_row_to_move(row) for row in rows]
 
 
+def list_analysis_versions(conn: sqlite3.Connection) -> dict[int, int]:
+    return dict(conn.execute("SELECT id, analysis_version FROM games").fetchall())
+
+
 def list_user_win_losses(conn: sqlite3.Connection, username: str) -> dict[int, list[float]]:
     """Win probability lost by each of the player's own moves, per analysed game."""
     rows = conn.execute(

@@ -7,7 +7,7 @@ import type {
   GameDetail,
   GameExercises,
   GameInsights,
-  GameRow,
+  GameList,
   GeneralQuestion,
   ImportResult,
   Job,
@@ -110,9 +110,7 @@ export const api = {
     request<unknown>(`/api/auth/accounts/${encodeURIComponent(username)}`, { method: "DELETE" }),
   status: () => request<Status>("/api/status"),
   games: (user?: string) =>
-    request<{ games: GameRow[] }>(
-      user ? `/api/games?user=${encodeURIComponent(user)}` : "/api/games",
-    ).then((r) => r.games),
+    request<GameList>(user ? `/api/games?user=${encodeURIComponent(user)}` : "/api/games"),
   game: (id: number) => request<GameDetail>(`/api/games/${id}`),
   /** Only for games imported by hand, like `deleteGame`. */
   setPlayer: (id: number, color: Color) => put<unknown>(`/api/games/${id}/player`, { color }),

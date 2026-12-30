@@ -23,6 +23,7 @@ from teachess.api.coach_sessions import (
     SessionBusyError,
     SessionNotFoundError,
 )
+from teachess.api.games_list import GamesList
 from teachess.api.jobs import JobError, JobManager, Progress
 from teachess.api.refine import Processor, Refiner
 from teachess.api.services import EngineFactory, HttpClientFactory, analyse_games, import_games
@@ -38,7 +39,6 @@ from teachess.engine.models import QUICK_DEPTH
 from teachess.ingest.models import Color, ImportedGame, Platform
 from teachess.memory.models import MAX_THOUGHT
 from teachess.patterns.filters import DAY_BLOCKS, GameFilter
-from teachess.patterns.ratings import rating_changes
 from teachess.report.builder import load_game_report, load_user_report
 from teachess.update import UpdateError, Updater
 
@@ -196,6 +196,8 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     def own_names() -> list[str]:
         return [user for _, user in sync_users()]
+
+    games_list = GamesList()
 
     def outdated_games() -> list[int]:
         with backend.connection() as conn:
@@ -361,14 +363,7 @@ def create_app(config: ApiConfig) -> FastAPI:
         limit: Annotated[int, Query(ge=1, le=1000)] = 500,
     ) -> dict[str, Any]:
         with backend.connection() as conn:
-            stored_games = repo.list_games(conn, username=user)
-            changes = rating_changes(stored_games)
-            rows = [
-                serializers.game_row(g, load_game_report(conn, g.id))
-                | {"rating_change": changes.get(g.id)}
-                for g in stored_games[:limit]
-            ]
-        return {"games": rows}
+            return games_list.load(conn, user, limit)
 
     @app.get("/api/games/{game_id}")
     def game(game_id: int) -> dict[str, Any]:

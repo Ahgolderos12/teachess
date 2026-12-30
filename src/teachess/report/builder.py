@@ -118,7 +118,8 @@ def load_user_report(conn: sqlite3.Connection, username: str) -> UserReport:
 
 
 def mover(move: MoveAnalysis) -> chess.Color:
-    return chess.Board(move.fen_before).turn
+    # Read off the text: every page asks this of every move, and building boards is slow.
+    return move.fen_before.split(" ", 2)[1] == "w"
 
 
 def move_label(move: MoveAnalysis) -> str:

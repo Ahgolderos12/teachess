@@ -64,6 +64,31 @@ export interface GameRow {
   analyzed_depth: number | null;
   summary: GameSummary | null;
   win_curve: number[]; // player's win probability, empty until analysed
+  termination: string;
+  full_moves: number;
+  final_fen: string;
+  moment: GameMoment | null; // null: not analysed, or no serious error decided it
+  badges: Partial<Record<Badge, number>>; // the player's notable moves
+  slipped: boolean; // the player was clearly winning and did not win
+}
+
+/** The move that decided a game (src/teachess/patterns/cards.py). */
+export interface GameMoment {
+  ply: number;
+  move: string; // "23...Nxe5"
+  uci: string;
+  fen: string; // after the move
+  by_user: boolean;
+  badge: Badge;
+  why: string | null;
+  names_best: boolean; // `why` names the best move, not the reply
+  win_before: number; // player's win probability (0-100)
+  win_after: number;
+}
+
+export interface GameList {
+  games: GameRow[];
+  average_accuracy: number | null; // null with several players or too few games
 }
 
 export interface Evaluation {
@@ -146,7 +171,10 @@ export interface GameMove {
   analysis: MoveAnalysis | null;
 }
 
-export interface GameDetail extends GameRow {
+/** What only the list of games carries. */
+type ListOnly = "termination" | "full_moves" | "final_fen" | "moment" | "badges" | "slipped";
+
+export interface GameDetail extends Omit<GameRow, ListOnly> {
   start_fen: string;
   start_eval: Evaluation | null;
   moves: GameMove[];
