@@ -1,4 +1,4 @@
-import type { BookExit, Classification, Color, ErrorClass, Phase, Platform, SyncStatus, UserResult } from "./types";
+import type { BookExit, Classification, Color, ErrorClass, Phase, Platform, ResultRecord, SyncStatus, UserResult } from "./types";
 
 export const ERROR_CLASSES: ErrorClass[] = ["blunder", "mistake", "inaccuracy"];
 export const PHASES: Phase[] = ["opening", "middlegame", "endgame"];
@@ -83,6 +83,11 @@ export function formatAcpl(acpl: number | null | undefined): string {
 
 export function formatPct(value: number): string {
   return `${value.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %`;
+}
+
+/** Share of games won, not of points: a draw is not half a win here. */
+export function winPct({ wins, games }: ResultRecord): number {
+  return games ? Math.round((100 * wins) / games) : 0;
 }
 
 /** Split a UCI move into board squares for arrows: "e2e4" -> ["e2", "e4"]. */

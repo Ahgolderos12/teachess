@@ -48,7 +48,7 @@ _ERRORS = {
     "authentication_failed": SIGNED_OUT,
     "oauth_org_not_allowed": SIGNED_OUT,
     "rate_limit": "Has llegado al límite de uso de tu plan de Claude. Se renueva solo: prueba "
-    "más tarde. Mientras tanto tienes las preguntas preparadas y los ejercicios.",
+    "más tarde o elige «IA gratuita» en la página Teacher.",
     "overloaded": "Claude está saturado ahora mismo. Prueba en un par de minutos.",
     "server_error": "Claude ha fallado al responder. Prueba en un par de minutos.",
 }

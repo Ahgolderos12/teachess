@@ -1,9 +1,11 @@
-import { StrictMode } from "react";
+import { Fragment, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 
 import { App } from "./App";
 import { AuthProvider } from "./auth";
+import { BrowserGate } from "./components/BrowserGate";
+import { IN_BROWSER } from "./local/client";
 import { StatusProvider } from "./status";
 import { SyncProvider } from "./sync";
 import { TeacherProvider } from "./teacher";
@@ -14,20 +16,24 @@ import "./styles.css";
 const root = document.getElementById("root");
 if (!root) throw new Error("Falta el elemento #root");
 
+const Gate = IN_BROWSER ? BrowserGate : Fragment;
+
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <StatusProvider>
-          <SyncProvider>
-            <TeacherProvider>
-              <TeacherChatProvider>
-                <App />
-              </TeacherChatProvider>
-            </TeacherProvider>
-          </SyncProvider>
-        </StatusProvider>
-      </AuthProvider>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <Gate>
+        <AuthProvider>
+          <StatusProvider>
+            <SyncProvider>
+              <TeacherProvider>
+                <TeacherChatProvider>
+                  <App />
+                </TeacherChatProvider>
+              </TeacherProvider>
+            </SyncProvider>
+          </StatusProvider>
+        </AuthProvider>
+      </Gate>
     </BrowserRouter>
   </StrictMode>,
 );

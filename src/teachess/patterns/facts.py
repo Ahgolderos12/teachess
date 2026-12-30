@@ -7,6 +7,7 @@ judgement about a move comes from the Stockfish analysis already saved in the da
 import io
 import re
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -144,6 +145,16 @@ def build_game_facts(stored: StoredGame, moves: list[MoveAnalysis] | None) -> Ga
     )
 
 
+def moves_of(
+    facts: GameFacts, moves: Sequence[MoveAnalysis], *, by_user: bool
+) -> tuple[UserMove, ...]:
+    """One side's moves, with the win probability and the clock seen from that side."""
+    if by_user:
+        return facts.user_moves
+    rival = chess.BLACK if facts.stored.game.user_color == "white" else chess.WHITE
+    return _user_moves(moves, rival, facts.base_seconds, facts.increment)
+
+
 def load_facts(conn: sqlite3.Connection, username: str) -> list[GameFacts]:
     """Facts for every imported game of the player, newest first."""
     facts = []
@@ -271,7 +282,7 @@ def opening_family(name: str | None) -> str | None:
 
 
 def _user_moves(
-    moves: list[MoveAnalysis], user_color: chess.Color, base: int | None, increment: int
+    moves: Sequence[MoveAnalysis], user_color: chess.Color, base: int | None, increment: int
 ) -> tuple[UserMove, ...]:
     result = []
     previous_clock: float | None = float(base) if base is not None else None

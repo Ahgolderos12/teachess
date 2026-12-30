@@ -70,7 +70,9 @@ export function ExerciseCard({
       const explanation = tried.explanation?.reveals_best ? null : tried.explanation;
       return showMove({ ...tried, explanation }, view ?? firstView(explanation));
     }
-    return showMove(gameMistake(exercise), view ?? (solutionShown ? "best" : "game"));
+    // The board keeps the answer, with what it creates.
+    const created = attempt?.result?.created;
+    return showMove({ ...gameMistake(exercise), created }, view ?? (solutionShown ? "best" : "game"));
   }, [exercise, attempt, solved, solutionShown, view]);
   const explaining = shown !== null && shown.view !== "game";
   const canMove =
@@ -154,7 +156,7 @@ export function ExerciseCard({
 
   const squareStyles = useMemo(() => {
     if (explaining) return shown.squareStyles;
-    if (!selected) return {};
+    if (!selected) return shown?.squareStyles ?? {};
     const moves = new Chess(exercise.fen).moves({ verbose: true }).filter((m) => m.from === selected);
     return { [selected]: SELECTED, ...Object.fromEntries(moves.map((m) => [m.to, TARGET])) };
   }, [exercise.fen, selected, explaining, shown]);

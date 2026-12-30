@@ -13,6 +13,7 @@ from typing import Any
 import chess
 
 from teachess.engine.badges import move_badge
+from teachess.engine.created import created_tactic
 from teachess.engine.explain import explain_analysis, explain_move
 from teachess.engine.lines import VALUES, piece_name
 from teachess.engine.models import Classification, Engine, MoveAnalysis
@@ -281,6 +282,7 @@ class EngineTools:
         after = self._engine.analyse(board, self._depth)
         drop = 0.0 if played_best else win_loss(before, after, mover_color)
         explanation = explain_move(board_before, move, before, after, drop)
+        created = created_tactic(board_before, move) if marks else None
         return {
             "move": san,
             "best_move": best_san,
@@ -292,6 +294,7 @@ class EngineTools:
             "classification": classify(drop),
             "badge": move_badge(board_before, move, before, after, drop),
             "explanation": explanation.to_dict(marks=marks) if explanation else None,
+            **({"created": created.to_dict() if created else None} if marks else {}),
             "fen_after": board.fen(),
             "best_reply_line": line_san(board.fen(), after.pv, MAX_LINE_PLIES),
             "material_before": material(board_before),

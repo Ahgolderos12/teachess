@@ -80,13 +80,9 @@ export const BADGES: Record<Badge, BadgeInfo> = {
 
 export const BADGE_ORDER = Object.keys(BADGES) as Badge[];
 
-/** How many of each badge a side got in the game. */
-export function countBadges(moves: GameMove[], color: Color): Record<Badge, number> {
-  const counts = Object.fromEntries(BADGE_ORDER.map((b) => [b, 0])) as Record<Badge, number>;
-  for (const move of moves) {
-    if (move.color === color && move.analysis) counts[move.analysis.badge] += 1;
-  }
-  return counts;
+/** Half-moves of a side with one badge, in order. */
+export function badgePlies(moves: GameMove[], color: Color, badge: Badge): number[] {
+  return moves.filter((m) => m.color === color && m.analysis?.badge === badge).map((m) => m.ply);
 }
 
 /**

@@ -1,3 +1,4 @@
+import { IN_BROWSER, localFetch } from "./local/client";
 import type {
   AnalysisResult,
   CoachEvent,
@@ -6,6 +7,7 @@ import type {
   ExerciseAnswer,
   GameDetail,
   GameExercises,
+  GameInsights,
   GameRow,
   GeneralQuestion,
   ImportResult,
@@ -14,6 +16,7 @@ import type {
   MoveQuestions,
   Platform,
   PlayerMemory,
+  PlayerOpening,
   PlayerStats,
   PositionEvaluation,
   Session,
@@ -24,7 +27,11 @@ import type {
   TeacherAnswer,
   TeacherInfo,
   Today,
+  UpdateStatus,
 } from "./types";
+
+const send = (path: string, init: RequestInit) =>
+  IN_BROWSER ? localFetch(path, init) : fetch(path, init);
 
 export class ApiError extends Error {
   constructor(
@@ -61,7 +68,7 @@ export function onSignedOut(listener: () => void): () => void {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await send(path, {
       ...init,
       headers: { "Content-Type": "application/json", ...init?.headers },
     });
@@ -97,6 +104,8 @@ export const api = {
   /** Whose games to download, in a Teachess without accounts. It starts a sync. */
   setLocalPlayers: (chesscom: string, lichess: string) =>
     put<unknown>("/api/players", { chesscom, lichess }),
+  updateStatus: () => request<UpdateStatus>("/api/update"),
+  update: () => post<UpdateStatus>("/api/update", {}),
   changePassword: (current: string, next: string) =>
     post<Session>("/api/auth/password", { current, new: next }),
   invite: () => post<{ url: string }>("/api/auth/invitations", {}).then((r) => r.url),
@@ -113,6 +122,11 @@ export const api = {
   /** Only for games imported by hand, like `deleteGame`. */
   setPlayer: (id: number, color: Color) => put<unknown>(`/api/games/${id}/player`, { color }),
   deleteGame: (id: number) => request<unknown>(`/api/games/${id}`, { method: "DELETE" }),
+  gameInsights: (id: number) => request<GameInsights>(`/api/games/${id}/insights`),
+  openings: (user: string) =>
+    request<{ openings: PlayerOpening[] }>(`/api/users/${encodeURIComponent(user)}/openings`).then(
+      (r) => r.openings,
+    ),
   gameExercises: (id: number) => request<GameExercises>(`/api/games/${id}/exercises`),
   stats: (user: string, query = "") =>
     request<PlayerStats>(`/api/users/${encodeURIComponent(user)}/stats${query ? `?${query}` : ""}`),
@@ -208,7 +222,7 @@ async function streamAnswer(
   body: unknown,
   onEvent: (event: CoachEvent) => void,
 ): Promise<void> {
-  const response = await fetch(path, {
+  const response = await send(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

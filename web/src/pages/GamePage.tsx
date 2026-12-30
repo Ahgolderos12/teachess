@@ -4,23 +4,21 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 
 import { api } from "../api";
 import { BADGES } from "../badges";
-import { BadgeSummary, EvalBar, MoveList, WinChart } from "../components/analysis";
+import { clocksAt, formatClock, formatThinking, secondsSpent } from "../clock";
+import { EvalBar, MoveList, WinChart } from "../components/analysis";
 import { Board, PieceIcon } from "../components/Board";
 import { BoardViews } from "../components/BoardViews";
 import { Alert, JobProgress, Loading } from "../components/common";
+import { GameDepth } from "../components/GameDepth";
+import { GameHeader, GameStory } from "../components/GameHeader";
+import { AccuracyDuel, BadgeCounts, CriticalChips } from "../components/gameSummary";
 import { LevelTag } from "../components/LevelTag";
 import { MoveBadge } from "../components/MoveBadge";
 import { ExplanationText, Moves } from "../components/Moves";
 import {
   bookExitText,
   colorToMove,
-  formatAcpl,
-  formatDay,
-  formatNumber,
   formatPct,
-  formatTimeControl,
-  openingName,
-  PLATFORM_LABELS,
   scrollWithin,
   lineText,
   shortExplanation,
@@ -38,6 +36,7 @@ import type {
   Color,
   Evaluation,
   GameDetail,
+  GameInsights,
   GameMove,
   Job,
   MoveEvaluation,
@@ -100,13 +99,17 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const [job, setJob] = useState<Job<AnalysisResult> | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
   const requestRef = useRef(0);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const insights = useAsync<GameInsights | null>(
+    () => (analyzed ? api.gameInsights(game.id) : Promise.resolve(null)),
+    [game],
+  );
 
   const move: GameMove | undefined = current > 0 ? moves[current - 1] : undefined;
   const analysis = move?.analysis ?? null;
   useTeacherMove(game.id, analysis && !explorer ? current : null);
   const shown = useMemo(() => {
-    const judged = move && judgedMove(move);
-    return judged ? showMove(judged, view) : null;
+    return move ? showMove(judgedMove(move), view) : null;
   }, [move, view]);
   const position = shown?.position ?? "after";
 
@@ -119,6 +122,15 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
     },
     [moves],
   );
+
+  /** From above or below the board: the page moves to it as well. */
+  const showOnBoard = (ply: number) => {
+    goTo(ply, true);
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const board = boardRef.current;
+    const fits = board && board.offsetHeight <= window.innerHeight;
+    board?.scrollIntoView({ block: fits ? "nearest" : "start", behavior: still ? "auto" : "smooth" });
+  };
 
   // Keyboard navigation, except while typing.
   useEffect(() => {
@@ -167,8 +179,9 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const tried = useMemo(() => {
     if (!explorer?.moveEval) return null;
     const judged = triedMove(explorer.fens.at(-2)!, explorer.sans.at(-1)!, explorer.moveEval);
-    return showMove(judged, explorer.view ?? firstView(judged.explanation));
-  }, [explorer]);
+    const against = colorToMove(judged.fenBefore) !== game.user_color;
+    return showMove({ ...judged, against }, explorer.view ?? firstView(judged.explanation));
+  }, [explorer, game.user_color]);
   const drawn = explorer ? tried : shown;
   const boardFen = drawn?.fen ?? explorerFen ?? move?.fen_after ?? game.start_fen;
 
@@ -296,11 +309,15 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   };
 
   const critical = moves.filter((m) => m.by_user && m.analysis && m.analysis.classification !== "ok");
+  const clocks = clocksAt(moves, current, game.time_control);
   const nextCritical = critical.find((m) => m.ply > current) ?? critical[0];
 
   return (
     <div className="game-page">
-      <GameHeader game={game} reload={reload} onSelect={(ply) => goTo(ply, true)} />
+      <GameHeader game={game} insights={insights.data}>
+        {game.platform === "pgn" && <ImportedGameActions game={game} reload={reload} />}
+      </GameHeader>
+      <GameStory game={game} onSelect={showOnBoard} />
 
       {!analyzed && (
         <div className="analyse-banner">
@@ -332,8 +349,8 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
       )}
 
       <div className="game-layout">
-        <div className="board-column">
-          <PlayerBar game={game} color={orientation === "white" ? "black" : "white"} fen={boardFen} />
+        <div className="board-column" ref={boardRef}>
+          <PlayerBar game={game} color={orientation === "white" ? "black" : "white"} fen={boardFen} clocks={clocks} />
           <div className="board-wrap">
             <EvalBar evaluation={explorer ? null : evaluation} orientation={orientation} />
             <div className="board">
@@ -354,7 +371,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
               />
             </div>
           </div>
-          <PlayerBar game={game} color={orientation} fen={boardFen} />
+          <PlayerBar game={game} color={orientation} fen={boardFen} clocks={clocks} />
 
           {!explorer ? (
             <div className="board-controls">
@@ -402,8 +419,32 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
 
         </div>
 
+        {analyzed && (
+          <>
+            <section className="game-chart">
+              <h2>Cómo cambió la partida</h2>
+              <WinChart
+                start={game.start_eval}
+                moves={moves}
+                user={game.user_color}
+                current={current}
+                onSelect={goTo}
+              />
+              <h3>Tus momentos críticos</h3>
+              <CriticalChips moves={critical} current={current} onSelect={(ply) => goTo(ply, true)} />
+            </section>
+            <AccuracyDuel game={game} />
+            <BadgeCounts
+              moves={moves}
+              user={game.user_color}
+              current={current}
+              onSelect={(ply) => goTo(ply, true)}
+            />
+          </>
+        )}
+
         <div className="side-column">
-          {!explorer && <MoveStrip move={move} game={game} path={shown?.path ?? ""} />}
+          {!explorer && <MoveStrip move={move} game={game} shown={shown} />}
           <section className="moves-section">
             <h2>Jugadas</h2>
             <MoveList moves={moves} book={game.book} current={current} onSelect={(ply) => goTo(ply)} />
@@ -423,79 +464,8 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
         </div>
       </div>
 
-      {analyzed && (
-        <>
-          <section className="ruled ruled-strong">
-            <h2>Cómo cambió la partida</h2>
-            <WinChart
-              start={game.start_eval}
-              moves={moves}
-              user={game.user_color}
-              current={current}
-              onSelect={goTo}
-            />
-          </section>
-          <div className="columns-2">
-            <section className="ruled">
-              <h2>Tus momentos críticos</h2>
-              {critical.length === 0 ? (
-                <p className="muted">Sin imprecisiones ni errores según el motor.</p>
-              ) : (
-                <CriticalMoments moves={critical} current={current} onSelect={(ply) => goTo(ply, true)} />
-              )}
-            </section>
-            <section className="ruled">
-              <h2>Insignias de la partida</h2>
-              <BadgeSummary moves={moves} user={game.user_color} />
-              <p className="muted small">
-                Pérdida media por jugada: {formatAcpl(game.summary?.acpl)} centésimas de peón (ACPL).
-              </p>
-            </section>
-          </div>
-        </>
-      )}
+      {analyzed && <GameDepth game={game} insights={insights} onSelect={showOnBoard} />}
     </div>
-  );
-}
-
-function CriticalMoments({
-  moves,
-  current,
-  onSelect,
-}: {
-  moves: GameMove[];
-  current: number;
-  onSelect: (ply: number) => void;
-}) {
-  return (
-    <ul className="critical-list">
-      {moves.map((m) => (
-        <li key={m.ply}>
-          <button
-            type="button"
-            className={`critical ${m.ply === current ? "critical-current" : ""}`}
-            onClick={() => {
-              onSelect(m.ply);
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-          >
-            <MoveBadge badge={m.analysis!.badge} size={22} />
-            <span>
-              <strong>
-                <Moves text={`${m.label}${m.san}`} />
-              </strong>{" "}
-              <span className="muted small">−{formatPct(m.analysis!.win_loss)}</span>{" "}
-              <LevelTag level={m.analysis!.level} />
-              <span className="critical-why">
-                {m.analysis!.explanation && (
-                  <ExplanationText explanation={m.analysis!.explanation} mover={m.color} />
-                )}
-              </span>
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -505,18 +475,19 @@ function linkedPly(game: GameDetail, text: string | null): number | null {
   return Number.isInteger(ply) && ply > 0 && ply <= game.moves.length ? ply : null;
 }
 
-function judgedMove(move: GameMove): JudgedMove | null {
+/** Without analysis there is no verdict, but what the move creates can still be drawn. */
+function judgedMove(move: GameMove): JudgedMove {
   const { analysis } = move;
-  return (
-    analysis && {
-      fenBefore: move.fen_before,
-      fenAfter: move.fen_after,
-      uci: move.uci,
-      bestUci: analysis.best_move_uci,
-      failed: analysis.classification !== "ok",
-      explanation: analysis.explanation,
-    }
-  );
+  return {
+    fenBefore: move.fen_before,
+    fenAfter: move.fen_after,
+    uci: move.uci,
+    bestUci: analysis?.best_move_uci ?? null,
+    failed: analysis !== null && analysis.classification !== "ok",
+    explanation: analysis?.explanation ?? null,
+    created: move.created,
+    against: !move.by_user,
+  };
 }
 
 /** Square the last explored move went to. */
@@ -528,13 +499,6 @@ function destination(fens: string[], sans: string[]): string {
 function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
-
-const HEADLINES: Record<GameDetail["user_result"], string> = {
-  win: "Victoria contra",
-  loss: "Derrota contra",
-  draw: "Tablas con",
-  unknown: "Partida contra",
-};
 
 /** Fix or delete a game imported by hand; the rest come back with the next sync. */
 function ImportedGameActions({ game, reload }: { game: GameDetail; reload: () => void }) {
@@ -598,69 +562,21 @@ function ImportedGameActions({ game, reload }: { game: GameDetail; reload: () =>
   );
 }
 
-function GameHeader({
+/** A player next to the board: rating, material and clock in the position shown. */
+function PlayerBar({
   game,
-  onSelect,
-  reload,
+  color,
+  fen,
+  clocks,
 }: {
   game: GameDetail;
-  onSelect: (ply: number) => void;
-  reload: () => void;
+  color: Color;
+  fen: string;
+  clocks: Record<Color, number | null> | null;
 }) {
-  const { state } = useLocation() as { state: { list?: string } | null };
-  const { story } = game;
-  return (
-    <header className="game-header">
-      {/* The notice shares the line of the link, so the board does not move when it goes away. */}
-      <div>
-        <Link to={`/games${state?.list ?? ""}`}>Volver a Partidas</Link>
-        {game.refining && (
-          <span className="muted small refining" role="status">
-            <span className="spinner spinner-small" aria-hidden="true" /> Análisis rápido: lo estoy
-            afinando y alguna insignia puede cambiar.
-          </span>
-        )}
-      </div>
-      <h1>
-        {HEADLINES[game.user_result]} {game.opponent}
-      </h1>
-      <p className="muted" title={game.opening ?? undefined}>
-        {openingName(game.opening)} con {game.user_color === "white" ? "blancas" : "negras"},{" "}
-        {formatTimeControl(game.time_control)}, {formatDay(game.played_at)}
-        {game.url && (
-          <>
-            {" · "}
-            <a href={game.url} target="_blank" rel="noreferrer">
-              ver en {PLATFORM_LABELS[game.platform]}
-            </a>
-          </>
-        )}
-      </p>
-      {game.platform === "pgn" && <ImportedGameActions game={game} reload={reload} />}
-      {story && (
-        <p className="game-story">
-          <Moves text={story.text} />{" "}
-          {story.ply !== null && (
-            <button type="button" className="link-button" onClick={() => onSelect(story.ply!)}>
-              Ver ese momento
-            </button>
-          )}
-        </p>
-      )}
-      {game.exercises > 0 && (
-        <Link to={`/games/${game.id}/practice`} state={state} className="button">
-          Practicar esta partida: {game.exercises} {game.exercises === 1 ? "error" : "errores"}
-        </Link>
-      )}
-    </header>
-  );
-}
-
-/** A player next to the board: rating, accuracy, and material in the position shown. */
-function PlayerBar({ game, color, fen }: { game: GameDetail; color: Color; fen: string }) {
   const isUser = color === game.user_color;
   const elo = isUser ? game.user_elo : game.opponent_elo;
-  const accuracy = isUser ? game.summary?.accuracy : game.summary?.opponent_accuracy;
+  const clock = clocks?.[color] ?? null;
   const { points, captured } = material(fen);
   const rival: Color = color === "white" ? "black" : "white";
   const ahead = points[color] - points[rival];
@@ -678,9 +594,12 @@ function PlayerBar({ game, color, fen }: { game: GameDetail; color: Color; fen: 
         </span>
         {ahead > 0 && <strong>+{ahead}</strong>}
       </span>
-      {accuracy != null && (
-        <span>
-          Precisión <strong>{formatNumber(accuracy)}</strong>
+      {clock !== null && (
+        <span className={colorToMove(fen) === color ? "clock clock-running" : "clock"} title="Tiempo restante">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 2.2a5.8 5.8 0 1 0 .01 0zM8 4.8V8l2.2 1.5" />
+          </svg>
+          {formatClock(clock)}
         </span>
       )}
     </div>
@@ -691,11 +610,11 @@ function PlayerBar({ game, color, fen }: { game: GameDetail; color: Color; fen: 
 function MoveStrip({
   move,
   game,
-  path,
+  shown,
 }: {
   move: GameMove | undefined;
   game: GameDetail;
-  path: string; // moves already played on the board to show the reason, if any
+  shown: Shown | null; // what the board draws, to put it into words
 }) {
   if (!move) {
     return (
@@ -709,7 +628,10 @@ function MoveStrip({
   }
   const a = move.analysis;
   const own = (whitePct: number) => Math.round(game.user_color === "white" ? whitePct : 100 - whitePct);
+  const spent = secondsSpent(game.moves, move.ply, game.time_control);
   const failed = a !== null && a.classification !== "ok" && move.by_user;
+  const path = shown?.path;
+  const created = shown?.view === "game" ? move.created?.text : undefined;
   return (
     <section className="move-strip">
       <div className="move-strip-head">
@@ -718,7 +640,10 @@ function MoveStrip({
           <h2>
             <Moves text={`${move.label}${move.san}`} />
           </h2>
-          <span className="muted">{a ? BADGES[a.badge].label : "Sin análisis del motor"}</span>{" "}
+          <span className="muted">
+            {a ? BADGES[a.badge].label : "Sin análisis del motor"}
+            {spent !== null && ` en ${formatThinking(spent)}`}
+          </span>{" "}
           <LevelTag level={a?.level} />
         </div>
         {a && (
@@ -738,12 +663,15 @@ function MoveStrip({
             mover={move.color}
             text={shortExplanation(a.explanation.text)}
           />
+        ) : created ? (
+          created
         ) : (
           game.book?.exit_ply === move.ply && (
             <Moves text={bookExitText(game.book)} color={move.color} />
           )
         )}
       </p>
+      {a?.explanation && created && <p>{created}</p>}
       {path && <p className="muted">En el tablero, tras <Moves text={path} /></p>}
     </section>
   );

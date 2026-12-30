@@ -1,0 +1,41 @@
+# Publishes the Teachess that runs in the browser: https://ahgolderos12.github.io/teachess/
+# People get a new version only when packaging/web-release.txt changes, not on every push.
+name: Web
+
+on:
+  push:
+    branches: [main, "claude/project-thread-thdtvr"]
+    paths: [packaging/web-release.txt]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: web
+      - run: python3 packaging/build_browser.py --base /teachess/
+      - uses: actions/configure-pages@v6
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist-browser
+      - uses: actions/deploy-pages@v5
+        id: deployment

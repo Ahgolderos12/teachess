@@ -1,6 +1,6 @@
 import { Fragment, type MouseEvent } from "react";
 
-import { BADGE_ORDER, BADGES, countBadges } from "../badges";
+import { BADGES } from "../badges";
 import { bookExitLabel, evalBarShare, formatPct } from "../format";
 import type { BookExit, Color, Evaluation, GameMove } from "../types";
 import { MoveBadge } from "./MoveBadge";
@@ -91,7 +91,7 @@ export function WinChart({
       </div>
       <div className="win-chart-caption muted small">
         <span>Inicio</span>
-        <span>Tu probabilidad de ganar. Toca un punto para ir a ese momento.</span>
+        <span>Tu probabilidad de ganar</span>
         <span>Final</span>
       </div>
     </>
@@ -155,39 +155,5 @@ export function MoveList({
         );
       })}
     </ol>
-  );
-}
-
-/** How many badges of each kind you and your opponent got, with what each one means. */
-export function BadgeSummary({ moves, user }: { moves: GameMove[]; user: Color }) {
-  const mine = countBadges(moves, user);
-  const theirs = countBadges(moves, user === "white" ? "black" : "white");
-  return (
-    <table className="badge-summary">
-      <thead>
-        <tr>
-          <th>
-            <span className="sr-only">Insignia</span>
-          </th>
-          <th>Tú</th>
-          <th>Rival</th>
-        </tr>
-      </thead>
-      <tbody>
-        {BADGE_ORDER.map((badge) => (
-          <tr key={badge}>
-            <td>
-              <MoveBadge badge={badge} size={22} />
-              <span>
-                <strong>{BADGES[badge].label}</strong>
-                <span className="muted small">{BADGES[badge].meaning}</span>
-              </span>
-            </td>
-            <td>{mine[badge]}</td>
-            <td>{theirs[badge]}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   );
 }
