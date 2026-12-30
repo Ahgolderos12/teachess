@@ -14,7 +14,7 @@ import chess
 
 from teachess.engine.badges import move_badge
 from teachess.engine.explain import explain_analysis, explain_move
-from teachess.engine.lines import VALUES
+from teachess.engine.lines import VALUES, piece_name
 from teachess.engine.models import Classification, Engine, MoveAnalysis
 from teachess.engine.scoring import classify, cp_loss, win_loss, win_percent
 from teachess.report.builder import (
@@ -208,7 +208,12 @@ class GameTools:
             last = self._moves[-1] if self._moves else None
             limit = move_label(last) + last.san if last else "ninguna"
             raise ToolInputError(f"Esa jugada no existe en la partida (última: {limit}).")
-        return self._describe(found)
+        board = chess.Board(found.fen_before)
+        return {
+            **self._describe(found),
+            "played_line_facts": line_facts(board, (found.uci, *found.eval_after.pv)),
+            "best_line_facts": line_facts(board, found.eval_before.pv),
+        }
 
     def _describe(self, m: MoveAnalysis) -> dict[str, Any]:
         user_turn = chess.WHITE if self._report.stored.game.user_color == "white" else chess.BLACK
@@ -252,6 +257,7 @@ class EngineTools:
             "white_win_pct": round(win_percent(evaluation), 1),
             "best_move": board.san(best) if best and board.is_legal(best) else None,
             "engine_line": line_san(board.fen(), evaluation.pv, MAX_LINE_PLIES),
+            "line_facts": line_facts(board, evaluation.pv),
             **position_facts(board),
             "depth": evaluation.depth,
         }
@@ -287,7 +293,7 @@ class EngineTools:
             "fen_after": board.fen(),
             "best_reply_line": line_san(board.fen(), after.pv, MAX_LINE_PLIES),
             "material_before": material(board_before),
-            "material_after_line": material_after(board, after.pv[:MAX_LINE_PLIES]),
+            "line_facts": line_facts(board_before, (move.uci(), *after.pv)),
             "depth": after.depth,
         }
 
@@ -349,15 +355,27 @@ def material(board: chess.Board) -> str:
     return f"{'blancas' if white > black else 'negras'} +{abs(white - black)}"
 
 
-def material_after(board: chess.Board, line: Sequence[str]) -> str:
-    """Balance once an engine line from `board` has been played."""
+def line_facts(board: chess.Board, line: Sequence[str]) -> list[dict[str, Any]]:
+    """What each move of a line attacks and the balance after it, so nobody has to guess."""
     end = board.copy(stack=False)
-    for uci in line:
+    facts = []
+    for uci in line[: MAX_LINE_PLIES + 1]:
         move = chess.Move.from_uci(uci)
         if not end.is_legal(move):
             break
+        san = end.variation_san([move])
         end.push(move)
-    return material(end)
+        rivals = end.occupied_co[end.turn]
+        targets = chess.SquareSet(end.attacks_mask(move.to_square) & rivals)
+        attacked = [(end.piece_type_at(square), square) for square in targets]
+        facts.append(
+            {
+                "move": san,
+                "attacks": [piece_name(piece, square) for piece, square in attacked if piece],
+                "material": material(end),
+            }
+        )
+    return facts
 
 
 def _error(message: str) -> ToolResult:

@@ -229,18 +229,23 @@ class ClaudeCode:
 
 def _history(folder: Path) -> Path:
     """Where Claude Code keeps the conversations held in `folder`, to delete them with it."""
+    return _projects() / re.sub(r"[^A-Za-z0-9]", "-", str(folder))
+
+
+def _projects() -> Path:
     root = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
-    return root / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(folder))
+    return root / "projects"
 
 
 def _forget_old(temporary: Path) -> None:
     """Conversations left behind when the server was closed without stopping properly."""
     oldest = time.time() - 24 * 3600
-    for folder in temporary.glob(f"{FOLDER_PREFIX}*"):
+    # Every conversation folder starts with the name of the temporary folder it was held in.
+    histories = _projects().glob(f"{_history(temporary / FOLDER_PREFIX).name}*")
+    for folder in [*temporary.glob(f"{FOLDER_PREFIX}*"), *histories]:
         with contextlib.suppress(OSError):
             if folder.stat().st_mtime < oldest:
                 shutil.rmtree(folder, ignore_errors=True)
-                shutil.rmtree(_history(folder), ignore_errors=True)
 
 
 def _events(lines: Iterator[str]) -> Iterator[dict[str, Any]]:

@@ -1,6 +1,7 @@
 """The Teacher's chat, with a fake program in the place of Claude Code."""
 
 import json
+import os
 import sys
 import time
 from collections.abc import Iterator
@@ -8,12 +9,21 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import chess
 import pytest
 from fastapi.testclient import TestClient
 
 from teachess.api.app import ApiConfig
-from teachess.coach.claude_code import ClaudeCode, Conversation, TeacherError, _history, child_env
+from teachess.coach.claude_code import (
+    ClaudeCode,
+    Conversation,
+    TeacherError,
+    _forget_old,
+    _history,
+    child_env,
+)
 from teachess.coach.prompts import teacher_chat_system_prompt
+from teachess.coach.tools import line_facts
 from tests.test_api import config as api_config  # noqa: F401 - fixture
 from tests.test_api import import_and_analyse, make_client, ok
 
@@ -133,6 +143,33 @@ def test_conversations_are_forgotten_when_teachess_closes(
     other.mkdir()
     claude.close()
     assert not folder.exists() and not history.exists() and other.exists()
+
+
+def test_leftover_conversations_are_deleted_a_day_later(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    old, recent = (_history(tmp_path / f"teachess-teacher-{name}") for name in ("old", "new"))
+    other = old.with_name("another-project")
+    for folder in (old, recent, other):
+        folder.mkdir(parents=True)
+    for folder in (old, other):
+        os.utime(folder, (0, 0))
+    _forget_old(tmp_path)
+    assert not old.exists() and recent.exists() and other.exists()
+
+
+def test_what_a_move_attacks_is_computed() -> None:
+    # From a real game: the Teacher said that Qb4 attacked the queen on d3.
+    board = chess.Board("r3k2r/pp1nnpp1/1q2p2p/2bpP2P/6P1/2NQ1N2/PPP2P2/R1B2RK1 w kq - 5 17")
+    facts = line_facts(board, ("c3a4", "b6b4", "a4c5", "b4g4", "g1h1"))
+    assert facts[1]["move"] == "17...Qb4"
+    assert set(facts[1]["attacks"]) == {
+        "el caballo de a4",
+        "el peón de b2",
+        "el peón de g4",
+    }
+    assert [fact["material"] for fact in facts][-2:] == ["blancas +2", "blancas +2"]
 
 
 def test_an_answer_that_never_comes_is_cut(tmp_path: Path) -> None:

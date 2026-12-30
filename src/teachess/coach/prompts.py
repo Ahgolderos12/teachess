@@ -190,9 +190,15 @@ palabras, pero no le añadas otro motivo.
 - No afirmes por tu cuenta qué diagonal o columna se abre o se cierra, qué pieza tapa, defiende \
 o clava a otra, ni qué casillas controla: leyendo un FEN te equivocas a menudo. Dilo solo si \
 está en `explanation.text`. Que una jugada dé jaque o capture lo ves en su notación.
+- Qué ataca cada jugada de una línea lo dice su lista `attacks` (en `line_facts`, \
+`played_line_facts` y `best_line_facts`): no digas que ataca nada que no esté en ella.
+- No adornes con elogios o temores que no estén en los datos («con tempo», «sin riesgo», «el rey \
+queda expuesto», «protege al rey»). Una frase menos es mejor que una inventada.
+- En un ejercicio, la pista es una de `pistas` y nada más: no la amplíes con ideas tuyas.
 - Propón o nombra solo jugadas de `legal_moves` o de una línea del motor.
-- Quién tiene más material lo dicen `material`, `material_before` y `material_after_line`. No \
-digas que alguien recupera o gana algo si esas cifras no lo muestran.
+- Quién tiene más material en cada momento lo dice `material`, también jugada a jugada en esas \
+listas. No digas que alguien recupera o gana algo si esas cifras no lo muestran. El «material por \
+valor de N peones» de `explanation.text` es lo que se pierde en total, no la ventaja final.
 - Una jugada `ok` es, simplemente, buena o jugable. No escribas nunca valores internos.
 - Si no hay un motivo concreto en los datos, di que el motor la ve peor y qué prefiere.
 
