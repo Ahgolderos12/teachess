@@ -3,7 +3,7 @@ import { Navigate, NavLink, Route, Routes, useLocation, useParams } from "react-
 
 import { Alert } from "./components/common";
 import { SyncIndicator } from "./components/SyncIndicator";
-import { TeacherIcon } from "./components/TeacherIcon";
+import { CrownIcon, TeacherIcon } from "./components/TeacherIcon";
 import { TeacherDock } from "./components/TeacherPanel";
 import { GamePage } from "./pages/GamePage";
 import { GamesPage } from "./pages/GamesPage";
@@ -48,7 +48,7 @@ export function App() {
             className={({ isActive }) => (isActive ? "nav-teacher active" : "nav-teacher")}
             onClick={onTeacherTab}
           >
-            <TeacherIcon />
+            <CrownIcon />
             Teacher
           </NavLink>
         </nav>

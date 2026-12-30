@@ -8,7 +8,7 @@ import { NARROW, useTeacher } from "../teacher";
 import type { TeacherAnswer } from "../types";
 import { CoachPanel } from "./CoachPanel";
 import { Alert, Loading } from "./common";
-import { TeacherIcon } from "./TeacherIcon";
+import { CrownIcon, TeacherIcon } from "./TeacherIcon";
 import { ThoughtForm } from "./ThoughtForm";
 
 /** The Teacher on every screen: a round button that opens the panel. */
@@ -25,7 +25,7 @@ export function TeacherDock() {
   if (pathname === "/" && !minimized) return null; // the band is already there
   return (
     <button type="button" className="teacher-button" onClick={open} aria-label="Abrir el Teacher">
-      <TeacherIcon />
+      <CrownIcon />
     </button>
   );
 }

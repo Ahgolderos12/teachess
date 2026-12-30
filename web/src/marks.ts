@@ -3,7 +3,7 @@ import type { Arrow } from "react-chessboard";
 
 import type { Explanation, ExplanationMarks, MarkArrow, MarkSquare } from "./types";
 
-export const BEST_ARROW = "#1d5c47";
+export const BEST_ARROW = "#155443";
 export const PLAYED_ARROW = "#c8371e";
 const ATTACK_ARROW = "#e08a00";
 
@@ -19,7 +19,7 @@ const ring = (color: string, tint: string): CSSProperties => ({
   backgroundImage: `linear-gradient(${tint}, ${tint})`, // over the square's own colour
 });
 const DANGER = ring(PLAYED_ARROW, "rgba(200, 55, 30, 0.5)");
-const CHANCE = ring(BEST_ARROW, "rgba(29, 92, 71, 0.5)");
+const CHANCE = ring(BEST_ARROW, "rgba(21, 84, 67, 0.5)");
 const SOURCE = ring(ATTACK_ARROW, "rgba(224, 138, 0, 0.5)");
 
 /** Pieces that do the harm; every other role is a piece that suffers it. */
