@@ -3,6 +3,8 @@
 from dataclasses import replace
 from typing import Any
 
+import pytest
+
 from teachess.db.repository import StoredGame
 from teachess.engine.models import MoveAnalysis
 from teachess.patterns.facts import GameFacts, build_game_facts
@@ -25,7 +27,13 @@ def insights(moves: list[MoveAnalysis] = MOVES, color: str = "black") -> dict[st
     return game_insights(own, moves, [own])
 
 
-def test_accuracy_is_split_by_phase_for_both_sides() -> None:
+def test_a_phase_of_a_few_moves_has_no_accuracy() -> None:
+    [opening] = insights()["phases"]
+    assert opening["moves"] == 3 and opening["accuracy"] is None
+
+
+def test_accuracy_is_split_by_phase_for_both_sides(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("teachess.patterns.insights.MIN_PHASE_MOVES", 1)
     [opening] = insights()["phases"]
     assert opening["phase"] == "opening" and opening["moves"] == 3
     assert opening["serious_errors"] == 1 and opening["opponent_serious_errors"] == 0

@@ -73,7 +73,11 @@ function PhasesBlock({ game, phases }: { game: GameDetail; phases: GameInsights[
   const bar = (value: number | null, rival: boolean) => (
     <span className="phase-bar">
       <span className={rival ? "side-rival" : "side-own"} style={{ width: `${value ?? 0}%` }} />
-      <span>{formatNumber(value, 0)}</span>
+      {value === null ? (
+        <span className="muted small">pocas jugadas</span>
+      ) : (
+        <span>{formatNumber(value, 0)}</span>
+      )}
     </span>
   );
   return (
