@@ -24,7 +24,8 @@
 - [x] El programa entero corre en el navegador (`npm run build:browser`, `src/teachess/browser.py`, `web/src/local/`). Probado en Chromium, escritorio y tamaño móvil, con Chess.com simulado.
 - [x] Chess.com y Lichess dejan descargar partidas desde otra página: comprobado con `fetch` en el PC del usuario (falta repetirlo desde una dirección pública).
 - [ ] Que el usuario la vea; probarla en un móvil de verdad y en Safari y Firefox.
-- [ ] Publicarla (GitHub Pages u otro alojamiento gratuito), solo con su visto bueno. GitHub Actions no arrancaba ningún trabajo del repositorio ese día.
+- [x] Publicada el 2026-12-30 en https://ahgolderos12.github.io/teachess/ (aprobado por el usuario). Para publicar una versión nueva: probarla y subir el número de `packaging/web-release.txt`. El entorno `github-pages` permite `main` y `claude/project-thread-thdtvr`; otra rama necesita su regla.
+- [ ] Probarla en un iPhone de verdad y con partidas reales de Chess.com y Lichess.
 - El instalador de Windows queda guardado, sin probar en un Windows.
 
 ## Rediseño «Verde torneo» (terminado, en la PR #6)
