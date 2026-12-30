@@ -61,7 +61,7 @@ jobs:
         run: |
           gh release view "$STOCKFISH_TAG" -R official-stockfish/Stockfish --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"'
           mkdir -p build/sf build/program/engine
-          gh release download "$STOCKFISH_TAG" -R official-stockfish/Stockfish -p 'stockfish-windows-x86-64-sse41-popcnt.zip' -D build/sf
+          gh release download "$STOCKFISH_TAG" -R official-stockfish/Stockfish -p 'stockfish-windows-x86-64-universal.zip' -D build/sf
           7z x -y -obuild/sf build/sf/*.zip > /dev/null
           find build/sf -type f | grep -v /src/ | head -30
           cp "$(find build/sf -name '*.exe' | head -1)" build/program/engine/stockfish.exe
