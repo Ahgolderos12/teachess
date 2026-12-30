@@ -233,13 +233,19 @@ Decisiones de la versión web sin servidor (2026-12-30; el usuario la prefiere a
 - **Los datos solo están en ese navegador** (IndexedDB): Importar permite guardar y recuperar una copia. Una sola pestaña a la vez, con Web Locks.
 - Sin chat con IA; las preguntas preparadas sí funcionan.
 
-Decisiones de Partidas, Aperturas y la carga (2026-12-30, de la lista de Notion del usuario; falta que diga si le gusta la muestra):
+Decisiones de Partidas, Aperturas y la carga (2026-12-30, de la lista de Notion del usuario; aprobadas ese día):
 - **Partidas** son tarjetas con el tablero del momento decisivo, su motivo, la curva, la precisión y el ELO (`patterns/cards.py`), agrupadas por fecha, 20 cada vez. Arriba, una partida para repasar (la última que se escapó o la última derrota por un error propio) y las 20 últimas frente a la precisión media. `api/games_list.py` guarda en memoria las filas y solo rehace las de partidas analizadas de nuevo.
 - **Aperturas**: la que más cuesta (al menos 3 partidas y más derrotas que victorias), el repertorio por primera jugada, filtros (color, ritmo, últimas N, búsqueda), agrupar, ordenar y vista de tabla. Todo en la URL salvo la búsqueda. La lógica está en `web/src/openings.ts`; `GET /api/users/{u}/openings` acepta los mismos filtros que las estadísticas.
 - La familia de una apertura se corta en los dos puntos («Caro-Kann Defense: Advance»): con los nombres de Lichess cada variante salía como una apertura distinta.
 - **Entrar en una sección es instantáneo**: la web pide de antemano los datos de todas (`web/src/sections.ts`), los guarda mientras está abierta (`cache.ts`) y al entrar enseña lo guardado y vuelve a preguntar por detrás. Una sección nueva debe usar `useSection`. Lo que deje de ser verdad se borra con `refreshCached` (por ejemplo, los ejercicios al responder uno), y todo al cambiar de cuenta.
 - **Tablas**: usar `components/SortableTable.tsx`; se ordenan pulsando la cabecera y las filas sin dato van al final. La comparación de dos grupos no se ordena: cada fila es una medida distinta.
 - El logo de la web lleva la corona sola (`CrownIcon`) junto a «Teachess»; la dama completa queda para la banda y el panel del Teacher.
+
+Decisiones de Progreso, Hoy y Teacher (2026-12-30, para igualarlas a la pantalla de análisis; falta que el usuario vea la muestra):
+- **Progreso** enseña todos los hallazgos del diagnóstico, no solo el primero, cada uno con el tablero de una jugada suya y lo que costó («puntos perdidos»: los de las partidas que ese patrón decidió, donde ganar vale 1). La lógica está en `web/src/progress.ts`.
+- La precisión y los errores serios por partida se comparan con el mismo número de partidas justo anteriores (hasta 20, y nunca menos de 10). Una diferencia pequeña (menos de 1 punto de precisión o de 0,2 errores) se da como «parecido», sin color.
+- **Hoy**: la banda lleva los ejercicios del día y los días entrenados (`week` y `streak` en `GET /api/users/{u}/today`). La racha sigue viva hasta que acaba el día. En el móvil no salen los días, para que el tablero quede arriba. Debajo, la última partida como en Partidas y la fase más débil.
+- **Teacher**: el ejercicio y la conversación, uno al lado del otro; en ventanas estrechas la conversación va primero. Los tres niveles de la memoria tienen aspecto distinto (dicho, amarillo; medido, verde; supuesto, borde discontinuo) para que no se confundan.
 
 ## Fuentes de datos
 

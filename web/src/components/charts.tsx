@@ -235,20 +235,6 @@ export function StatTile({
   );
 }
 
-/** The player's win probability along the game; the middle line is 50 %. */
-export function Sparkline({ values }: { values: number[] }) {
-  if (values.length < 2) return <span className="sparkline muted small">sin analizar</span>;
-  const points = values.map(
-    (v, i) => `${((i / (values.length - 1)) * 200).toFixed(1)} ${(39 - (v / 100) * 38).toFixed(1)}`,
-  );
-  return (
-    <svg className="sparkline" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
-      <path className="sparkline-mid" d="M0 20H200" />
-      <path d={`M${points.join("L")}`} vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
 /** Labelled bars; `hot` marks the one to look at. */
 export function LabelBars({
   rows,

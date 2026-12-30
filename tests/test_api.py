@@ -346,7 +346,7 @@ def test_user_today(client: TestClient) -> None:
     assert exercise["fen"] == FEN_BEFORE_NF6 and exercise["best_san"] == "g6"
     answer = {"fen": exercise["fen"], "move": exercise["best_uci"], "game_id": exercise["game_id"]}
     assert ok(client.post("/api/engine/move", json=answer))["is_best"] is True
-    assert page["recent"][0]["opponent"] == "Bob"
+    assert page["streak"] == 0 and len(page["week"]) == 7
     assert client.get("/api/users/nobody/today").status_code == 404
 
 

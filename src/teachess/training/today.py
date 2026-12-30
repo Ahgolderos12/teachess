@@ -1,4 +1,4 @@
-"""Content of the "Hoy" page: own mistakes to solve again, the weak phase and the latest games.
+"""Content of the "Hoy" page: own mistakes to solve again, the week and the weak phase.
 
 Everything comes from the stored analysis and the stored answers, so building the page never
 calls the engine.
@@ -6,7 +6,7 @@ calls the engine.
 
 import hashlib
 from collections.abc import Mapping, Sequence
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 import chess
@@ -21,7 +21,6 @@ from teachess.report.builder import best_line_san, move_label
 from teachess.training.review import Attempt, group_attempts, next_review
 
 MAX_EXERCISES = 10  # a day, counting the ones already answered
-RECENT_GAMES = 3
 
 _LEVEL_ORDER: dict[Level | None, int] = {"visible": 0, None: 1, "hard": 2}
 
@@ -47,7 +46,8 @@ def today(facts: list[GameFacts], day: date, attempts: Sequence[Attempt] = ()) -
             "games": len(analysed),
             "by_phase": phase_error_rates(analysed),
         },
-        "recent": [_recent(f) for f in facts[:RECENT_GAMES]],
+        "week": _week(day, attempts),
+        "streak": _streak(day, attempts),
     }
 
 
@@ -112,6 +112,30 @@ def _progress(day: date, attempts: Sequence[Attempt]) -> dict[str, Any]:
     }
 
 
+def _week(day: date, attempts: Sequence[Attempt]) -> list[dict[str, Any]]:
+    """What was answered on each of the last seven days, today last."""
+    days = [day - timedelta(days=back) for back in range(6, -1, -1)]
+    return [
+        {
+            "day": d.isoformat(),
+            "done": sum(a.day == d for a in attempts),
+            "solved": sum(a.day == d and a.solved for a in attempts),
+        }
+        for d in days
+    ]
+
+
+def _streak(day: date, attempts: Sequence[Attempt]) -> int:
+    """Days in a row with some answer. Today only counts once there is one."""
+    trained = {a.day for a in attempts}
+    current = day if day in trained else day - timedelta(days=1)
+    streak = 0
+    while current in trained:
+        streak += 1
+        current -= timedelta(days=1)
+    return streak
+
+
 def _is_exercise(move: MoveAnalysis) -> bool:
     """A serious error with something better to find."""
     return (
@@ -150,14 +174,4 @@ def _exercise(f: GameFacts, um: UserMove, review: bool) -> dict[str, Any]:
         "explanation": explanation.to_dict() if explanation else None,
         "level": mistake_level(move, explanation, f.user_elo),
         "review": review,  # failed before
-    }
-
-
-def _recent(f: GameFacts) -> dict[str, Any]:
-    return {
-        "game_id": f.game_id,
-        "opponent": f.opponent,
-        "opening": f.opening_family,
-        "outcome": f.outcome,
-        "win_curve": [round(win, 1) for win in f.win_curve],  # empty until analysed
     }

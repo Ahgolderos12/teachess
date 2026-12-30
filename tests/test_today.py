@@ -111,11 +111,21 @@ def test_exercise_explains_the_mistake() -> None:
     assert exercise["explanation"]["text"] == "Permite mate en una jugada."
 
 
-def test_today_without_analysis_still_lists_recent_games() -> None:
+def test_week_and_streak_count_the_days_with_answers() -> None:
+    days = [timedelta(days=n) for n in (1, 2, 3, 5, 9)]
+    attempts = [Attempt(1, 6, DAY - back, back.days != 2) for back in days]
+    page = today([], DAY, attempts)
+    assert page["streak"] == 3  # not trained yet today: the streak is still alive
+    assert [d["done"] for d in page["week"]] == [0, 1, 0, 1, 1, 1, 0]
+    assert [d["solved"] for d in page["week"]] == [0, 1, 0, 1, 0, 1, 0]
+    assert today([], DAY, [*attempts, Attempt(2, 6, DAY, True)])["streak"] == 4
+    assert today([], DAY, attempts[1:])["streak"] == 0
+
+
+def test_today_without_analysis() -> None:
     page = today([scholar_facts(analysed=False)], DAY)
     assert page["exercises"] == [] and page["focus"]["phase"] is None
     assert page["focus"]["games"] == 0
-    assert page["recent"][0]["outcome"] == "loss" and page["recent"][0]["win_curve"] == []
 
 
 def test_a_game_can_be_practised_whole_even_if_already_answered() -> None:
