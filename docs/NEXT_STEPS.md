@@ -62,6 +62,10 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [x] Una partida en la que juega tu cuenta es siempre tuya; si aun así sale mal, en la propia partida se cambia de jugador o se elimina. No se duplica cuando Chess.com la publica (decisiones en `CLAUDE.md`).
 - Si una partida recién jugada no aparece al sincronizar, suele ser Chess.com: el 2026-12-30 su lista pública tardaba más de 20 minutos en incluirla.
 
+## ELO ganado o perdido
+
+- [x] Triángulo verde o rojo con los puntos en Partidas (decisiones en `CLAUDE.md`). Falta comprobarlo con las partidas reales del usuario.
+
 ## Puesta en marcha en otro equipo
 
 ```
