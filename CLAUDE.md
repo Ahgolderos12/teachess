@@ -176,6 +176,12 @@ Decisiones de las cuentas (2026-12-30, para publicar Teachess en Oracle con dos 
 - El afinado en segundo plano va por turnos entre todas las cuentas (`Processor` en `api/refine.py`).
 - `teachess accounts create <usuario> --owner --database <archivo>` copia una base existente sin modificarla. Invitar, borrar cuentas y cambiar usuarios o contraseña, en la página Cuenta.
 
+Decisiones de compartir desde el PC del usuario (2026-12-30, preparado porque el registro en Oracle le falló; falta su visto bueno para activarlo):
+- `teachess share` (en Windows, doble clic en `scripts/compartir.cmd`) crea la cuenta del dueño, abre el enlace con **Tailscale Funnel** y guarda `TEACHESS_SHARE_URL` en `.env`. Desde entonces `serve`, también desde el acceso directo de siempre, sirve además la versión con cuentas en el puerto siguiente (8001). `teachess share --off` lo deshace.
+- **Dos puertos, nunca uno que mire la cabecera `Host`**: Funnel entrega las peticiones desde 127.0.0.1 y esa cabecera la escribe el visitante. El enlace solo llega al puerto que pide contraseña.
+- La cuenta del dueño usa su base de siempre (`TEACHESS_DB`), así que ve las mismas partidas dentro y fuera. No se copia nada.
+- **Copias de seguridad** (`accounts/backup.py`): una al día de todas las bases, 7 días, en `TEACHESS_BACKUP_DIR` (por defecto `data/backups`, el mismo disco). Al borrar una cuenta se borran también sus copias. Restaurar es cerrar Teachess y copiar el archivo de vuelta a su sitio.
+
 ## Fuentes de datos
 
 - **Chess.com** (API pública, sin autenticación): `https://api.chess.com/pub/player/{usuario}/games/archives` y `.../games/{YYYY}/{MM}`. Enviar un `User-Agent` identificable y respetar los límites de uso.
@@ -249,6 +255,7 @@ uv run teachess analyze --user <usuario> | --game <id> [--depth N] [--reanalyze]
 uv run teachess report --user <usuario> | --game <id>
 uv run teachess serve [--port 8000]        # web en http://127.0.0.1:8000 (Teacher, partidas, estadísticas; sincroniza cada 6 h)
 uv run teachess serve --public-url https://<dominio>            # publicado, con cuentas
+uv run teachess share [--off]                # compartir este equipo con un enlace de Tailscale
 uv run teachess accounts create <usuario> --owner [--database <archivo>] | invite | password <usuario>
 uv run teachess mcp                        # servidor MCP del coach (lo arranca Claude Code, ver .mcp.json)
 # En Claude Code: /mcp__teachess__teacher (clase guiada) o /mcp__teachess__coach <id> (una partida)
@@ -257,7 +264,7 @@ uv run teachess coach --game <id>          # chat con el coach por API (de pago,
 
 ## Configuración y secretos
 
-- Variables en `.env` (nunca commitear): `ANTHROPIC_API_KEY`, `TEACHESS_MODEL`, `STOCKFISH_PATH`, `CHESSCOM_USER`, `LICHESS_USER`, `TEACHESS_DB` (por defecto `data/teachess.sqlite`), `TEACHESS_DEPTH` (por defecto 18), `TEACHESS_EFFORT` (por defecto `medium`), `TEACHESS_SYNC_HOURS` (por defecto 6), `TEACHESS_WORKERS` (partidas analizadas a la vez), `TEACHESS_TEACHER_MODEL` (opcional), `TEACHESS_PUBLIC_URL` y `TEACHESS_ACCOUNTS_DIR` (solo para publicarlo).
+- Variables en `.env` (nunca commitear): `ANTHROPIC_API_KEY`, `TEACHESS_MODEL`, `STOCKFISH_PATH`, `CHESSCOM_USER`, `LICHESS_USER`, `TEACHESS_DB` (por defecto `data/teachess.sqlite`), `TEACHESS_DEPTH` (por defecto 18), `TEACHESS_EFFORT` (por defecto `medium`), `TEACHESS_SYNC_HOURS` (por defecto 6), `TEACHESS_WORKERS` (partidas analizadas a la vez), `TEACHESS_TEACHER_MODEL` (opcional), `TEACHESS_PUBLIC_URL` y `TEACHESS_ACCOUNTS_DIR` (solo para publicarlo), `TEACHESS_SHARE_URL` y `TEACHESS_BACKUP_DIR` (para compartir este equipo).
 - Mantener `.env.example` actualizado sin valores reales.
 - No imprimir ni registrar claves ni datos personales en logs.
 

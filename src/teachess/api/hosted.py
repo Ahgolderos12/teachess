@@ -27,6 +27,7 @@ from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from teachess.accounts.backup import BackupService
 from teachess.accounts.store import SESSION_SECONDS, Account, AccountError, AccountStore
 from teachess.api.app import ApiConfig, create_app, mount_web
 from teachess.api.jobs import JobManager
@@ -81,7 +82,8 @@ class PersonalApps:
             anthropic_client=None,
             teacher_enabled=False,
             static_dir=None,
-            processor=Processor(),  # one background refinement at a time for everybody
+            # One background refinement at a time for everybody.
+            processor=base.processor or Processor(),
         )
         self._new_jobs = new_jobs
         self._running: dict[str, _Running] = {}
@@ -99,7 +101,7 @@ class PersonalApps:
         app = create_app(
             replace(
                 self._base,
-                db_path=self._store.db_path(account.id),
+                db_path=self._store.db_path(account),
                 default_users={"chesscom": account.chesscom, "lichess": account.lichess},
                 job_manager=jobs,
             )
@@ -167,6 +169,7 @@ def create_hosted_app(
     base: ApiConfig,
     public_url: str,
     new_jobs: Callable[[], JobManager] = JobManager,
+    backups: BackupService | None = None,
 ) -> FastAPI:
     origin = public_origin(public_url)
     secure = origin.startswith("https://")
@@ -180,7 +183,11 @@ def create_hosted_app(
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await run_in_threadpool(store.purge_data)
         await apps.start_all()
+        if backups is not None:
+            backups.start()
         yield
+        if backups is not None:
+            backups.stop()
         await apps.stop_all()
 
     app = FastAPI(

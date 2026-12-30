@@ -19,6 +19,7 @@ from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
+from teachess.accounts.backup import forget_folder
 from teachess.db import repository as repo
 
 SESSION_SECONDS = 60 * 24 * 3600
@@ -69,8 +70,17 @@ class Account:
 class AccountStore:
     """Opens one connection per operation, so it can be used from any thread."""
 
-    def __init__(self, root: Path, clock: Callable[[], float] = time.time):
+    def __init__(
+        self,
+        root: Path,
+        clock: Callable[[], float] = time.time,
+        *,
+        owner_db: Path | None = None,  # the owner keeps using this file (shared from their PC)
+        backups: Path | None = None,
+    ):
         self._root = root
+        self._owner_db = owner_db
+        self._backups = backups
         self._path = root / "accounts.sqlite"
         self._clock = clock
         root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -181,14 +191,25 @@ class AccountStore:
 
     # --- each person's data ----------------------------------------------------------
 
-    def db_path(self, account_id: str) -> Path:
-        return self._root / "users" / account_id / "teachess.sqlite"
+    def db_path(self, account: Account) -> Path:
+        if account.owner and self._owner_db is not None:
+            return self._owner_db
+        return self._root / "users" / account.id / "teachess.sqlite"
 
-    def import_data(self, account_id: str, source: Path) -> None:
+    def databases(self) -> dict[str, Path]:
+        """Everything worth a backup: name inside the copy -> file."""
+        files = {"accounts.sqlite": self._path}
+        for account in self.list():
+            path = self.db_path(account)
+            inside = path.is_relative_to(self._root)
+            files[path.relative_to(self._root).as_posix() if inside else path.name] = path
+        return files
+
+    def import_data(self, account: Account, source: Path) -> None:
         """Copy an existing Teachess database into the account. The original is only read."""
         if not source.is_file():
             raise AccountError(f"No existe la base de datos {source}.")
-        target = self.db_path(account_id)
+        target = self.db_path(account)
         target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             with (
@@ -209,6 +230,8 @@ class AccountStore:
         for folder in users.iterdir() if users.is_dir() else ():
             if folder.name not in known:
                 shutil.rmtree(folder, ignore_errors=True)
+                if self._backups is not None:
+                    forget_folder(self._backups, f"users/{folder.name}")
 
     # --- sessions and invitations -----------------------------------------------------
 

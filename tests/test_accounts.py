@@ -152,10 +152,10 @@ def test_deleting_an_account_signs_out_and_removes_the_data(
     friend = join(app, owner)
     ok(friend.get("/api/status"))
     account = store.find("friend")
-    assert account is not None and store.db_path(account.id).is_file()
+    assert account is not None and store.db_path(account).is_file()
     ok(owner.delete("/api/auth/accounts/friend"))
     assert friend.get("/api/status").status_code == 401
-    assert not store.db_path(account.id).parent.exists()
+    assert not store.db_path(account).parent.exists()
     assert owner.delete("/api/auth/accounts/alfonso").status_code == 400  # not yourself
     assert ok(owner.get("/api/status"))["games"] == 0
 
@@ -263,7 +263,7 @@ def test_cli_copies_existing_data_without_touching_it(
     assert account is not None and account.owner
     with (
         closing(sqlite3.connect(config.db_path)) as old,
-        closing(repo.connect(store.db_path(account.id))) as new,
+        closing(repo.connect(store.db_path(account))) as new,
     ):
         for table in ("games", "move_analysis", "position_evals", "exercise_attempts"):
             query = f"SELECT * FROM {table} ORDER BY 1, 2"

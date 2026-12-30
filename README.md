@@ -33,6 +33,14 @@ Se abre en `http://127.0.0.1:8000`:
 
 Sin la web, la misma clase se da desde Claude Code en esta carpeta: `/mcp__teachess__teacher` (o `/mcp__teachess__coach <id>` para una partida concreta). El chat por partida dentro de la web usa la API de pago de Anthropic y solo se activa si pones `ANTHROPIC_API_KEY` en `.env`.
 
+## Compartirlo con amigos desde tu PC
+
+1. Instala [Tailscale](https://tailscale.com/download) y entra con tu cuenta (plan gratuito Personal).
+2. Haz doble clic en `scripts/compartir.cmd`: elige tu usuario y contraseña, acepta el permiso que abre Tailscale y copia la invitación.
+3. Envía la invitación. Tus amigos solo necesitan el navegador, y tu PC tiene que estar encendido con Teachess abierto.
+
+Para dejar de compartir: `uv run teachess share --off`.
+
 ## Uso desde la terminal
 
 ```

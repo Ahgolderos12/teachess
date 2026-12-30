@@ -38,9 +38,9 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 
 - [x] Primera pasada en segundos y afinado a profundidad completa en segundo plano (cifras en `CLAUDE.md`).
 - [ ] Que el usuario lo pruebe en su PC con sus partidas.
-- [x] Dónde se publica: Oracle gratis (elegido por el usuario el 2026-12-30). El registro, con su tarjeta, lo hace él.
+- [ ] Dónde se publica: el usuario eligió Oracle, pero el registro le falla (2026-12-30). Preparada la alternativa: su PC con `scripts/compartir.cmd` (Tailscale Funnel). Falta su visto bueno y probarlo en Windows.
 - [x] Cuentas con contraseña, invitaciones y datos separados (decisiones en `CLAUDE.md`).
-- [ ] Publicarlo en Oracle, con el visto bueno del usuario: servidor, dominio con https, Stockfish para ARM, copias de seguridad automáticas y `TEACHESS_WORKERS=2`.
+- [ ] Si se retoma Oracle, publicarlo allí, con el visto bueno del usuario: servidor, dominio con https, Stockfish para ARM, copias de seguridad automáticas y `TEACHESS_WORKERS=2`.
 - [ ] Botón de opiniones.
 - [ ] Teacher de los amigos: conector de Teachess en su propia cuenta gratuita de Claude (sin probar).
 
