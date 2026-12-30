@@ -41,8 +41,9 @@ export function SyncIndicator() {
     label = "Error al sincronizar";
     title = job.error ?? title;
   } else if (job?.status === "done") {
-    label = `Sincronizado hace ${relative(now - job.created_at)}`;
-    if (job.result?.new) label += ` · ${job.result.new} nueva(s)`;
+    const checked = Math.max(job.created_at, status.checked_at ?? 0);
+    label = `Sincronizado hace ${relative(now - checked)}`;
+    if (job.result?.new && checked === job.created_at) label += ` · ${job.result.new} nueva(s)`;
   } else {
     label = "Sin sincronizar";
   }

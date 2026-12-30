@@ -255,6 +255,8 @@ def create_app(config: ApiConfig) -> FastAPI:
                 )
                 entry["new"] = imported["new"]
                 report["new"] += imported["new"]
+                if imported["new"]:
+                    sync.announce()
                 pending = _pending_games(user)
                 if pending:
                     analysed = quick_analysis(pending, progress)
@@ -266,7 +268,8 @@ def create_app(config: ApiConfig) -> FastAPI:
         errors = [e["error"] for e in report["platforms"] if "error" in e]
         if errors and len(errors) == len(players):
             raise JobError(" · ".join(errors))
-        start_refining()
+        if report["new"] or report["analyzed"] or not sync.quiet:
+            start_refining()
         progress(1, 1, "Sincronización terminada.")
         return report
 
@@ -566,6 +569,7 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     @app.get("/api/sync")
     def sync_status() -> dict[str, Any]:
+        sync.watched()
         return {
             **sync.status(),
             "users": dict(sync_users()),

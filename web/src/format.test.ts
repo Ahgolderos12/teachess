@@ -128,6 +128,7 @@ describe("sync polling", () => {
     configured: true,
     interval_hours: 6,
     next_run_at: null,
+    checked_at: null,
     job: null,
     users: {},
     refining: 0,

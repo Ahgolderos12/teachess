@@ -29,7 +29,7 @@ Se abre en `http://127.0.0.1:8000`:
 - **Teacher**: tu profesor. Le escribes lo que quieras, también sobre la jugada que estás mirando, y contesta con tus partidas y Stockfish. Lo responde el Claude Code instalado en tu equipo con tu suscripción: no gasta créditos de la API.
 - **Partidas**: cada partida en el tablero (insignia de cada jugada, por qué falla cada error, mejor jugada, cómo cambió tu probabilidad de ganar, explorador para probar jugadas).
 - **Progreso**: resultados, ELO, aperturas, errores, tiempo, conversión… y lo que ve el profesor.
-- **Importar** (botón en Partidas). Además, mientras la web está abierta, tus partidas nuevas de Chess.com/Lichess se importan y analizan solas al arrancar y cada 6 h (`TEACHESS_SYNC_HOURS`). Cada una se puede ver a los pocos segundos con un análisis rápido, que se afina después en segundo plano (`TEACHESS_WORKERS`: procesadores que usa); las ya analizadas quedan guardadas y no se repiten.
+- **Importar** (botón en Partidas). Además, mientras la web está abierta, tus partidas nuevas de Chess.com/Lichess se importan y analizan solas: al arrancar, cada 5 minutos con la web abierta y cada 6 h si no hay ninguna página abierta (`TEACHESS_SYNC_HOURS`; con 0, solo a mano). Cada una se puede ver a los pocos segundos con un análisis rápido, que se afina después en segundo plano (`TEACHESS_WORKERS`: procesadores que usa); las ya analizadas quedan guardadas y no se repiten.
 
 Sin la web, la misma clase se da desde Claude Code en esta carpeta: `/mcp__teachess__teacher` (o `/mcp__teachess__coach <id>` para una partida concreta). El chat por partida dentro de la web usa la API de pago de Anthropic y solo se activa si pones `ANTHROPIC_API_KEY` en `.env`.
 

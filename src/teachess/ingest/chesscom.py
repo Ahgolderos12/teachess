@@ -32,7 +32,7 @@ def fetch_games(
     """Newest games first, walking monthly archives backwards until max_games."""
     not_found = f"El usuario «{username}» no existe en Chess.com."
     player_url = f"{BASE_URL}/player/{username.lower()}"
-    archives: list[str] = http.get(
+    archives: list[str] = http.get_if_changed(
         client, f"{player_url}/games/archives", not_found_message=not_found
     ).json()["archives"]
     month_url = f"{player_url}/games/{now or datetime.now(UTC):%Y/%m}"
@@ -67,7 +67,7 @@ def _months(
 
 def _games(client: httpx.Client, url: str, *, optional: bool = False) -> list[dict[str, Any]]:
     try:
-        games: list[dict[str, Any]] = http.get(client, url).json()["games"]
+        games: list[dict[str, Any]] = http.get_if_changed(client, url).json()["games"]
     except http.IngestError:
         if optional:
             return []
@@ -113,7 +113,7 @@ def _unarchived_games(
 def _newer_in_pgn(client: httpx.Client, url: str, username: str, newest: int) -> list[ImportedGame]:
     """Games of the month's PGN (newest first) that ended after `newest`."""
     try:
-        text = http.get(client, url).text
+        text = http.get_if_changed(client, url).text
     except http.IngestError:
         return []
     since = datetime.fromtimestamp(newest, UTC).isoformat(timespec="seconds")
@@ -133,7 +133,7 @@ def _controls_played_since(
 ) -> list[str]:
     """Usual time control of each speed whose rating changed after its last archived game."""
     try:
-        stats = http.get(client, url).json()
+        stats = http.get_if_changed(client, url).json()
     except http.IngestError:
         return []
     controls: list[str] = []
