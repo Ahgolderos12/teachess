@@ -9,9 +9,9 @@ from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 import anthropic
-from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from teachess import __version__
@@ -29,7 +29,9 @@ from teachess.api.services import EngineFactory, HttpClientFactory, analyse_game
 from teachess.api.sync import SyncBusyError, SyncService
 from teachess.api.teacher_chat import Screen, TeacherChat
 from teachess.coach.backend import CoachBackend
-from teachess.coach.claude_code import ClaudeCode
+from teachess.coach.claude_code import ClaudeCode, TeacherError
+from teachess.coach.mcp_server import build_server
+from teachess.coach.openrouter import OpenRouter
 from teachess.coach.tools import ToolInputError
 from teachess.config import Effort
 from teachess.db import repository as repo
@@ -65,6 +67,8 @@ class ApiConfig:
     teacher_command: list[str] | None = None  # tests replace Claude Code with a fake
     teacher_model: str | None = None  # Claude model of the Teacher (None: Opus)
     teacher_enabled: bool = True  # False when published: it runs on the owner's subscription
+    # Who answers: the player's own Claude Code, or free models with their OpenRouter account.
+    teacher_ai: Literal["claude", "openrouter"] = "claude"
     editable_players: bool = True  # False with accounts: each account has its own (hosted.py)
     processor: Processor | None = None  # shared between the accounts of a published Teachess
 
@@ -273,10 +277,16 @@ def create_app(config: ApiConfig) -> FastAPI:
     sync = SyncService(
         jobs, run_sync, config.sync_hours * 3600, has_players=lambda: bool(sync_users())
     )
+    openrouter = (
+        OpenRouter(config.db_path.parent, lambda: build_server(backend), config.http_client)
+        if config.teacher_enabled and config.teacher_ai == "openrouter"
+        else None
+    )
     teacher = (
         TeacherChat(
             backend,
-            ClaudeCode(
+            openrouter
+            or ClaudeCode(
                 config.db_path, config.engine_depth, config.teacher_model, config.teacher_command
             ),
         )
@@ -587,10 +597,14 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     @app.get("/api/teacher")
     def teacher_info() -> dict[str, Any]:
-        return {"enabled": teacher is not None, "available": bool(teacher and teacher.available)}
+        return {
+            "enabled": teacher is not None,
+            "available": bool(teacher and teacher.available),
+            "ai": config.teacher_ai,
+        }
 
     def own_page(origin: Annotated[str | None, Header()] = None) -> None:
-        """Another web page must not spend the player's Claude plan."""
+        """Another web page must not spend the player's plan or free questions."""
         if origin and "*" not in config.allowed_hosts:
             if urlsplit(origin).hostname not in config.allowed_hosts:
                 raise HTTPException(403, "Origen no permitido.")
@@ -598,8 +612,39 @@ def create_app(config: ApiConfig) -> FastAPI:
     @app.post("/api/teacher/chats", status_code=201, dependencies=[Depends(own_page)])
     def create_teacher_chat() -> dict[str, Any]:
         if teacher is None or not teacher.available:
-            raise HTTPException(503, "El Teacher con IA necesita Claude Code en este equipo.")
+            missing = "que conectes la IA" if openrouter else "Claude Code en este equipo"
+            raise HTTPException(503, f"El Teacher con IA necesita {missing}.")
         return {"chat_id": teacher.create()}
+
+    if openrouter is not None:
+
+        @app.post("/api/teacher/connection", dependencies=[Depends(own_page)])
+        def start_connection(request: Request) -> dict[str, str]:
+            """Where to sign in to OpenRouter, which only comes back to «localhost»."""
+            port = f":{request.url.port}" if request.url.port else ""
+            return {
+                "url": openrouter.authorize_url(
+                    f"http://localhost{port}/api/teacher/connection/callback"
+                )
+            }
+
+        @app.get("/api/teacher/connection/callback")
+        def finish_connection(request: Request, code: str = "") -> RedirectResponse:
+            try:
+                openrouter.connect(code)
+                result = "conectada"
+            except TeacherError:
+                result = "error"
+            # Back to the address the web is always opened at: «localhost» would be another
+            # site for the browser, without what it remembers.
+            port = f":{request.url.port}" if request.url.port else ""
+            home = f"http://127.0.0.1{port}" if request.url.hostname == "localhost" else ""
+            return RedirectResponse(f"{home}/teacher?ia={result}", status_code=303)
+
+        @app.delete("/api/teacher/connection", dependencies=[Depends(own_page)])
+        def end_connection() -> dict[str, bool]:
+            openrouter.disconnect()
+            return {"available": False}
 
     @app.post("/api/teacher/chats/{chat_id}/messages", dependencies=[Depends(own_page)])
     def teacher_message(

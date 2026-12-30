@@ -1212,7 +1212,17 @@ textarea {
   padding-top: 0;
 }
 
-.teacher-chat :is(.teacher-talk-list, .teacher-form) {
+.teacher-connect {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.teacher-connect p {
+  margin: 0;
+}
+
+.teacher-chat :is(.teacher-talk-list, .teacher-form, .teacher-connect) {
   max-width: 46rem;
 }
 

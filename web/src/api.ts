@@ -136,6 +136,8 @@ export const api = {
     request<TeacherAnswer>(`/api/games/${gameId}/moves/${ply}/questions/${question}`),
   sync: () => request<SyncStatus>("/api/sync"),
   teacher: () => request<TeacherInfo>("/api/teacher"),
+  connectTeacher: () => post<{ url: string }>("/api/teacher/connection", {}),
+  disconnectTeacher: () => request<unknown>("/api/teacher/connection", { method: "DELETE" }),
   createTeacherChat: () => post<{ chat_id: string }>("/api/teacher/chats", {}),
   syncNow: () => post<Job<SyncResult>>("/api/sync", {}),
   job: <R>(id: string) => request<Job<R>>(`/api/jobs/${encodeURIComponent(id)}`),

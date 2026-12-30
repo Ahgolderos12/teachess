@@ -83,9 +83,9 @@ def main() -> None:
     from teachess.api.app import create_app
     from teachess.config import load_settings
 
-    # The Teacher's AI is the player's own Claude Code: not offered to other people.
+    # The Teacher's AI: free models, with an account of each player's own.
     config = replace(
-        cli.web_config(load_settings(), ["127.0.0.1", "localhost"]), teacher_enabled=False
+        cli.web_config(load_settings(), ["127.0.0.1", "localhost"]), teacher_ai="openrouter"
     )
     if open_browser:
         threading.Thread(target=_open_when_ready, args=(port,), daemon=True).start()

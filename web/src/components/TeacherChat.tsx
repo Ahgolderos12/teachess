@@ -3,6 +3,9 @@ import { type FormEvent, Fragment, useEffect, useRef, useState } from "react";
 
 import { colorToMove, sideToMove, TOOL_LABELS, uciSquares } from "../format";
 import { BEST_ARROW } from "../marks";
+import { Link } from "react-router-dom";
+
+import { api } from "../api";
 import { type ChatTurn, useTeacherChat } from "../teacherChat";
 import type { TeacherBoard } from "../types";
 import { Board } from "./Board";
@@ -126,11 +129,60 @@ function ChatBoard({ id, board, canAnswer }: { id: string; board: TeacherBoard; 
   );
 }
 
-/** Where the player writes; without Claude Code it says what is missing. */
-export function TeacherForm({ placeholder = "Pregúntame lo que quieras…" }: { placeholder?: string }) {
-  const { available, enabled, busy, turns, send, restart } = useTeacherChat();
+/** The free AI: each player signs in to an account of their own, once. */
+function ConnectAI() {
+  const [error, setError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const connect = () => {
+    setLeaving(true);
+    setError(null);
+    api
+      .connectTeacher()
+      .then(({ url }) => window.location.assign(url))
+      .catch((err: unknown) => {
+        setLeaving(false);
+        setError(err instanceof Error ? err.message : String(err));
+      });
+  };
+  return (
+    <div className="teacher-connect">
+      <p>
+        <strong>Escríbeme con tus palabras, gratis.</strong> Conecta la IA una vez: creas una cuenta
+        gratuita en OpenRouter, aceptas y vuelves aquí.
+      </p>
+      <p className="muted small">
+        Lo que escribas y los datos de las partidas de las que hablemos se envían a OpenRouter y a
+        la empresa de cada IA, que puede usarlos para entrenarla. No escribas nada privado. Hay un
+        máximo de preguntas al día.
+      </p>
+      <button type="button" className="button" onClick={connect} disabled={leaving}>
+        {leaving ? "Abriendo OpenRouter…" : "Conectar la IA"}
+      </button>
+      {error && <Alert kind="error">{error}</Alert>}
+    </div>
+  );
+}
+
+/** Where the player writes; without an AI it says what is missing. */
+export function TeacherForm({
+  placeholder = "Pregúntame lo que quieras…",
+  compact = false,
+}: {
+  placeholder?: string;
+  compact?: boolean; // in the panel: connecting the AI is explained on the Teacher page
+}) {
+  const { available, enabled, ai, busy, turns, send, restart } = useTeacherChat();
   const [text, setText] = useState("");
   if (!enabled || available === null) return null;
+  if (!available && ai === "openrouter") {
+    return compact ? (
+      <p className="small">
+        ¿Quieres escribirme con tus palabras? <Link to="/teacher">Conecta la IA gratuita</Link>.
+      </p>
+    ) : (
+      <ConnectAI />
+    );
+  }
   if (!available) {
     return (
       <p className="muted small">

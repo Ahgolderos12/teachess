@@ -478,7 +478,8 @@ export interface SyncStatus {
 
 export interface TeacherInfo {
   enabled: boolean;
-  available: boolean; // Claude Code is installed
+  available: boolean; // Claude Code is installed, or the free AI is connected
+  ai: "claude" | "openrouter"; // who answers
 }
 
 export interface TeacherBoard {

@@ -1,4 +1,5 @@
-"""Conversations with the Teacher in the web, answered by the player's own Claude Code.
+"""Conversations with the Teacher in the web, answered by the player's own AI: their
+Claude Code, or free models through their OpenRouter account.
 
 Every message says what the player has on screen, so «¿por qué es mala?» needs no context.
 Answers are streamed with the same events as the paid coach (`coach_sessions.py`), plus
@@ -10,15 +11,15 @@ import queue
 import threading
 import uuid
 from collections import OrderedDict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 import chess
 
 from teachess.api.coach_sessions import DONE, SessionBusyError, SessionNotFoundError, sse
 from teachess.coach.backend import CoachBackend
-from teachess.coach.claude_code import ClaudeCode, Conversation, TeacherError
+from teachess.coach.claude_code import Conversation, TeacherError
 from teachess.coach.tools import ToolInputError, position_facts
 
 MAX_CONVERSATIONS = 20
@@ -40,19 +41,35 @@ class _Chat:
     busy: threading.Lock = field(default_factory=threading.Lock)
 
 
+class TeacherAI(Protocol):
+    @property
+    def available(self) -> bool: ...
+
+    def close(self) -> None: ...
+
+    def ask(
+        self,
+        conversation: Conversation,
+        text: str,
+        on_text: Callable[[str], None],
+        on_tool: Callable[[str], None],
+        on_tool_done: Callable[[str], None],
+    ) -> None: ...
+
+
 class TeacherChat:
-    def __init__(self, backend: CoachBackend, claude: ClaudeCode):
+    def __init__(self, backend: CoachBackend, ai: TeacherAI):
         self._backend = backend
-        self._claude = claude
+        self._ai = ai
         self._chats: OrderedDict[str, _Chat] = OrderedDict()
         self._lock = threading.Lock()
 
     @property
     def available(self) -> bool:
-        return self._claude.program() is not None
+        return self._ai.available
 
     def close(self) -> None:
-        self._claude.close()
+        self._ai.close()
 
     def create(self) -> str:
         chat_id = uuid.uuid4().hex
@@ -86,7 +103,7 @@ class TeacherChat:
                 events.put({"type": "board", "board": self._backend.teacher_board()})
 
         try:
-            self._claude.ask(
+            self._ai.ask(
                 chat.conversation,
                 self._message(chat, text, screen),
                 on_text=lambda chunk: events.put({"type": "text", "text": chunk}),

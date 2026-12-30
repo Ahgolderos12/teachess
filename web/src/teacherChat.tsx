@@ -12,7 +12,7 @@ import {
 import { api, askTeacher } from "./api";
 import { useStatus } from "./status";
 import { useTeacher } from "./teacher";
-import type { CoachEvent, TeacherBoard } from "./types";
+import type { CoachEvent, TeacherBoard, TeacherInfo } from "./types";
 
 export type AnswerPart =
   | { kind: "text"; text: string }
@@ -52,7 +52,10 @@ export function follow(turn: ChatTurn, event: CoachEvent): ChatTurn {
 
 interface TeacherChatValue {
   available: boolean | null; // null while it is being checked
-  enabled: boolean; // false where there can be no AI: published, or the installed program
+  enabled: boolean; // false where there can be no AI: a published Teachess
+  ai: TeacherInfo["ai"];
+  /** Look again at who can answer: after connecting or disconnecting it. */
+  refresh: () => void;
   turns: ChatTurn[];
   busy: boolean;
   /** `shown`: the message as the player sees it. `alone`: without what is on screen. */
@@ -63,6 +66,8 @@ interface TeacherChatValue {
 const TeacherChatContext = createContext<TeacherChatValue>({
   available: null,
   enabled: false,
+  ai: "claude",
+  refresh: () => undefined,
   turns: [],
   busy: false,
   send: () => undefined,
@@ -73,20 +78,22 @@ const TeacherChatContext = createContext<TeacherChatValue>({
 export function TeacherChatProvider({ children }: { children: ReactNode }) {
   const { status } = useStatus();
   const { move, exercise } = useTeacher();
-  const [info, setInfo] = useState<{ enabled: boolean; available: boolean } | null>(null);
+  const [info, setInfo] = useState<TeacherInfo | null>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [busy, setBusy] = useState(false);
   const chat = useRef<string | null>(null);
   const current = useRef(0); // grows with each new conversation: late answers are dropped
 
   const ready = status !== null;
-  useEffect(() => {
-    if (!ready) return;
+  const refresh = useCallback(() => {
     api
       .teacher()
       .then(setInfo)
-      .catch(() => setInfo({ enabled: false, available: false }));
-  }, [ready]);
+      .catch(() => setInfo({ enabled: false, available: false, ai: "claude" }));
+  }, []);
+  useEffect(() => {
+    if (ready) refresh();
+  }, [ready, refresh]);
 
   const screen = useMemo(
     () => exercise ?? (move && { game_id: move.gameId, ply: move.ply }),
@@ -108,9 +115,10 @@ export function TeacherChatProvider({ children }: { children: ReactNode }) {
           const id = chat.current ?? (await api.createTeacherChat()).chat_id;
           if (current.current !== mine) return;
           chat.current = id;
-          await askTeacher(id, text, alone ? null : screen, (event) =>
-            settle((turn) => follow(turn, event)),
-          );
+          await askTeacher(id, text, alone ? null : screen, (event) => {
+            settle((turn) => follow(turn, event));
+            if (event.type === "error") refresh(); // the connection may have been lost
+          });
         } catch (err) {
           if (current.current === mine) chat.current = null; // the next message starts afresh
           settle((turn) => ({ ...turn, error: err instanceof Error ? err.message : String(err) }));
@@ -120,7 +128,7 @@ export function TeacherChatProvider({ children }: { children: ReactNode }) {
         }
       })();
     },
-    [busy, screen],
+    [busy, screen, refresh],
   );
 
   const restart = useCallback(() => {
@@ -134,12 +142,14 @@ export function TeacherChatProvider({ children }: { children: ReactNode }) {
     () => ({
       available: info?.available ?? null,
       enabled: info?.enabled ?? false,
+      ai: info?.ai ?? "claude",
+      refresh,
       turns,
       busy,
       send,
       restart,
     }),
-    [info, turns, busy, send, restart],
+    [info, refresh, turns, busy, send, restart],
   );
   return <TeacherChatContext.Provider value={value}>{children}</TeacherChatContext.Provider>;
 }
