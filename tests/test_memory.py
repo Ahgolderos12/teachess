@@ -70,6 +70,8 @@ def test_answers_come_from_the_stored_analysis() -> None:
     best = answer_move("best", move, facts)
     assert best is not None
     assert "bajó al 0 %" in best["text"]
+    # The page shows whose each move is: these are the player's, any other one the rival's.
+    assert best["own_moves"] == sorted({move.san, str(move.best_move_san)})
     # Qxf7 stays legal after 3...g6, and the king can take: nothing is claimed about g6xh5.
     assert "puedes capturar" not in best["text"]
     assert answer_move("next", move, facts) is None
@@ -102,8 +104,10 @@ def test_what_the_best_move_does_against_the_reply(
         eval_before=ev(0, best),
         eval_after=ev(0, reply),
     )
-    text = _stops_reply(board, move)
-    assert (text is None) if expected is None else (text is not None and expected in text)
+    stops = _stops_reply(board, move)
+    assert (stops is None) if expected is None else (stops is not None and expected in stops[0])
+    if stops is not None:
+        assert stops[1] == ("axb4" if "capturar" in stops[0] else "")
 
 
 def test_how_often_counts_the_same_kind_of_mistake() -> None:
