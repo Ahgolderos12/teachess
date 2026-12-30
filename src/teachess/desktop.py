@@ -85,7 +85,7 @@ def main() -> None:
 
     # The Teacher's AI: free models, with an account of each player's own.
     config = replace(
-        cli.web_config(load_settings(), ["127.0.0.1", "localhost"]), teacher_ai="openrouter"
+        cli.web_config(load_settings(), ["127.0.0.1", "localhost"]), teacher_ais=("openrouter",)
     )
     if open_browser:
         threading.Thread(target=_open_when_ready, args=(port,), daemon=True).start()

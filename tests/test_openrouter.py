@@ -16,7 +16,7 @@ from teachess.api.app import ApiConfig
 from teachess.coach.openrouter import MODELS
 from tests.test_api import config as api_config  # noqa: F401 - fixture
 from tests.test_api import import_and_analyse, make_client, ok
-from tests.test_teacher_chat import ask
+from tests.test_teacher_chat import FAKE, ask
 
 FEN = "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3"
 
@@ -68,7 +68,7 @@ def client(api_config: ApiConfig, router: FakeOpenRouter) -> Iterator[TestClient
 
         return httpx.Client(transport=httpx.MockTransport(route))
 
-    yield from make_client(replace(api_config, teacher_ai="openrouter", http_client=clients))
+    yield from make_client(replace(api_config, teacher_ais=("openrouter",), http_client=clients))
 
 
 def connect(client: TestClient, code: str = "good") -> httpx.Response:
@@ -98,7 +98,12 @@ def test_the_player_connects_an_account_of_their_own(
     challenge = base64.urlsafe_b64encode(digest).decode().rstrip("=")
     assert query["code_challenge"] == [challenge]
     info = ok(client.get("/api/teacher"))
-    assert info == {"enabled": True, "available": True, "ai": "openrouter"}
+    assert info == {
+        "enabled": True,
+        "available": True,
+        "ai": "openrouter",
+        "choices": ["openrouter"],
+    }
     # The key stays out of the database, which is what gets copied and shared.
     assert b"sk-or-1" not in api_config.db_path.read_bytes()
 
@@ -158,6 +163,33 @@ def test_problems_are_explained(client: TestClient, router: FakeOpenRouter) -> N
     router.answers = [httpx.Response(401)]
     assert "Conecta otra vez" in ask(client, chat, "hola")[-1]["message"]
     assert ok(client.get("/api/teacher"))["available"] is False
+
+
+def test_the_player_chooses_who_answers(
+    api_config: ApiConfig,  # noqa: F811
+    router: FakeOpenRouter,
+) -> None:
+    config = replace(
+        api_config,
+        teacher_command=FAKE,
+        http_client=lambda: httpx.Client(transport=httpx.MockTransport(router)),
+        default_users={},
+    )
+    for client in make_client(config):
+        info = ok(client.get("/api/teacher"))
+        assert info["ai"] == "claude" and info["choices"] == ["claude", "openrouter"]
+        old = ok(client.post("/api/teacher/chats"), 201)["chat_id"]
+        assert ok(client.put("/api/teacher", json={"ai": "openrouter"}))["available"] is False
+        assert client.post("/api/teacher/chats").status_code == 503
+        connect(client)
+        router.answers = [stream({"content": "Hola."})]
+        new = ok(client.post("/api/teacher/chats"), 201)["chat_id"]
+        assert ask(client, new, "hola")[0]["text"] == "Hola."
+        # The conversation that was open goes on with whoever started it.
+        assert ask(client, old, "hola")[-1]["type"] == "done"
+        assert [r for r in router.requests if "messages" in r][1:] == []
+    for client in make_client(config):  # it is remembered
+        assert ok(client.get("/api/teacher"))["ai"] == "openrouter"
 
 
 def test_it_never_asks_for_a_paid_model() -> None:

@@ -27,7 +27,7 @@ from teachess.api.jobs import JobError, JobManager, Progress
 from teachess.api.refine import Processor, Refiner
 from teachess.api.services import EngineFactory, HttpClientFactory, analyse_games, import_games
 from teachess.api.sync import SyncBusyError, SyncService
-from teachess.api.teacher_chat import Screen, TeacherChat
+from teachess.api.teacher_chat import Screen, TeacherAI, TeacherChat
 from teachess.coach.backend import CoachBackend
 from teachess.coach.claude_code import ClaudeCode, TeacherError
 from teachess.coach.mcp_server import build_server
@@ -44,6 +44,8 @@ from teachess.patterns.ratings import rating_changes
 from teachess.report.builder import load_game_report, load_user_report
 
 MCP_COACH_COMMAND = "/mcp__teachess__coach"
+TEACHER_AI_KEY = "teacher_ai"  # ui_state: who answers in the Teacher's chat
+TeacherAIName = Literal["claude", "openrouter"]
 PLAYERS_KEY = "players"  # ui_state: the usernames typed in the web
 
 
@@ -67,8 +69,9 @@ class ApiConfig:
     teacher_command: list[str] | None = None  # tests replace Claude Code with a fake
     teacher_model: str | None = None  # Claude model of the Teacher (None: Opus)
     teacher_enabled: bool = True  # False when published: it runs on the owner's subscription
-    # Who answers: the player's own Claude Code, or free models with their OpenRouter account.
-    teacher_ai: Literal["claude", "openrouter"] = "claude"
+    # Who can answer: the player's own Claude Code, or free models with their OpenRouter
+    # account. The player chooses in the web; until then, the first one.
+    teacher_ais: tuple[TeacherAIName, ...] = ("claude", "openrouter")
     editable_players: bool = True  # False with accounts: each account has its own (hosted.py)
     processor: Processor | None = None  # shared between the accounts of a published Teachess
 
@@ -105,6 +108,10 @@ class EvaluateRequest(BaseModel):
 
 class MoveRequest(EvaluateRequest):
     move: str = Field(max_length=10)
+
+
+class TeacherAIRequest(BaseModel):
+    ai: TeacherAIName
 
 
 class ExerciseAnswer(BaseModel):
@@ -282,20 +289,23 @@ def create_app(config: ApiConfig) -> FastAPI:
     )
     openrouter = (
         OpenRouter(config.db_path.parent, lambda: build_server(backend), config.http_client)
-        if config.teacher_enabled and config.teacher_ai == "openrouter"
+        if config.teacher_enabled and "openrouter" in config.teacher_ais
         else None
     )
-    teacher = (
-        TeacherChat(
-            backend,
-            openrouter
-            or ClaudeCode(
-                config.db_path, config.engine_depth, config.teacher_model, config.teacher_command
-            ),
+    ais: dict[str, TeacherAI] = {}
+    if config.teacher_enabled and "claude" in config.teacher_ais:
+        ais["claude"] = ClaudeCode(
+            config.db_path, config.engine_depth, config.teacher_model, config.teacher_command
         )
-        if config.teacher_enabled
-        else None
-    )
+    if openrouter is not None:
+        ais["openrouter"] = openrouter
+    teacher = TeacherChat(backend, ais) if ais else None
+
+    def teacher_ai() -> str:
+        """Who answers now: what the player chose, if it can still be chosen."""
+        with backend.connection() as conn:
+            saved = repo.get_ui_state(conn, TEACHER_AI_KEY) or {}
+        return saved["ai"] if saved.get("ai") in ais else config.teacher_ais[0]
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -601,10 +611,12 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     @app.get("/api/teacher")
     def teacher_info() -> dict[str, Any]:
+        ai = teacher_ai()
         return {
             "enabled": teacher is not None,
-            "available": bool(teacher and teacher.available),
-            "ai": config.teacher_ai,
+            "available": ai in ais and ais[ai].available,
+            "ai": ai,
+            "choices": list(ais),
         }
 
     def own_page(origin: Annotated[str | None, Header()] = None) -> None:
@@ -615,10 +627,19 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     @app.post("/api/teacher/chats", status_code=201, dependencies=[Depends(own_page)])
     def create_teacher_chat() -> dict[str, Any]:
-        if teacher is None or not teacher.available:
-            missing = "que conectes la IA" if openrouter else "Claude Code en este equipo"
+        ai = teacher_ai()
+        if teacher is None or not ais[ai].available:
+            missing = "Claude Code en este equipo" if ai == "claude" else "que conectes la IA"
             raise HTTPException(503, f"El Teacher con IA necesita {missing}.")
-        return {"chat_id": teacher.create()}
+        return {"chat_id": teacher.create(ai)}
+
+    @app.put("/api/teacher", dependencies=[Depends(own_page)])
+    def choose_teacher_ai(body: TeacherAIRequest) -> dict[str, Any]:
+        if body.ai not in ais:
+            raise HTTPException(400, "Esa IA no se puede usar en este Teachess.")
+        with backend.connection() as conn:
+            repo.set_ui_state(conn, TEACHER_AI_KEY, {"ai": body.ai})
+        return teacher_info()
 
     if openrouter is not None:
 

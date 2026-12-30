@@ -11,7 +11,7 @@ import queue
 import threading
 import uuid
 from collections import OrderedDict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -34,13 +34,6 @@ class Screen:
     unsolved: bool = False  # an exercise: the answer must stay secret
 
 
-@dataclass
-class _Chat:
-    conversation: Conversation = field(default_factory=Conversation)
-    screen: Screen | None = None  # what the Teacher was last told
-    busy: threading.Lock = field(default_factory=threading.Lock)
-
-
 class TeacherAI(Protocol):
     @property
     def available(self) -> bool: ...
@@ -57,24 +50,29 @@ class TeacherAI(Protocol):
     ) -> None: ...
 
 
+@dataclass
+class _Chat:
+    ai: TeacherAI  # a conversation stays with whoever started it
+    conversation: Conversation = field(default_factory=Conversation)
+    screen: Screen | None = None  # what the Teacher was last told
+    busy: threading.Lock = field(default_factory=threading.Lock)
+
+
 class TeacherChat:
-    def __init__(self, backend: CoachBackend, ai: TeacherAI):
+    def __init__(self, backend: CoachBackend, ais: Mapping[str, TeacherAI]):
         self._backend = backend
-        self._ai = ai
+        self._ais = ais
         self._chats: OrderedDict[str, _Chat] = OrderedDict()
         self._lock = threading.Lock()
 
-    @property
-    def available(self) -> bool:
-        return self._ai.available
-
     def close(self) -> None:
-        self._ai.close()
+        for ai in self._ais.values():
+            ai.close()
 
-    def create(self) -> str:
+    def create(self, ai: str) -> str:
         chat_id = uuid.uuid4().hex
         with self._lock:
-            self._chats[chat_id] = _Chat()
+            self._chats[chat_id] = _Chat(self._ais[ai])
             while len(self._chats) > MAX_CONVERSATIONS:
                 self._chats.popitem(last=False)
         return chat_id
@@ -103,7 +101,7 @@ class TeacherChat:
                 events.put({"type": "board", "board": self._backend.teacher_board()})
 
         try:
-            self._ai.ask(
+            chat.ai.ask(
                 chat.conversation,
                 self._message(chat, text, screen),
                 on_text=lambda chunk: events.put({"type": "text", "text": chunk}),

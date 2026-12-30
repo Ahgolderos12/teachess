@@ -262,10 +262,11 @@ const STARTERS = [
 
 /** The conversation with the Teacher, next to today's class. */
 function Talk() {
-  const { enabled, available, ai, refresh, turns, send } = useTeacherChat();
+  const { enabled, available, ai, choices, choose, refresh, turns, send } = useTeacherChat();
   const [params] = useSearchParams();
   const [problem, setProblem] = useState<string | null>(null);
   if (!enabled) return null; // it would run on somebody else's subscription
+  const fail = (err: unknown) => setProblem(err instanceof Error ? err.message : String(err));
   return (
     <section id="clase" className="ruled ruled-strong teacher-chat">
       <div>
@@ -275,6 +276,28 @@ function Talk() {
           compruebo las jugadas con Stockfish.
         </p>
       </div>
+      {choices.length > 1 && (
+        <div className="teacher-choice">
+          <span className="muted small">Responde</span>
+          <div className="tabs" role="group" aria-label="Qué IA responde">
+            {choices.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={option === ai ? "tab tab-active" : "tab"}
+                aria-pressed={option === ai}
+                onClick={() => {
+                  if (option === ai) return;
+                  setProblem(null);
+                  choose(option).catch(fail);
+                }}
+              >
+                {option === "claude" ? "Claude (tu plan)" : "IA gratuita"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {params.get("ia") === "error" && !available && (
         <Alert kind="error">No se ha podido conectar la IA. Prueba otra vez.</Alert>
       )}
@@ -308,10 +331,7 @@ function Talk() {
             type="button"
             className="link-button"
             onClick={() =>
-              api
-                .disconnectTeacher()
-                .then(refresh)
-                .catch((err: unknown) => setProblem(err instanceof Error ? err.message : String(err)))
+              api.disconnectTeacher().then(refresh).catch(fail)
             }
           >
             Desconectar la IA

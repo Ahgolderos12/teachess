@@ -477,10 +477,13 @@ export interface SyncStatus {
   refining: number; // games with a quick analysis still to be redone at full depth
 }
 
+export type TeacherAI = "claude" | "openrouter";
+
 export interface TeacherInfo {
   enabled: boolean;
   available: boolean; // Claude Code is installed, or the free AI is connected
-  ai: "claude" | "openrouter"; // who answers
+  ai: TeacherAI; // who answers
+  choices: TeacherAI[]; // who could
 }
 
 export interface TeacherBoard {

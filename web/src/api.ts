@@ -20,6 +20,7 @@ import type {
   Status,
   SyncResult,
   SyncStatus,
+  TeacherAI,
   TeacherAnswer,
   TeacherInfo,
   Today,
@@ -136,6 +137,8 @@ export const api = {
     request<TeacherAnswer>(`/api/games/${gameId}/moves/${ply}/questions/${question}`),
   sync: () => request<SyncStatus>("/api/sync"),
   teacher: () => request<TeacherInfo>("/api/teacher"),
+  chooseTeacher: (ai: TeacherAI) =>
+    request<TeacherInfo>("/api/teacher", { method: "PUT", body: JSON.stringify({ ai }) }),
   connectTeacher: () => post<{ url: string }>("/api/teacher/connection", {}),
   disconnectTeacher: () => request<unknown>("/api/teacher/connection", { method: "DELETE" }),
   createTeacherChat: () => post<{ chat_id: string }>("/api/teacher/chats", {}),

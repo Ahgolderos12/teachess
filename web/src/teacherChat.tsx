@@ -54,6 +54,9 @@ interface TeacherChatValue {
   available: boolean | null; // null while it is being checked
   enabled: boolean; // false where there can be no AI: a published Teachess
   ai: TeacherInfo["ai"];
+  choices: TeacherInfo["choices"];
+  /** Changing who answers starts another conversation: the new one has not heard this one. */
+  choose: (ai: TeacherInfo["ai"]) => Promise<void>;
   /** Look again at who can answer: after connecting or disconnecting it. */
   refresh: () => void;
   turns: ChatTurn[];
@@ -67,6 +70,8 @@ const TeacherChatContext = createContext<TeacherChatValue>({
   available: null,
   enabled: false,
   ai: "claude",
+  choices: [],
+  choose: () => Promise.resolve(),
   refresh: () => undefined,
   turns: [],
   busy: false,
@@ -89,7 +94,7 @@ export function TeacherChatProvider({ children }: { children: ReactNode }) {
     api
       .teacher()
       .then(setInfo)
-      .catch(() => setInfo({ enabled: false, available: false, ai: "claude" }));
+      .catch(() => setInfo({ enabled: false, available: false, ai: "claude", choices: [] }));
   }, []);
   useEffect(() => {
     if (ready) refresh();
@@ -138,18 +143,28 @@ export function TeacherChatProvider({ children }: { children: ReactNode }) {
     setBusy(false);
   }, []);
 
+  const choose = useCallback(
+    async (ai: TeacherInfo["ai"]) => {
+      setInfo(await api.chooseTeacher(ai));
+      restart();
+    },
+    [restart],
+  );
+
   const value = useMemo(
     () => ({
       available: info?.available ?? null,
       enabled: info?.enabled ?? false,
       ai: info?.ai ?? "claude",
+      choices: info?.choices ?? [],
+      choose,
       refresh,
       turns,
       busy,
       send,
       restart,
     }),
-    [info, refresh, turns, busy, send, restart],
+    [info, choose, refresh, turns, busy, send, restart],
   );
   return <TeacherChatContext.Provider value={value}>{children}</TeacherChatContext.Provider>;
 }
