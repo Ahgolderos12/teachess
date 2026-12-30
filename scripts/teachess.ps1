@@ -28,6 +28,9 @@ if ((-not $built -or $built.LastWriteTime -lt $newest) -and (Get-Command npm.cmd
     Pop-Location
 }
 
+# The desktop shortcut takes its icon from data\teachess.ico.
+Copy-Item "$project\scripts\teachess.ico" "$project\data\teachess.ico" -ErrorAction SilentlyContinue
+
 $listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($listener) {
     $server = Get-Process32 $listener.OwningProcess
