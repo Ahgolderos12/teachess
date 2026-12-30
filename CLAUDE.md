@@ -168,6 +168,7 @@ Decisiones de insignias y motor (2026-12-29, pedidas por el usuario en su Notion
 - El usuario y Claude comparten la página «Teachess» de Notion para anotar mejoras y decidir qué sigue.
 
 Decisiones de la pantalla de análisis y la lista de partidas (2026-12-30, pedidas por el usuario):
+- **Una partida se abre en la posición inicial** (jugada 0; pedido por el usuario el 2026-12-30), no en su peor error: sin las jugadas previas no se recuerda cómo se llegó ahí. «Siguiente momento» recorre los errores por orden, y los enlaces con `?ply=` (Hoy, Teacher) abren esa jugada.
 - Junto al tablero solo hay una **franja de la jugada actual** (`MoveStrip`): insignia, jugada, probabilidad de ganar antes → después y el motivo del fallo en una línea (sin el paréntesis final; completo en «Tus momentos críticos»). Tiene altura fija y la lista de jugadas ocupa el resto, hasta la altura del tablero.
 - Botón **«Mejor»**, como en Chess.com: enseña la posición anterior con la mejor jugada en verde. La flecha roja de la jugada hecha solo sale si fue un fallo.
 - **Frase resumen** (`patterns/story.py`, campo `story` de `GET /api/games/{id}`): el error decisivo (del jugador si perdió, del rival si ganó; en tablas, el mayor vuelco, sin llamarlo decisivo) y la precisión frente a la media del jugador, que es la misma de Progreso y necesita 5 partidas analizadas.
