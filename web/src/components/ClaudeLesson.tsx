@@ -290,7 +290,6 @@ function BoardPanel({
             arrows,
             squareStyles: shown?.squareStyles ?? {},
             allowDragging: canMove,
-            allowDrawingArrows: true,
             canDragPiece: ({ piece }) => piece.pieceType[0] === sideToMove(currentFen),
             onPieceDrop,
             animationDurationInMs: 200,

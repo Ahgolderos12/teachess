@@ -1,5 +1,5 @@
 import type { ComponentProps, CSSProperties, JSX } from "react";
-import { Chessboard } from "react-chessboard";
+import { Chessboard, defaultArrowOptions } from "react-chessboard";
 
 import { badgePosition } from "../badges";
 import type { Badge } from "../types";
@@ -61,6 +61,12 @@ export function PieceIcon({ code }: { code: string }) {
 }
 
 const LOOK: BoardOptions = {
+  // The player's own arrows (right button): on every board, in a colour no explanation uses.
+  allowDrawingArrows: true,
+  arrowOptions: {
+    ...defaultArrowOptions,
+    colors: { ...defaultArrowOptions.colors, default: "#2468b4" },
+  },
   pieces: PIECES,
   lightSquareStyle: { backgroundColor: LIGHT },
   darkSquareStyle: { backgroundColor: DARK },
@@ -73,7 +79,7 @@ export function Board({
   options,
   badge,
 }: {
-  options: BoardOptions;
+  options: Omit<BoardOptions, "allowDrawingArrows">;
   badge?: { square: string; badge: Badge } | null; // verdict pinned to a square
 }) {
   const position = badge && badgePosition(badge.square, options.boardOrientation ?? "white", BADGE_SIZE);
