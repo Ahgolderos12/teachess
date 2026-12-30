@@ -240,3 +240,14 @@ def test_a_game_with_only_the_day_is_ordered_by_its_import(conn: sqlite3.Connect
     add("old, by hand", "2026-12-29", "2026-12-30T18:00:00+00:00")
     order = [g.game.external_id for g in repo.list_games(conn)]
     assert order == ["after", "by hand", "before", "old, by hand"]
+
+
+def test_second_best_reply_comes_from_the_next_move(conn: sqlite3.Connection) -> None:
+    repo.insert_game(conn, GAME)
+    after = replace(START_EVAL, best_move="e7e5", pv=("e7e5",))
+    first = replace(MOVE, eval_after=after)
+    reply = replace(MOVE, ply=2, san="e5", uci="e7e5", eval_before=replace(after, second_cp=80))
+    repo.save_move_analysis(conn, 1, [first, reply], depth=12)
+    stored = repo.get_move_analysis(conn, 1)
+    assert stored[0].eval_after == reply.eval_before
+    assert stored[1].eval_after.second is None  # the last position has no move that answers it

@@ -64,7 +64,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [x] Cuentas con contraseña, invitaciones y datos separados (decisiones en `CLAUDE.md`).
 - [ ] Si se retoma Oracle, publicarlo allí, con el visto bueno del usuario: servidor, dominio con https, Stockfish para ARM, copias de seguridad automáticas y `TEACHESS_WORKERS=2`.
 - [ ] Botón de opiniones.
-- [ ] Teacher con IA para los amigos: por decidir. Recomendado, una extensión de Claude Desktop con las herramientas de Teachess, cada uno con su cuenta gratuita de Claude (sin probar).
+- [ ] Teacher con IA para los amigos: programado con OpenRouter en el instalador, cada uno con su cuenta gratuita (decisiones en `CLAUDE.md`). Probado con una cuenta real: responde en 5-7 s, pero mete algún dato falso; sirve de respaldo. El usuario también la quiere para él: selector en la página Teacher.
 
 ## Analizador (hilo 2)
 
@@ -77,6 +77,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [x] Pintar en el tablero los `marks` (botón «¿Por qué?») y enseñar la salida del libro en la lista de jugadas. En los ejercicios, desde la primera pantalla. Falta que el usuario lo pruebe con sus partidas.
 - [x] El análisis dibuja solo la clavada, el ataque doble y demás que crea cada jugada (`engine/created.py`). Falta que el usuario lo pruebe. La versión que funcione solo en el navegador tiene que portarlo.
 - [x] «Errores a tu nivel» (`engine/level.py`, decisiones en `CLAUDE.md`): etiquetas en la partida y en los ejercicios, y Hoy empieza por los que podías ver.
+- [x] El nivel también en los fallos del rival, e insignia «Astuta» (Tricky, `!?`). Falta ver cuántas salen en las partidas del usuario.
 - [ ] Ajustar los límites de «Errores a tu nivel» cuando el usuario lo pruebe con sus partidas (en el repositorio solo hay 47 fallos suyos de muestra).
 
 ## Partidas importadas a mano

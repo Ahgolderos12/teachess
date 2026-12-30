@@ -276,3 +276,11 @@ def test_minor_defects_do_not_explain_big_mistakes() -> None:
         if case["reason"] in ("weak_pawns", "slow_development", "missed_tempo"):
             assert case["loss"] < 20
             assert explain_case({**case, "loss": 45}).reason != case["reason"]
+
+
+def test_a_piece_taken_back_just_after_the_line_is_not_lost() -> None:
+    """Real game: 20... Rxh5 is answered by 22. Qxh5, right where the line used to be cut."""
+    fen = "r3k2r/pppq1pb1/3p1n2/5R1p/2B1P1pP/2PP2P1/PP6/RN1Q2K1 w kq - 1 16"
+    reply = ("d6d5 c4d5 e8c8 g1h2 f6d5 f5d5 d7e7 d5h5 h8h5 d1g4 e7e6 g4h5 d8d3 a1g1").split()
+    result = explain(fen, "b1a3", line("b1d2", cp=200), line(*reply, cp=130), loss=12)
+    assert "torre" not in result.text and result.reason != "loses_material"

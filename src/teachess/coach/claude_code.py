@@ -48,7 +48,7 @@ _ERRORS = {
     "authentication_failed": SIGNED_OUT,
     "oauth_org_not_allowed": SIGNED_OUT,
     "rate_limit": "Has llegado al límite de uso de tu plan de Claude. Se renueva solo: prueba "
-    "más tarde. Mientras tanto tienes las preguntas preparadas y los ejercicios.",
+    "más tarde o elige «IA gratuita» en la página Teacher.",
     "overloaded": "Claude está saturado ahora mismo. Prueba en un par de minutos.",
     "server_error": "Claude ha fallado al responder. Prueba en un par de minutos.",
 }
@@ -60,10 +60,11 @@ class TeacherError(Exception):
 
 @dataclass
 class Conversation:
-    """What Claude Code needs to continue a conversation."""
+    """What is needed to continue a conversation, whichever AI answers."""
 
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
-    started: bool = False
+    started: bool = False  # Claude Code remembers the rest by the id
+    messages: list[dict[str, Any]] = field(default_factory=list)  # OpenRouter remembers nothing
 
 
 def find_claude() -> str | None:
@@ -105,6 +106,10 @@ class ClaudeCode:
             return self._program
         found = find_claude()
         return [found] if found else None
+
+    @property
+    def available(self) -> bool:
+        return self.program() is not None
 
     def close(self) -> None:
         with self._lock:

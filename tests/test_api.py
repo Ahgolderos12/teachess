@@ -249,8 +249,8 @@ def test_game_detail(client: TestClient) -> None:
     assert client.get("/api/games/42").status_code == 404
 
 
-def test_only_the_players_mistakes_get_a_level() -> None:
-    headers = '[WhiteElo "1010"]\n[BlackElo "990"]\n\n'
+def test_mistakes_get_a_level_for_the_rating_of_who_moved() -> None:
+    headers = '[WhiteElo "2500"]\n[BlackElo "990"]\n\n'
     game = ImportedGame(
         platform="lichess",
         external_id="1",
@@ -269,7 +269,7 @@ def test_only_the_players_mistakes_get_a_level() -> None:
     levels = {m["ply"]: m["analysis"]["level"] for m in detail["moves"]}
     assert levels[6] == "visible"  # 3...Nf6 allows mate in one
     assert detail["moves"][2]["analysis"]["classification"] == "inaccuracy"
-    assert levels[3] is None  # 2. Qh5, the rival's
+    assert levels[3] == "visible"  # 2. Qh5, the rival's: hard to see for 990, not for 2500
 
 
 def test_game_story_and_practice(client: TestClient) -> None:

@@ -121,7 +121,7 @@ def follow(start: chess.Board, pv: tuple[str, ...]) -> Line:
     events: list[Capture] = []
     balance = [0]  # after each ply, for the side moving first
     quiet = [True]
-    for ply, uci in enumerate(pv[:LINE_PLIES]):
+    for ply, uci in enumerate(pv):
         try:
             move = chess.Move.from_uci(uci)
         except ValueError:
@@ -161,11 +161,19 @@ def follow(start: chess.Board, pv: tuple[str, ...]) -> Line:
     # An exchange is over when the next move of the line neither captures nor promotes. The
     # end of the line only counts if it is quiet too: a capture there may have a recapture.
     settled = [i for i in range(len(moves) + 1) if (i < len(moves) and quiet[i + 1]) or quiet[i]]
+    # A gain whose taker falls right after the cut only counts if the whole line keeps something.
+    given_back = _taken_back(events, first)
+    final = balance[settled[-1]]
+    moves = moves[:LINE_PLIES]
+    events = [event for event in events if event.ply < LINE_PLIES]
+    settled = [i for i in settled if i <= LINE_PLIES]
     end = settled[-1]
     net = balance[end]
     reached = end
     while reached > 0 and balance[reached - 1] == net:
         reached -= 1
+    if given_back and final < VALUES[chess.PAWN]:
+        net = min(net, final)
     return Line(
         start.copy(stack=False),
         tuple(moves),
@@ -174,6 +182,13 @@ def follow(start: chess.Board, pv: tuple[str, ...]) -> Line:
         max(0, reached - 1),
         tuple(settled),
     )
+
+
+def _taken_back(events: list[Capture], first: chess.Color) -> bool:
+    """Past the followed line, a piece that had won something is captured where it took it."""
+    won = {(e.capturer, e.square) for e in events if e.by == first and e.ply < LINE_PLIES}
+    later = [e for e in events if e.ply >= LINE_PLIES and e.by != first]
+    return any((e.origin, e.square) in won for e in later)
 
 
 # --- board helpers -----------------------------------------------------------------------

@@ -1,4 +1,5 @@
-"""Conversations with the Teacher in the web, answered by the player's own Claude Code.
+"""Conversations with the Teacher in the web, answered by the player's own AI: their
+Claude Code, or free models through their OpenRouter account.
 
 Every message says what the player has on screen, so «¿por qué es mala?» needs no context.
 Answers are streamed with the same events as the paid coach (`coach_sessions.py`), plus
@@ -10,15 +11,15 @@ import queue
 import threading
 import uuid
 from collections import OrderedDict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 import chess
 
 from teachess.api.coach_sessions import DONE, SessionBusyError, SessionNotFoundError, sse
 from teachess.coach.backend import CoachBackend
-from teachess.coach.claude_code import ClaudeCode, Conversation, TeacherError
+from teachess.coach.claude_code import Conversation, TeacherError
 from teachess.coach.tools import ToolInputError, position_facts
 
 MAX_CONVERSATIONS = 20
@@ -33,31 +34,45 @@ class Screen:
     unsolved: bool = False  # an exercise: the answer must stay secret
 
 
+class TeacherAI(Protocol):
+    @property
+    def available(self) -> bool: ...
+
+    def close(self) -> None: ...
+
+    def ask(
+        self,
+        conversation: Conversation,
+        text: str,
+        on_text: Callable[[str], None],
+        on_tool: Callable[[str], None],
+        on_tool_done: Callable[[str], None],
+    ) -> None: ...
+
+
 @dataclass
 class _Chat:
+    ai: TeacherAI  # a conversation stays with whoever started it
     conversation: Conversation = field(default_factory=Conversation)
     screen: Screen | None = None  # what the Teacher was last told
     busy: threading.Lock = field(default_factory=threading.Lock)
 
 
 class TeacherChat:
-    def __init__(self, backend: CoachBackend, claude: ClaudeCode):
+    def __init__(self, backend: CoachBackend, ais: Mapping[str, TeacherAI]):
         self._backend = backend
-        self._claude = claude
+        self._ais = ais
         self._chats: OrderedDict[str, _Chat] = OrderedDict()
         self._lock = threading.Lock()
 
-    @property
-    def available(self) -> bool:
-        return self._claude.program() is not None
-
     def close(self) -> None:
-        self._claude.close()
+        for ai in self._ais.values():
+            ai.close()
 
-    def create(self) -> str:
+    def create(self, ai: str) -> str:
         chat_id = uuid.uuid4().hex
         with self._lock:
-            self._chats[chat_id] = _Chat()
+            self._chats[chat_id] = _Chat(self._ais[ai])
             while len(self._chats) > MAX_CONVERSATIONS:
                 self._chats.popitem(last=False)
         return chat_id
@@ -86,7 +101,7 @@ class TeacherChat:
                 events.put({"type": "board", "board": self._backend.teacher_board()})
 
         try:
-            self._claude.ask(
+            chat.ai.ask(
                 chat.conversation,
                 self._message(chat, text, screen),
                 on_text=lambda chunk: events.put({"type": "text", "text": chunk}),

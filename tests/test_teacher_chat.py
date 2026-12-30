@@ -53,7 +53,7 @@ def test_the_teacher_answers_about_the_move_on_screen(
     api_config: ApiConfig,  # noqa: F811
 ) -> None:
     import_and_analyse(client)
-    assert ok(client.get("/api/teacher")) == {"enabled": True, "available": True}
+    assert ok(client.get("/api/teacher"))["available"] is True
     chat = ok(client.post("/api/teacher/chats"), 201)["chat_id"]
     events = ask(client, chat, "¿Por qué?", game_id=1, ply=6)
     assert [e["type"] for e in events if e["type"] != "text"] == ["tool", "done"]
@@ -115,7 +115,7 @@ def test_without_claude_code_there_is_no_chat(
 ) -> None:
     monkeypatch.setattr("teachess.coach.claude_code.find_claude", lambda: None)
     for client in make_client(api_config):
-        assert ok(client.get("/api/teacher")) == {"enabled": True, "available": False}
+        assert ok(client.get("/api/teacher"))["available"] is False
         assert client.post("/api/teacher/chats").status_code == 503
 
 

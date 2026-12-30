@@ -6,6 +6,7 @@ export type Badge =
   | "brilliant"
   | "great"
   | "best"
+  | "tricky"
   | "excellent"
   | "good"
   | "book"
@@ -143,7 +144,7 @@ export interface MoveAnalysis {
   classification: Classification;
   badge: Badge;
   explanation: Explanation | null;
-  level: Level | null; // only in the player's own mistakes
+  level: Level | null; // for the rating of who moved
   phase: Phase;
 }
 
@@ -572,9 +573,13 @@ export interface SyncStatus {
   refining: number; // games with a quick analysis still to be redone at full depth
 }
 
+export type TeacherAI = "claude" | "openrouter";
+
 export interface TeacherInfo {
   enabled: boolean;
-  available: boolean; // Claude Code is installed
+  available: boolean; // Claude Code is installed, or the free AI is connected
+  ai: TeacherAI; // who answers
+  choices: TeacherAI[]; // who could
 }
 
 export interface TeacherBoard {
