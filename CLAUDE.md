@@ -124,6 +124,7 @@ Decisiones del Teacher en la web (2026-12-30, maqueta aprobada por el usuario; s
 Decisiones de las partidas importadas a mano (2026-12-30):
 - En un PGN, el nombre manda sobre el color: si juega una cuenta configurada del usuario (Chess.com o Lichess), la partida es suya aunque se escriba el nombre del rival; el color solo decide cuando no coincide ningún nombre.
 - Solo las partidas con plataforma `pgn` se pueden corregir (`PUT /api/games/{id}/player`) o eliminar (`DELETE /api/games/{id}`) desde la propia partida; las demás volverían con la siguiente sincronización. Cambiar de bando no repite el análisis, pero borra las respuestas a sus ejercicios (eran jugadas del rival).
+- La hora se toma del PGN si viene en UTC (`EndTime` o `UTCTime`). Muchos PGN de Chess.com solo traen el día: entonces no se inventa una hora, y para ordenar (`StoredGame.sort_date`) cuenta la de importación, o el final de ese día si se importó después.
 - La misma partida importada a mano y descargada después (mismos jugadores, jugadas y fecha ±1 día) es una sola: la fila pasa a ser la de la plataforma y conserva el análisis.
 
 Decisiones de la aplicación web (plan en `docs/WEB_PLAN.md`):

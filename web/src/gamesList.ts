@@ -8,7 +8,7 @@ type Value = string | number | null | undefined;
 
 /** How the games can be sorted; `first` is the direction that makes sense by default. */
 export const SORTS: Record<SortKey, { label: string; first: Direction; value: (g: GameRow) => Value }> = {
-  date: { label: "Fecha", first: "desc", value: (g) => g.played_at },
+  date: { label: "Fecha", first: "desc", value: (g) => g.sort_date },
   opponent: { label: "Rival", first: "asc", value: (g) => g.opponent },
   opening: { label: "Apertura", first: "asc", value: (g) => g.opening && openingName(g.opening) },
   accuracy: { label: "Tu precisión", first: "desc", value: (g) => g.summary?.accuracy },

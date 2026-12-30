@@ -227,3 +227,16 @@ def test_delete_game_removes_what_hangs_from_it(conn: sqlite3.Connection) -> Non
     assert repo.get_thought(conn, game_id, 1) is None
     repo.save_move_analysis(conn, game_id, [MOVE], depth=12)  # an analysis under way
     assert repo.get_move_analysis(conn, game_id) == []
+
+
+def test_a_game_with_only_the_day_is_ordered_by_its_import(conn: sqlite3.Connection) -> None:
+    def add(name: str, played_at: str, imported_at: str) -> None:
+        repo.insert_game(conn, replace(GAME, external_id=name, played_at=played_at))
+        conn.execute("UPDATE games SET imported_at = ? WHERE external_id = ?", (imported_at, name))
+
+    add("by hand", "2026-12-30", "2026-12-30T16:33:50+00:00")
+    add("before", "2026-12-30T15:45:08+00:00", "2026-12-30T16:17:55+00:00")
+    add("after", "2026-12-30T17:10:00+00:00", "2026-12-30T17:20:00+00:00")
+    add("old, by hand", "2026-12-29", "2026-12-30T18:00:00+00:00")
+    order = [g.game.external_id for g in repo.list_games(conn)]
+    assert order == ["after", "by hand", "before", "old, by hand"]

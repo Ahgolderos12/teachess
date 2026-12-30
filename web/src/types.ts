@@ -55,6 +55,7 @@ export interface GameRow {
   result: string;
   user_result: UserResult;
   played_at: string | null;
+  sort_date: string; // orders games of the same day, also when only the day is known
   time_control: string | null;
   url: string | null;
   opening: string | null;
