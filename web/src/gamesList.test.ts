@@ -15,6 +15,7 @@ const game = (id: number, values: Partial<GameRow> & { accuracy?: number }): Gam
   ({
     id,
     opponent: "Bob",
+    user_color: "white",
     opening: null,
     played_at: "2026-10-01T10:00:00+00:00",
     sort_date: "2026-10-01T10:00:00+00:00",
@@ -37,6 +38,8 @@ describe("games list", () => {
     expect(ids(searchGames(GAMES, "caro kann"))).toEqual([1]);
     expect(ids(searchGames(GAMES, "gambito dama"))).toEqual([2]);
     expect(ids(searchGames(GAMES, "declined BRUNO"))).toEqual([2]);
+    expect(ids(searchGames(GAMES, "caro kann blancas"))).toEqual([1]);
+    expect(ids(searchGames(GAMES, "caro kann negras"))).toEqual([]);
     expect(ids(searchGames(GAMES, "  "))).toEqual([1, 2, 3]);
     expect(searchGames(GAMES, "siciliana")).toEqual([]);
   });

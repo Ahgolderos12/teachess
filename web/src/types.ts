@@ -250,8 +250,14 @@ export interface PlayerOpening extends ResultRecord {
   opening: string;
   color: Color;
   accuracy: number | null;
+  decided_early: number; // not won because of a mistake before move 16
   line: OpeningMove[];
   recent: { game_id: number; opponent: string; outcome: "win" | "draw" | "loss"; played_at: string | null }[];
+}
+
+export interface OpeningList {
+  time_classes: string[]; // of every game, whatever the filter
+  openings: PlayerOpening[];
 }
 
 export interface GameExercises {

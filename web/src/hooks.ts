@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "./api";
+import { cached, fetchCached } from "./cache";
 import type { Job } from "./types";
 
 export interface AsyncState<T> {
@@ -10,9 +11,12 @@ export interface AsyncState<T> {
   reload: () => void;
 }
 
-/** Load data when `deps` change; ignores responses that arrive after a newer request. */
-export function useAsync<T>(load: () => Promise<T>, deps: unknown[]): AsyncState<T> {
-  const [data, setData] = useState<T | null>(null);
+/**
+ * Load data when `deps` change; ignores responses that arrive after a newer request.
+ * With a `key`, what was loaded before under it shows at once while it is asked again.
+ */
+export function useAsync<T>(load: () => Promise<T>, deps: unknown[], key?: string): AsyncState<T> {
+  const [data, setData] = useState<T | null>(() => (key ? cached<T>(key) : null));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [version, setVersion] = useState(0);
@@ -23,8 +27,9 @@ export function useAsync<T>(load: () => Promise<T>, deps: unknown[]): AsyncState
     let current = true;
     setLoading(true);
     setError(null);
-    loadRef
-      .current()
+    const known = key ? cached<T>(key) : null;
+    if (known !== null) setData(known);
+    (key ? fetchCached(key, loadRef.current) : loadRef.current())
       .then((value) => {
         if (current) setData(value);
       })
@@ -37,7 +42,7 @@ export function useAsync<T>(load: () => Promise<T>, deps: unknown[]): AsyncState
     return () => {
       current = false;
     };
-  }, [...deps, version]);
+  }, [...deps, key, version]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { data, error, loading, reload };

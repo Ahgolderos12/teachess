@@ -1,6 +1,8 @@
 from dataclasses import replace
 from typing import Any
 
+from teachess.api import games_list
+from teachess.api.games_list import GamesList
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.models import MoveAnalysis
@@ -48,6 +50,22 @@ def test_an_advantage_slipped_only_if_the_game_was_not_won() -> None:
     assert not card(color="white", moves=late, result="0-1")["slipped"]
 
 
-def test_versions_tell_a_game_was_analysed_again(tmp_path: Any) -> None:
+def test_the_list_only_rebuilds_the_games_analysed_again(monkeypatch: Any, tmp_path: Any) -> None:
+    built: list[int] = []
+
+    def build(game: StoredGame, moves: list[MoveAnalysis]) -> Any:
+        built.append(game.id)
+        return build_game_facts(game, moves)
+
+    monkeypatch.setattr(games_list, "build_game_facts", build)
     with repo.connect(tmp_path / "t.sqlite") as conn:
-        assert repo.list_analysis_versions(conn) == {}
+        for name in ("a", "b"):
+            repo.insert_game(conn, replace(imported(), external_id=name))
+        first, second = 1, 2
+        rows = GamesList()
+        assert {g["id"] for g in rows.load(conn, None, 10)["games"]} == {first, second}
+        rows.load(conn, None, 10)
+        assert sorted(built) == [first, second]
+        repo.save_move_analysis(conn, first, MOVES, 12)
+        [again] = [g for g in rows.load(conn, None, 10)["games"] if g["id"] == first]
+        assert again["moment"]["ply"] == 6 and built[2:] == [first]

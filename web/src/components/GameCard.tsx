@@ -20,6 +20,7 @@ export function GameCard({ game }: { game: GameRow }) {
   const { search } = useLocation(); // so the game page can come back to this same list
   const { moment, summary } = game;
   const state = { list: search };
+  const badges = BADGE_ORDER.filter((badge) => game.badges[badge]);
   return (
     <article className="game-card">
       <BadgedBoard
@@ -63,13 +64,15 @@ export function GameCard({ game }: { game: GameRow }) {
           <dd className="muted small">rival {whole(game.opponent_elo)}</dd>
         </div>
       </dl>
-      <ul className="game-card-badges" aria-label="Tus jugadas destacadas">
-        {BADGE_ORDER.filter((badge) => game.badges[badge]).map((badge) => (
-          <li key={badge} title={BADGES[badge].label}>
-            <MoveBadge badge={badge} size={22} /> {game.badges[badge]}
-          </li>
-        ))}
-      </ul>
+      {badges.length > 0 && (
+        <ul className="game-card-badges" aria-label="Tus jugadas destacadas">
+          {badges.map((badge) => (
+            <li key={badge} title={BADGES[badge].label}>
+              <MoveBadge badge={badge} size={22} /> {game.badges[badge]}
+            </li>
+          ))}
+        </ul>
+      )}
     </article>
   );
 }

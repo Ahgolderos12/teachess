@@ -11,7 +11,8 @@ import { Examples } from "../components/TeacherPanel";
 import { ThoughtForm } from "../components/ThoughtForm";
 import { useDailyExercises } from "../exercises";
 import { PHASE_LABELS } from "../format";
-import { type AsyncState, useAsync } from "../hooks";
+import { type AsyncState } from "../hooks";
+import { useSection } from "../sections";
 import { useStatus } from "../status";
 import { useTeacherChat } from "../teacherChat";
 import type { PlayerMemory, SaidThought, Supposition } from "../types";
@@ -36,7 +37,7 @@ export function TeacherPage() {
 
 function Teacher({ user }: { user: string }) {
   const { today, exercise, position, answer, next } = useDailyExercises(user);
-  const memory = useAsync(() => api.memory(user), [user]);
+  const memory = useSection("memory", user);
   const { hash } = useLocation();
   const ready = memory.data !== null && today.data !== null;
   useEffect(() => {

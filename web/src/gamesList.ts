@@ -1,10 +1,8 @@
 import { openingName } from "./format";
+import { type Direction, sortRows, type Value } from "./sorting";
 import type { GameRow, ResultRecord } from "./types";
 
 export type SortKey = "date" | "opponent" | "opening" | "accuracy" | "elo" | "rival_elo";
-export type Direction = "asc" | "desc";
-
-type Value = string | number | null | undefined;
 
 /** How the games can be sorted; `first` is the direction that makes sense by default. */
 export const SORTS: Record<SortKey, { label: string; first: Direction; value: (g: GameRow) => Value }> = {
@@ -23,20 +21,11 @@ export function parseSort(key: string | null, direction: string | null): [SortKe
 }
 
 /** Games in the given order; those without the figure (e.g. not analysed) always go last. */
-export function sortGames(games: GameRow[], key: SortKey, direction: Direction): GameRow[] {
-  const { value } = SORTS[key];
-  const sign = direction === "asc" ? 1 : -1;
-  return [...games].sort((a, b) => {
-    const [x, y] = [value(a), value(b)];
-    const [noX, noY] = [x == null || x === "", y == null || y === ""];
-    if (noX || noY) return Number(noX) - Number(noY);
-    if (typeof x === "number" && typeof y === "number") return sign * (x - y);
-    return sign * String(x).localeCompare(String(y), "es", { sensitivity: "base", numeric: true });
-  });
-}
+export const sortGames = (games: GameRow[], key: SortKey, direction: Direction): GameRow[] =>
+  sortRows(games, SORTS[key].value, direction);
 
 /** Lower case, without accents, apostrophes or hyphens: "Caro-Kann" and "caro kann" match. */
-function plain(text: string): string {
+export function plain(text: string): string {
   return text
     .normalize("NFD")
     .replace(/[\u0300-\u036f'’]/g, "")
@@ -44,12 +33,12 @@ function plain(text: string): string {
     .toLowerCase();
 }
 
-/** Games whose rival or opening (in Spanish or as in the PGN) has every word of the search. */
+/** Games whose rival, opening (in Spanish or as in the PGN) or colour have every word of the search. */
 export function searchGames(games: GameRow[], query: string): GameRow[] {
   const words = plain(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return games;
   return games.filter((g) => {
-    const text = plain(`${g.opponent} ${g.opening ? openingName(g.opening) : ""} ${g.opening ?? ""}`);
+    const text = plain(`${g.opponent} ${g.opening ? openingName(g.opening) : ""} ${g.opening ?? ""} ${g.user_color === "white" ? "blancas" : "negras"}`);
     return words.every((word) => text.includes(word));
   });
 }

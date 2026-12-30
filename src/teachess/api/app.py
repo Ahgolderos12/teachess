@@ -424,9 +424,9 @@ def create_app(config: ApiConfig) -> FastAPI:
             raise HTTPException(404, str(exc)) from None
 
     @app.get("/api/users/{username}/openings")
-    def user_openings(username: str) -> dict[str, Any]:
+    def user_openings(username: str, games: Annotated[StatsFilter, Query()]) -> dict[str, Any]:
         try:
-            return backend.openings(username)
+            return backend.openings(username, GameFilter(**games.model_dump()))
         except ToolInputError as exc:
             raise HTTPException(404, str(exc)) from None
 

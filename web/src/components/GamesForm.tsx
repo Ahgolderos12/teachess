@@ -52,7 +52,7 @@ function Featured({ game, review }: { game: GameRow; review: boolean }) {
           <span className="featured-game-why">
             Con <Moves text={moment.move} />
             {moment.by_user ? "" : " de tu rival"} pasaste del {moment.win_before} al{" "}
-            {moment.win_after}&nbsp;% de probabilidad de ganar. <MomentReason moment={moment} />
+            {moment.win_after}&nbsp;% de probabilidad de ganar. <MomentReason moment={moment} brief />
           </span>
         ) : (
           <span>{game.summary ? "Nadie cometió un error decisivo." : "Todavía sin analizar."}</span>

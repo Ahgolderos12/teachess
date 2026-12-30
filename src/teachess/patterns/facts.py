@@ -271,10 +271,13 @@ def parse_termination(text: str, final_board: chess.Board) -> Termination:
 
 
 def opening_family(name: str | None) -> str | None:
-    """'Sicilian Defense Alapin Variation 2...d5' -> 'Sicilian Defense'."""
+    """'Sicilian Defense Alapin Variation 2...d5' -> 'Sicilian Defense'.
+
+    Lichess writes the variation after a colon: 'Sicilian Defense: Alapin Variation'.
+    """
     if not name:
         return None
-    words = name.split()
+    words = name.split(":")[0].split()
     for index, word in enumerate(words):
         if word in _OPENING_KEYWORDS:
             return " ".join(words[: index + 1])

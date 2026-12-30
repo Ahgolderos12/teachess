@@ -7,7 +7,6 @@ import { GameCard } from "../components/GameCard";
 import { GamesForm } from "../components/GamesForm";
 import { RecordBar } from "../components/RecordBar";
 import {
-  type Direction,
   groupByDate,
   parseSort,
   searchGames,
@@ -15,7 +14,8 @@ import {
   sortGames,
   SORTS,
 } from "../gamesList";
-import { useAsync } from "../hooks";
+import { useSection } from "../sections";
+import type { Direction } from "../sorting";
 import { useStatus } from "../status";
 import { useSync, useSyncProgress } from "../sync";
 import type { AnalysisResult, GameRow, Job } from "../types";
@@ -58,7 +58,7 @@ export function GamesPage() {
   // Local copy: the address updates in a transition, too late for a text field.
   const [search, setSearch] = useState(query);
   useEffect(() => setSearch((typed) => (typed.trim() === query ? typed : query)), [query]);
-  const games = useAsync(() => api.games(user || undefined), [user]);
+  const games = useSection("games", user);
   const { running: syncing, refresh: refreshSync } = useSync();
   useSyncProgress(games.reload);
   const [job, setJob] = useState<Job<AnalysisResult> | null>(null);

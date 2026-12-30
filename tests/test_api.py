@@ -300,8 +300,14 @@ def test_game_insights_and_openings(client: TestClient) -> None:
     insights = ok(client.get(f"/api/games/{game['id']}/insights"))
     assert set(insights) == {"opening", "phases", "time", "tactics"}
     assert insights["opening"]["record"]["games"] >= 1
-    openings = ok(client.get("/api/users/alice/openings"))["openings"]
-    assert sum(o["games"] for o in openings) >= 1
+    page = ok(client.get("/api/users/alice/openings"))
+    assert sum(o["games"] for o in page["openings"]) >= 1
+    assert all(o["decided_early"] <= o["games"] for o in page["openings"])
+    [speed, *_] = page["time_classes"]
+    same = ok(client.get(f"/api/users/alice/openings?time_class={speed}"))
+    assert same["openings"] and same["time_classes"] == page["time_classes"]
+    other = "daily" if speed != "daily" else "bullet"
+    assert ok(client.get(f"/api/users/alice/openings?time_class={other}"))["openings"] == []
     assert client.get("/api/users/nadie/openings").status_code == 404
 
 

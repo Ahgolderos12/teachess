@@ -6,6 +6,7 @@ import { BarList, LabelBars, LineChart, ResultBar, ResultLegend, StatTile } from
 import { Alert, ErrorCountBadges, Loading, ResultBadge } from "../components/common";
 import { CompareView } from "../components/CompareView";
 import { FilterBar } from "../components/FilterBar";
+import { SortableTable } from "../components/SortableTable";
 import {
   COMPARE_PRESETS,
   describeFilter,
@@ -31,9 +32,10 @@ import {
   TIME_CLASS_LABELS,
 } from "../format";
 import { useAsync } from "../hooks";
+import { useSection } from "../sections";
 import { useStatus } from "../status";
 import { useSyncFinished } from "../sync";
-import type { Diagnosis, Outcome, PlayerStats, Today } from "../types";
+import type { Diagnosis, ErrorCounts, Outcome, PlayerStats, Today } from "../types";
 
 /** Called by a chart row to filter the page by it (clicking the active row clears it). */
 type OnFilter = (patch: Partial<StatsFilter>) => void;
@@ -110,13 +112,13 @@ function StatsBody({ user }: { user: string }) {
   const comparing = params.get("compare") === "1";
   const query = filterQuery(filter);
   const queryB = filterQuery(filterB);
-  const stats = useAsync(() => api.stats(user, query), [user, query]);
+  const stats = useAsync(() => api.stats(user, query), [], `stats:${user}${query && `?${query}`}`);
   const statsB = useAsync(
     () => (comparing ? api.stats(user, queryB) : Promise.resolve(null)),
     [user, queryB, comparing],
   );
-  const diagnosis = useAsync(() => api.diagnosis(user), [user]);
-  const today = useAsync(() => api.today(user), [user]); // same window as the diagnosis
+  const diagnosis = useSection("diagnosis", user);
+  const today = useSection("today", user); // same window as the diagnosis
   const [tools, setTools] = useState(() => comparing || (!isEmptyFilter(filter) && !isPreset(filter)));
   useSyncFinished(() => {
     stats.reload();
@@ -655,33 +657,36 @@ function Errors({ stats }: { stats: PlayerStats }) {
           label="partidas sin errores ni errores graves"
         />
       </div>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Fase</th>
-              <th>Jugadas</th>
-              <th title="Errores y errores graves cada 100 jugadas">Errores serios / 100</th>
-              <th title="Caída media de probabilidad de victoria por jugada">Pérdida media</th>
-              <th>Errores</th>
-            </tr>
-          </thead>
-          <tbody>
-            {PHASES.map((phase) => {
-              const row = errors.by_phase[phase];
-              return (
-                <tr key={phase}>
-                  <td>{PHASE_LABELS[phase]}</td>
-                  <td>{row.moves}</td>
-                  <td>{formatNumber(row.serious_per_100)}</td>
-                  <td>{row.avg_win_loss_pct === null ? "—" : `${formatNumber(row.avg_win_loss_pct)} %`}</td>
-                  <td>{row.counts && <ErrorCountBadges counts={row.counts} />}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <SortableTable
+        rows={PHASES.map((phase) => ({ phase, ...errors.by_phase[phase] }))}
+        rowKey={(row) => row.phase}
+        columns={[
+          {
+            label: "Fase",
+            value: (row) => PHASES.indexOf(row.phase),
+            cell: (row) => PHASE_LABELS[row.phase],
+            first: "asc",
+          },
+          { label: "Jugadas", value: (row) => row.moves },
+          {
+            label: "Errores serios / 100",
+            title: "Errores y errores graves cada 100 jugadas",
+            value: (row) => row.serious_per_100,
+            cell: (row) => formatNumber(row.serious_per_100),
+          },
+          {
+            label: "Pérdida media",
+            title: "Caída media de probabilidad de victoria por jugada",
+            value: (row) => row.avg_win_loss_pct,
+            cell: (row) => (row.avg_win_loss_pct === null ? "—" : `${formatNumber(row.avg_win_loss_pct)} %`),
+          },
+          {
+            label: "Errores",
+            value: (row) => row.counts && errorTotal(row.counts),
+            cell: (row) => row.counts && <ErrorCountBadges counts={row.counts} />,
+          },
+        ]}
+      />
     </section>
   );
 }
@@ -747,56 +752,62 @@ function Openings({ stats, filter, onFilter }: SectionProps) {
     <section className="card">
       <h2>Aperturas</h2>
       <p className="muted small">Pulsa una apertura para ver todas tus estadísticas con ella.</p>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Apertura</th>
-              <th>Color</th>
-              <th>Resultados</th>
-              <th>Precisión</th>
-              <th title="Partidas perdidas o empatadas por un error antes de la jugada 16">
-                Decididas pronto
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats.openings.map((o) => (
-              <tr key={`${o.opening}-${o.color}`}>
-                <td>
-                  <button
-                    type="button"
-                    className={`link-button ${filter.opening === o.opening && filter.color === o.color ? "selected-text" : ""}`}
-                    title="Filtrar por esta apertura y color"
-                    onClick={() =>
-                      onFilter(
-                        filter.opening === o.opening && filter.color === o.color
-                          ? { opening: undefined, color: undefined }
-                          : { opening: o.opening, color: o.color },
-                      )
-                    }
-                  >
-                    {o.opening}
-                  </button>{" "}
-                  <Link to={`/games/${o.last_game_id}`} className="muted small" title="Última partida con esta apertura">
-                    última ↗
-                  </Link>
-                </td>
-                <td>{COLOR_LABELS[o.color]}</td>
-                <td className="cell-bar">
-                  <ResultBar label="" record={o} />
-                </td>
-                <td>{formatNumber(o.accuracy)}</td>
-                <td>{o.decided_early || ""}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SortableTable
+        rows={stats.openings}
+        rowKey={(o) => `${o.opening}-${o.color}`}
+        columns={[
+          {
+            label: "Apertura",
+            first: "asc",
+            value: (o) => openingName(o.opening),
+            cell: (o) => (
+              <>
+                <button
+                  type="button"
+                  className={`link-button ${filter.opening === o.opening && filter.color === o.color ? "selected-text" : ""}`}
+                  title="Filtrar por esta apertura y color"
+                  onClick={() =>
+                    onFilter(
+                      filter.opening === o.opening && filter.color === o.color
+                        ? { opening: undefined, color: undefined }
+                        : { opening: o.opening, color: o.color },
+                    )
+                  }
+                >
+                  {openingName(o.opening)}
+                </button>{" "}
+                <Link to={`/games/${o.last_game_id}`} className="muted small" title="Última partida con esta apertura">
+                  última ↗
+                </Link>
+              </>
+            ),
+          },
+          { label: "Color", first: "asc", value: (o) => COLOR_LABELS[o.color] },
+          { label: "Partidas", value: (o) => o.games },
+          {
+            label: "Resultados",
+            title: "Se ordena por el porcentaje de puntos",
+            className: "cell-bar",
+            value: (row) => row.score_pct,
+            cell: (o) => <ResultBar label="" record={o} />,
+          },
+          { label: "Precisión", value: (o) => o.accuracy, cell: (o) => formatNumber(o.accuracy) },
+          {
+            label: "Decididas pronto",
+            title: "Partidas perdidas o empatadas por un error antes de la jugada 16",
+            value: (o) => o.decided_early,
+            cell: (o) => o.decided_early || "",
+          },
+        ]}
+      />
       <ResultLegend />
     </section>
   );
 }
+
+/** Inaccuracies, mistakes and blunders together, to sort by them. */
+const errorTotal = (counts: ErrorCounts) =>
+  ERROR_CLASSES.reduce((sum, cls) => sum + counts[cls], 0);
 
 function monthEnd(month: string): string {
   const [year, m] = month.split("-").map(Number);
@@ -809,93 +820,106 @@ function Monthly({ stats, filter, onFilter }: SectionProps) {
   return (
     <section className="card">
       <h2>Mes a mes</h2>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Mes</th>
-              <th>Resultados</th>
-              <th>Precisión</th>
-              <th>ACPL</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...stats.monthly].reverse().map((m) => (
-              <tr
-                key={m.month}
-                className={`clickable ${filter.since === `${m.month}-01` && filter.until === monthEnd(m.month) ? "row-selected" : ""}`}
-                title="Filtrar por este mes"
-                onClick={() =>
-                  onFilter(
-                    filter.since === `${m.month}-01` && filter.until === monthEnd(m.month)
-                      ? { since: undefined, until: undefined }
-                      : { since: `${m.month}-01`, until: monthEnd(m.month) },
-                  )
-                }
-              >
-                <td>{new Date(`${m.month}-01T00:00:00`).toLocaleDateString("es-ES", { month: "long", year: "numeric" })}</td>
-                <td className="cell-bar">
-                  <ResultBar label="" record={m} />
-                </td>
-                <td>{formatNumber(m.accuracy)}</td>
-                <td>{formatNumber(m.acpl, 0)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SortableTable
+        rows={[...stats.monthly].reverse()}
+        rowKey={(m) => m.month}
+        rowProps={(m) => {
+          const chosen = filter.since === `${m.month}-01` && filter.until === monthEnd(m.month);
+          return {
+            className: `clickable ${chosen ? "row-selected" : ""}`,
+            title: "Filtrar por este mes",
+            onClick: () =>
+              onFilter(
+                chosen
+                  ? { since: undefined, until: undefined }
+                  : { since: `${m.month}-01`, until: monthEnd(m.month) },
+              ),
+          };
+        }}
+        columns={[
+          {
+            label: "Mes",
+            value: (m) => m.month,
+            cell: (m) =>
+              new Date(`${m.month}-01T00:00:00`).toLocaleDateString("es-ES", { month: "long", year: "numeric" }),
+          },
+          {
+            label: "Resultados",
+            title: "Se ordena por el porcentaje de puntos",
+            className: "cell-bar",
+            value: (row) => row.score_pct,
+            cell: (m) => <ResultBar label="" record={m} />,
+          },
+          { label: "Precisión", value: (m) => m.accuracy, cell: (m) => formatNumber(m.accuracy) },
+          {
+            label: "ACPL",
+            title: "Centésimas de peón perdidas de media por jugada: cuanto menos, mejor",
+            first: "asc",
+            value: (m) => m.acpl,
+            cell: (m) => formatNumber(m.acpl, 0),
+          },
+        ]}
+      />
     </section>
   );
 }
 
 const GAMES_PAGE = 25;
+const OUTCOME_ORDER = { loss: 0, draw: 1, win: 2 };
 
 function GamesList({ stats }: { stats: PlayerStats }) {
   const [all, setAll] = useState(false);
   const games = [...stats.timeline].reverse();
-  const shown = all ? games : games.slice(0, GAMES_PAGE);
   return (
     <section className="card">
       <div className="card-header">
         <h2>Partidas ({games.length})</h2>
       </div>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Rival</th>
-              <th>Color</th>
-              <th>Apertura</th>
-              <th>Ritmo</th>
-              <th>Resultado</th>
-              <th title="ELO del rival menos el tuyo, antes de la partida">Δ ELO</th>
-              <th>Precisión</th>
-              <th title="Errores graves">??</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((g) => (
-              <tr key={g.game_id}>
-                <td>{formatDate(g.played_at)}</td>
-                <td>
-                  <Link to={`/games/${g.game_id}`}>{g.opponent}</Link>
-                </td>
-                <td>{COLOR_LABELS[g.user_color]}</td>
-                <td className="opening">{g.opening ?? "—"}</td>
-                <td>{formatTimeControl(g.time_control)}</td>
-                <td>
-                  <ResultBadge result={g.outcome} />{" "}
-                  <span className="muted small">{TERMINATION_LABELS[g.termination] ?? ""}</span>
-                </td>
-                <td>{g.rating_gap === null ? "—" : `${g.rating_gap > 0 ? "+" : ""}${g.rating_gap}`}</td>
-                <td>{formatNumber(g.accuracy)}</td>
-                <td>{g.blunders ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SortableTable
+        rows={games}
+        rowKey={(g) => g.game_id}
+        limit={all ? undefined : GAMES_PAGE}
+        columns={[
+          { label: "Fecha", value: (g) => g.played_at, cell: (g) => formatDate(g.played_at) },
+          {
+            label: "Rival",
+            first: "asc",
+            value: (g) => g.opponent,
+            cell: (g) => <Link to={`/games/${g.game_id}`}>{g.opponent}</Link>,
+          },
+          { label: "Color", first: "asc", value: (g) => COLOR_LABELS[g.user_color] },
+          {
+            label: "Apertura",
+            first: "asc",
+            className: "opening",
+            value: (g) => g.opening && openingName(g.opening),
+            cell: (g) => (g.opening ? openingName(g.opening) : "—"),
+          },
+          {
+            label: "Ritmo",
+            first: "asc",
+            value: (g) => formatTimeControl(g.time_control),
+          },
+          {
+            label: "Resultado",
+            value: (g) => OUTCOME_ORDER[g.outcome],
+            cell: (g) => (
+              <>
+                <ResultBadge result={g.outcome} />{" "}
+                <span className="muted small">{TERMINATION_LABELS[g.termination] ?? ""}</span>
+              </>
+            ),
+          },
+          {
+            label: "Δ ELO",
+            title: "ELO del rival menos el tuyo, antes de la partida",
+            value: (g) => g.rating_gap,
+            cell: (g) => (g.rating_gap === null ? "—" : `${g.rating_gap > 0 ? "+" : ""}${g.rating_gap}`),
+          },
+          { label: "Precisión", value: (g) => g.accuracy, cell: (g) => formatNumber(g.accuracy) },
+          { label: "??", title: "Errores graves", value: (g) => g.blunders, cell: (g) => g.blunders ?? "—" },
+        ]}
+      />
       {games.length > GAMES_PAGE && (
         <button type="button" className="link-button" onClick={() => setAll(!all)}>
           {all ? "Ver menos" : `Ver las ${games.length}`}
@@ -910,38 +934,37 @@ function WorstGames({ stats }: { stats: PlayerStats }) {
   return (
     <section className="card">
       <h2>Partidas con más errores</h2>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Rival</th>
-              <th>Apertura</th>
-              <th>Resultado</th>
-              <th>Errores</th>
-              <th>Precisión</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats.worst_games.map((g) => (
-              <tr key={g.game_id}>
-                <td>{formatDate(g.played_at)}</td>
-                <td>
-                  <Link to={`/games/${g.game_id}`}>{g.opponent}</Link>
-                </td>
-                <td className="opening">{g.opening ?? "—"}</td>
-                <td>
-                  <ResultBadge result={g.outcome} />
-                </td>
-                <td>
-                  <ErrorCountBadges counts={g.counts} />
-                </td>
-                <td>{formatNumber(g.accuracy)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SortableTable
+        rows={stats.worst_games}
+        rowKey={(g) => g.game_id}
+        columns={[
+          { label: "Fecha", value: (g) => g.played_at, cell: (g) => formatDate(g.played_at) },
+          {
+            label: "Rival",
+            first: "asc",
+            value: (g) => g.opponent,
+            cell: (g) => <Link to={`/games/${g.game_id}`}>{g.opponent}</Link>,
+          },
+          {
+            label: "Apertura",
+            first: "asc",
+            className: "opening",
+            value: (g) => g.opening && openingName(g.opening),
+            cell: (g) => (g.opening ? openingName(g.opening) : "—"),
+          },
+          {
+            label: "Resultado",
+            value: (g) => OUTCOME_ORDER[g.outcome],
+            cell: (g) => <ResultBadge result={g.outcome} />,
+          },
+          {
+            label: "Errores",
+            value: (g) => errorTotal(g.counts),
+            cell: (g) => <ErrorCountBadges counts={g.counts} />,
+          },
+          { label: "Precisión", value: (g) => g.accuracy, cell: (g) => formatNumber(g.accuracy) },
+        ]}
+      />
     </section>
   );
 }

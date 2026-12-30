@@ -14,9 +14,9 @@ import type {
   Job,
   MoveEvaluation,
   MoveQuestions,
+  OpeningList,
   Platform,
   PlayerMemory,
-  PlayerOpening,
   PlayerStats,
   PositionEvaluation,
   Session,
@@ -120,10 +120,8 @@ export const api = {
   setPlayer: (id: number, color: Color) => put<unknown>(`/api/games/${id}/player`, { color }),
   deleteGame: (id: number) => request<unknown>(`/api/games/${id}`, { method: "DELETE" }),
   gameInsights: (id: number) => request<GameInsights>(`/api/games/${id}/insights`),
-  openings: (user: string) =>
-    request<{ openings: PlayerOpening[] }>(`/api/users/${encodeURIComponent(user)}/openings`).then(
-      (r) => r.openings,
-    ),
+  openings: (user: string, query = "") =>
+    request<OpeningList>(`/api/users/${encodeURIComponent(user)}/openings${query ? `?${query}` : ""}`),
   gameExercises: (id: number) => request<GameExercises>(`/api/games/${id}/exercises`),
   stats: (user: string, query = "") =>
     request<PlayerStats>(`/api/users/${encodeURIComponent(user)}/stats${query ? `?${query}` : ""}`),

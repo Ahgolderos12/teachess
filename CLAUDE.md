@@ -112,7 +112,7 @@ Decisiones de «Errores a tu nivel» (`engine/level.py`, aprobado por el usuario
 - Hoy: primero los repasos que tocan y después los nuevos, por nivel (podías verla, intermedio, difícil) y, dentro de cada nivel, la fase débil. Las estadísticas no usan el nivel.
 
 Decisiones del Teacher en la web (2026-12-30, maqueta aprobada por el usuario; sustituyen a lo que se diga más abajo del nombre «Profesor»):
-- **Imagen** (2026-12-30, diseño aportado por el usuario; sustituye al peón): la dama con birrete es el icono de la web y del Teacher (`TeacherIcon`, en el logo, la banda y el panel), y su corona sola es la versión minimizada (`CrownIcon`, en el botón redondo, la pestaña del móvil y el favicon). Siempre sobre fondo oscuro. Colores sacados de su diseño: dorado `#fccb43`, verde `#155443` y verde oscuro `#0f2f28`. La pestaña «Profesor» pasa a llamarse **Teacher**.
+- **Imagen** (2026-12-30, diseño aportado por el usuario; sustituye al peón): la dama con birrete es el icono del Teacher (`TeacherIcon`, en la banda y el panel), y su corona sola es la versión minimizada (`CrownIcon`, en el logo, el botón redondo, la pestaña del móvil y el favicon). Siempre sobre fondo oscuro. Colores sacados de su diseño: dorado `#fccb43`, verde `#155443` y verde oscuro `#0f2f28`. La pestaña «Profesor» pasa a llamarse **Teacher**.
 - Está en todas las pantallas (`web/src/teacher.tsx`, `components/TeacherPanel.tsx`): banda en Hoy, que se puede minimizar (se recuerda en el navegador), botón redondo abajo a la derecha y panel sobre la lista de jugadas, nunca sobre el tablero. En el móvil el botón es la pestaña «Teacher» y el panel, una hoja bajo el tablero.
 - **«¿Qué estabas pensando?»** va antes de dejar mover en cada ejercicio (se puede saltar) y también en el panel, en los fallos del jugador. Se guarda en `player_thoughts` (esquema v6), un texto por jugada, sin interpretarlo.
 - **Preguntas preparadas sin IA** (`coach/questions.py`): frases fijas sobre el análisis guardado («¿Por qué falla?», «¿Para qué servía?», «¿Me pasa a menudo?»). No llaman al motor ni al LLM. `memory/mistakes.py` agrupa los motivos de `explain.py` para contar cuánto se repiten.
@@ -224,6 +224,14 @@ Decisiones de la versión web sin servidor (2026-12-30; el usuario la prefiere a
 - Stockfish 19 *lite* (red pequeña), hasta 4 a la vez, a profundidad 12 y sin afinado posterior. Medido en un servidor: abrir, 4-5 s, y unos 3 s por partida. Sin medir en un móvil real.
 - **Los datos solo están en ese navegador** (IndexedDB): Importar permite guardar y recuperar una copia. Una sola pestaña a la vez, con Web Locks.
 - Sin chat con IA; las preguntas preparadas sí funcionan.
+
+Decisiones de Partidas, Aperturas y la carga (2026-12-30, de la lista de Notion del usuario; falta que diga si le gusta la muestra):
+- **Partidas** son tarjetas con el tablero del momento decisivo, su motivo, la curva, la precisión y el ELO (`patterns/cards.py`), agrupadas por fecha, 20 cada vez. Arriba, una partida para repasar (la última que se escapó o la última derrota por un error propio) y las 20 últimas frente a la precisión media. `api/games_list.py` guarda en memoria las filas y solo rehace las de partidas analizadas de nuevo.
+- **Aperturas**: la que más cuesta (al menos 3 partidas y más derrotas que victorias), el repertorio por primera jugada, filtros (color, ritmo, últimas N, búsqueda), agrupar, ordenar y vista de tabla. Todo en la URL salvo la búsqueda. La lógica está en `web/src/openings.ts`; `GET /api/users/{u}/openings` acepta los mismos filtros que las estadísticas.
+- La familia de una apertura se corta en los dos puntos («Caro-Kann Defense: Advance»): con los nombres de Lichess cada variante salía como una apertura distinta.
+- **Entrar en una sección es instantáneo**: la web pide de antemano los datos de todas (`web/src/sections.ts`), los guarda mientras está abierta (`cache.ts`) y al entrar enseña lo guardado y vuelve a preguntar por detrás. Una sección nueva debe usar `useSection`. Lo que deje de ser verdad se borra con `refreshCached` (por ejemplo, los ejercicios al responder uno), y todo al cambiar de cuenta.
+- **Tablas**: usar `components/SortableTable.tsx`; se ordenan pulsando la cabecera y las filas sin dato van al final. La comparación de dos grupos no se ordena: cada fila es una medida distinta.
+- El logo de la web lleva la corona sola (`CrownIcon`) junto a «Teachess»; la dama completa queda para la banda y el panel del Teacher.
 
 ## Fuentes de datos
 

@@ -13,7 +13,7 @@ export function BrowserGate({ children }: { children: ReactNode }) {
   }, [ready]);
   if (ready) return children;
   return (
-    <div className="opening">
+    <div className="gate">
       <TeacherIcon />
       <h1>Teachess</h1>
       {"failed" in opening ? (
