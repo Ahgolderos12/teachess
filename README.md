@@ -33,6 +33,10 @@ Se abre en `http://127.0.0.1:8000`:
 
 Sin la web, la misma clase se da desde Claude Code en esta carpeta: `/mcp__teachess__teacher` (o `/mcp__teachess__coach <id>` para una partida concreta). El chat por partida dentro de la web usa la API de pago de Anthropic y solo se activa si pones `ANTHROPIC_API_KEY` en `.env`.
 
+## Para usarlo sin el repositorio (Windows)
+
+El instalador `Teachess-instalador.exe` lo trae todo. Lo monta GitHub Actions («Instalador de Windows»). Al abrirlo, escribe tu usuario de Chess.com o Lichess.
+
 ## Compartirlo con amigos desde tu PC
 
 1. Instala [Tailscale](https://tailscale.com/download) y entra con tu cuenta (plan gratuito Personal).

@@ -61,6 +61,7 @@ teachess/
 │   ├── config.py      # configuración desde variables de entorno / .env
 │   └── cli.py         # punto de entrada de línea de comandos
 ├── tests/
+├── packaging/         # instalador de Windows y su comprobación
 ├── scripts/           # arranque desde los accesos directos de Windows; generar el libro de aperturas
 ├── web/               # aplicación web (React + Vite); `npm run build` genera web/dist
 ├── data/              # (gitignored) partidas y bases locales
@@ -183,7 +184,13 @@ Decisiones de las cuentas (2026-12-30, para publicar Teachess en Oracle con dos 
 - El afinado en segundo plano va por turnos entre todas las cuentas (`Processor` en `api/refine.py`).
 - `teachess accounts create <usuario> --owner --database <archivo>` copia una base existente sin modificarla. Invitar, borrar cuentas y cambiar usuarios o contraseña, en la página Cuenta.
 
-Decisiones de compartir desde el PC del usuario (2026-12-30, preparado porque el registro en Oracle le falló; falta su visto bueno para activarlo):
+Decisiones del instalador de Windows (2026-12-30: el usuario prefiere que sus amigos se lo descarguen a que su PC haga de servidor):
+- Un solo `.exe` (Inno Setup, `packaging/teachess.iss`) con Python, las dependencias, la web compilada y Stockfish. Se instala para el usuario actual, sin permisos de administrador. No está firmado: Windows avisa de «editor desconocido».
+- El programa es `python -m teachess.desktop`: usa el puerto 8765 (no choca con `teachess serve`) y guarda las partidas en `%LOCALAPPDATA%\Teachess`, fuera del programa, para que actualizar no las toque. Ignora `ANTHROPIC_API_KEY` y no enseña la clase con Claude Code, que necesita el repositorio.
+- **El usuario de Chess.com o Lichess se escribe en la web** (`PUT /api/players`, guardado en `ui_state`) y manda sobre `.env`. Con cuentas no existe esa ruta: cada cuenta tiene los suyos.
+- `.github/workflows/installer.yml` lo monta en cada subida, lo instala en un Windows limpio, analiza una partida y comprueba que actualizar conserva los datos. Una etiqueta `v…` lo publica como descarga: solo con el visto bueno del usuario.
+
+Decisiones de compartir desde el PC del usuario (2026-12-30; el usuario lo descartó ese mismo día, no está activado):
 - `teachess share` (en Windows, doble clic en `scripts/compartir.cmd`) crea la cuenta del dueño, abre el enlace con **Tailscale Funnel** y guarda `TEACHESS_SHARE_URL` en `.env`. Desde entonces `serve`, también desde el acceso directo de siempre, sirve además la versión con cuentas en el puerto siguiente (8001). `teachess share --off` lo deshace.
 - **Dos puertos, nunca uno que mire la cabecera `Host`**: Funnel entrega las peticiones desde 127.0.0.1 y esa cabecera la escribe el visitante. El enlace solo llega al puerto que pide contraseña.
 - La cuenta del dueño usa su base de siempre (`TEACHESS_DB`), así que ve las mismas partidas dentro y fuera. No se copia nada.
@@ -264,6 +271,7 @@ uv run teachess serve [--port 8000]        # web en http://127.0.0.1:8000 (Teach
 uv run teachess serve --public-url https://<dominio>            # publicado, con cuentas
 uv run teachess share [--off]                # compartir este equipo con un enlace de Tailscale
 uv run teachess accounts create <usuario> --owner [--database <archivo>] | invite | password <usuario>
+uv run python -m teachess.desktop            # como en el instalador (puerto 8765, datos en %LOCALAPPDATA%\Teachess)
 uv run teachess mcp                        # servidor MCP del coach (lo arranca Claude Code, ver .mcp.json)
 # En Claude Code: /mcp__teachess__teacher (clase guiada) o /mcp__teachess__coach <id> (una partida)
 uv run teachess coach --game <id>          # chat con el coach por API (de pago, requiere ANTHROPIC_API_KEY)
