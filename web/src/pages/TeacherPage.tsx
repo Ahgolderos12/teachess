@@ -258,7 +258,9 @@ function Supposed({
 
 /** Talking freely needs AI: the player's own Claude Code, opened only when asked for. */
 function LiveLesson() {
+  const { status } = useStatus();
   const [opened, setOpened] = useState(false);
+  if (status?.published) return null; // it would run on somebody else's subscription
   return (
     <section id="clase" className="ruled ruled-strong">
       <div>

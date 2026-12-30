@@ -21,7 +21,7 @@ from teachess.api.coach_sessions import (
     SessionNotFoundError,
 )
 from teachess.api.jobs import JobError, JobManager, Progress
-from teachess.api.refine import Refiner
+from teachess.api.refine import Processor, Refiner
 from teachess.api.services import EngineFactory, HttpClientFactory, analyse_games, import_games
 from teachess.api.sync import SyncBusyError, SyncService
 from teachess.api.terminal import TeacherTerminal
@@ -58,6 +58,8 @@ class ApiConfig:
     project_dir: Path = field(default_factory=Path.cwd)  # where the Teacher's Claude Code runs
     teacher_command: list[str] | None = None  # tests replace Claude Code with a fake
     teacher_model: str | None = None  # Claude Code model for the Teacher (None: user default)
+    teacher_enabled: bool = True  # False when published: it runs on the owner's subscription
+    processor: Processor | None = None  # shared between the accounts of a published Teachess
 
 
 # --- request bodies -----------------------------------------------------------------
@@ -172,6 +174,7 @@ def create_app(config: ApiConfig) -> FastAPI:
             keep_deeper=True,
             before_position=checkpoint,
         ),
+        config.processor,
     )
 
     def start_refining() -> None:
@@ -258,6 +261,7 @@ def create_app(config: ApiConfig) -> FastAPI:
             users = repo.list_usernames(conn)
         return {
             "version": __version__,
+            "published": not config.teacher_enabled,
             "stockfish": config.stockfish_configured,
             "engine_depth": config.engine_depth,
             "default_users": config.default_users,
@@ -270,6 +274,11 @@ def create_app(config: ApiConfig) -> FastAPI:
                 "mcp_command": MCP_COACH_COMMAND,
             },
         }
+
+    @app.get("/api/auth/me")
+    def me() -> dict[str, Any]:
+        """The local app has no accounts; a published one answers this itself (hosted.py)."""
+        return {"accounts": False, "user": None}
 
     # --- games and reports -------------------------------------------------------
 
@@ -477,6 +486,8 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     @app.get("/api/teacher")
     def teacher_info() -> dict[str, Any]:
+        if not config.teacher_enabled:
+            raise HTTPException(404, "El profesor de Claude solo funciona en tu propio equipo.")
         return terminal.info()
 
     @app.get("/api/teacher/board")
@@ -486,6 +497,9 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     @app.websocket("/api/teacher/terminal")
     async def teacher_terminal(websocket: WebSocket) -> None:
+        if not config.teacher_enabled:
+            await websocket.close(1008)
+            return
         await terminal.serve(websocket)
 
     @app.get("/api/jobs/{job_id}")
@@ -551,7 +565,7 @@ def create_app(config: ApiConfig) -> FastAPI:
     def api_not_found(path: str) -> JSONResponse:
         return JSONResponse({"detail": f"Ruta de la API desconocida: /api/{path}"}, 404)
 
-    _mount_web(app, config.static_dir)
+    mount_web(app, config.static_dir)
     return app
 
 
@@ -564,7 +578,7 @@ def _engine_call(fn: Callable[[], dict[str, Any]]) -> dict[str, Any]:
         raise HTTPException(503, str(exc)) from None
 
 
-def _mount_web(app: FastAPI, static_dir: Path | None) -> None:
+def mount_web(app: FastAPI, static_dir: Path | None) -> None:
     """Serve the compiled single-page app; unknown paths fall back to index.html."""
     index = static_dir / "index.html" if static_dir else None
 

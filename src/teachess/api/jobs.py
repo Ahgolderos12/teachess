@@ -72,8 +72,8 @@ class JobManager:
             job = self._jobs.get(job_id)
             return job.snapshot() if job else None
 
-    def shutdown(self) -> None:
-        self._executor.shutdown(wait=False, cancel_futures=True)
+    def shutdown(self, wait: bool = False) -> None:
+        self._executor.shutdown(wait=wait, cancel_futures=True)
 
     def _run(self, job: Job, fn: JobFunction) -> None:
         with self._lock:

@@ -56,6 +56,7 @@ teachess/
 │   ├── training/      # plan semanal, ejercicios, repetición espaciada
 │   ├── db/            # esquema SQLite y acceso a datos
 │   ├── report/        # informe de errores por jugada (Fase 1)
+│   ├── accounts/      # cuentas de un Teachess publicado: sesiones, invitaciones y datos por persona
 │   ├── api/           # API web (FastAPI): partidas, estadísticas, tareas, sincronización, motor, coach, terminal del Teacher
 │   ├── config.py      # configuración desde variables de entorno / .env
 │   └── cli.py         # punto de entrada de línea de comandos
@@ -167,6 +168,14 @@ Decisiones del analizador (2026-12-30, aprobadas por el usuario salvo donde se i
 - **Libro de aperturas** (`engine/book.py`, `engine/openings.tsv`, 7982 posiciones): datos CC0 de `lichess-org/chess-openings`, incluidos en el paquete; se rehacen con `scripts/build_openings.py`. Compara posiciones, no el orden de las jugadas. Solo recoge aperturas con nombre: salirse del libro no es un error, y estar en él no significa que la jugada sea buena. La insignia «De libro» nunca tapa un fallo, y `book` en `GET /api/games/{id}` dice qué jugada se sale y cuáles seguían dentro. La web lo marca en la lista de jugadas y, en esa jugada, nombra las alternativas si no hay un fallo que explicar.
 - **Repaso a más profundidad de las jugadas dudosas: medido y descartado.** Con 69 jugadas reales a menos de 3 puntos de un umbral, comparadas con profundidad 24: repasarlas a 22 cambia 18 etiquetas, pero arregla 10 y estropea 8 (aciertos 56 → 58), y a 20 empeora (52). Costaría alrededor de un 80 % más de tiempo por partida. Están de verdad en la frontera: más profundidad no las aclara. `ANALYSIS_VERSION` sigue en 2.
 
+Decisiones de las cuentas (2026-12-30, para publicar Teachess en Oracle con dos amigos y 0 € al mes):
+- `teachess serve --public-url https://…` (o `TEACHESS_PUBLIC_URL`) exige entrar con una cuenta; sin esa opción, Teachess sigue abriéndose en local sin contraseña.
+- **Una app y una base de datos por persona** (`api/hosted.py`): cada cuenta tiene su propia instancia de `create_app` sobre `data/accounts/users/<id>/teachess.sqlite`, y la capa exterior solo comprueba la sesión y le pasa la petición. Así ninguna consulta puede mezclar personas y las rutas nuevas quedan protegidas sin hacer nada.
+- Cuentas en `accounts/store.py`: contraseñas con scrypt, sesiones de 60 días e invitaciones de un solo uso (7 días) guardadas como hash. Cambiar la contraseña cierra las demás sesiones. Se frena a quien falla 5 veces en 15 minutos.
+- Publicado, la terminal del Teacher y el coach de pago están apagados siempre: usarían la suscripción o la clave del dueño para otras personas, y Anthropic no lo permite con la suscripción.
+- El afinado en segundo plano va por turnos entre todas las cuentas (`Processor` en `api/refine.py`).
+- `teachess accounts create <usuario> --owner --database <archivo>` copia una base existente sin modificarla. Invitar, borrar cuentas y cambiar usuarios o contraseña, en la página Cuenta.
+
 ## Fuentes de datos
 
 - **Chess.com** (API pública, sin autenticación): `https://api.chess.com/pub/player/{usuario}/games/archives` y `.../games/{YYYY}/{MM}`. Enviar un `User-Agent` identificable y respetar los límites de uso.
@@ -239,6 +248,8 @@ uv run teachess import --platform pgn --file <archivo.pgn> --user <nombre> [--co
 uv run teachess analyze --user <usuario> | --game <id> [--depth N] [--reanalyze]
 uv run teachess report --user <usuario> | --game <id>
 uv run teachess serve [--port 8000]        # web en http://127.0.0.1:8000 (Teacher, partidas, estadísticas; sincroniza cada 6 h)
+uv run teachess serve --public-url https://<dominio>            # publicado, con cuentas
+uv run teachess accounts create <usuario> --owner [--database <archivo>] | invite | password <usuario>
 uv run teachess mcp                        # servidor MCP del coach (lo arranca Claude Code, ver .mcp.json)
 # En Claude Code: /mcp__teachess__teacher (clase guiada) o /mcp__teachess__coach <id> (una partida)
 uv run teachess coach --game <id>          # chat con el coach por API (de pago, requiere ANTHROPIC_API_KEY)
@@ -246,7 +257,7 @@ uv run teachess coach --game <id>          # chat con el coach por API (de pago,
 
 ## Configuración y secretos
 
-- Variables en `.env` (nunca commitear): `ANTHROPIC_API_KEY`, `TEACHESS_MODEL`, `STOCKFISH_PATH`, `CHESSCOM_USER`, `LICHESS_USER`, `TEACHESS_DB` (por defecto `data/teachess.sqlite`), `TEACHESS_DEPTH` (por defecto 18), `TEACHESS_EFFORT` (por defecto `medium`), `TEACHESS_SYNC_HOURS` (por defecto 6), `TEACHESS_WORKERS` (partidas analizadas a la vez), `TEACHESS_TEACHER_MODEL` (opcional).
+- Variables en `.env` (nunca commitear): `ANTHROPIC_API_KEY`, `TEACHESS_MODEL`, `STOCKFISH_PATH`, `CHESSCOM_USER`, `LICHESS_USER`, `TEACHESS_DB` (por defecto `data/teachess.sqlite`), `TEACHESS_DEPTH` (por defecto 18), `TEACHESS_EFFORT` (por defecto `medium`), `TEACHESS_SYNC_HOURS` (por defecto 6), `TEACHESS_WORKERS` (partidas analizadas a la vez), `TEACHESS_TEACHER_MODEL` (opcional), `TEACHESS_PUBLIC_URL` y `TEACHESS_ACCOUNTS_DIR` (solo para publicarlo).
 - Mantener `.env.example` actualizado sin valores reales.
 - No imprimir ni registrar claves ni datos personales en logs.
 

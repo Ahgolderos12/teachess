@@ -18,7 +18,9 @@ from rich.console import Console
 from rich.progress import Progress as RichProgress
 
 from teachess import __version__
+from teachess.accounts.store import AccountError, AccountStore
 from teachess.api.app import ApiConfig, create_app
+from teachess.api.hosted import create_hosted_app, invitation_url, public_origin
 from teachess.api.jobs import JobError
 from teachess.api.services import analyse_games
 from teachess.api.terminal import SESSION_ENV as TERMINAL_SESSION_ENV
@@ -42,6 +44,12 @@ app = typer.Typer(
     help="Teachess: entrenador de ajedrez que aprende del jugador.",
     no_args_is_help=True,
 )
+
+
+accounts_app = typer.Typer(
+    help="Cuentas de un Teachess publicado en internet.", no_args_is_help=True
+)
+app.add_typer(accounts_app, name="accounts")
 
 
 class PlatformOption(StrEnum):
@@ -312,6 +320,13 @@ def serve(
     ),
     port: Annotated[int, typer.Option(min=1, max=65535, help="Puerto.")] = 8000,
     open_browser: Annotated[bool, typer.Option(help="Abre la web en el navegador.")] = True,
+    public_url: Annotated[
+        str | None,
+        typer.Option(
+            envvar="TEACHESS_PUBLIC_URL",
+            help="Dirección https con la que se publica en internet: exige entrar con una cuenta.",
+        ),
+    ] = None,
 ) -> None:
     """Abre la aplicación web de Teachess."""
     try:
@@ -326,34 +341,117 @@ def serve(
         )
     api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     allowed_hosts = ["*"] if host in ("0.0.0.0", "::") else ["127.0.0.1", "localhost", host]
-    web_app = create_app(
-        ApiConfig(
-            db_path=settings.db_path,
-            engine_depth=settings.engine_depth,
-            open_engine=lambda: _open_engine(settings),
-            http_client=_http_client,
-            stockfish_configured=bool(
-                settings.stockfish_path and settings.stockfish_path.is_file()
-            ),
-            model=settings.model,
-            effort=settings.effort,
-            default_users={
-                "chesscom": settings.chesscom_user,
-                "lichess": settings.lichess_user,
-            },
-            anthropic_client=_anthropic_client if api_key else None,
-            static_dir=WEB_DIST,
-            allowed_hosts=allowed_hosts,
-            sync_hours=settings.sync_hours,
-            teacher_model=settings.teacher_model,
-            analysis_workers=settings.analysis_workers,
-        )
+    config = ApiConfig(
+        db_path=settings.db_path,
+        engine_depth=settings.engine_depth,
+        open_engine=lambda: _open_engine(settings),
+        http_client=_http_client,
+        stockfish_configured=_stockfish_configured(settings),
+        model=settings.model,
+        effort=settings.effort,
+        default_users={"chesscom": settings.chesscom_user, "lichess": settings.lichess_user},
+        anthropic_client=_anthropic_client if api_key else None,
+        static_dir=WEB_DIST,
+        allowed_hosts=allowed_hosts,
+        sync_hours=settings.sync_hours,
+        teacher_model=settings.teacher_model,
+        analysis_workers=settings.analysis_workers,
     )
+    if public_url:
+        try:
+            web_app = create_hosted_app(AccountStore(settings.accounts_dir), config, public_url)
+        except AccountError as exc:
+            _fail(str(exc))
+        typer.echo(f"Teachess con cuentas para {public_url}, en el puerto {port}.")
+        _run_web(web_app, host, port)
+        return
+    web_app = create_app(config)
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}"
     typer.echo(f"Teachess en {url} (Ctrl+C para cerrar)")
     if open_browser:
         threading.Timer(1.0, webbrowser.open, args=(url,)).start()
     _run_web(web_app, host, port)
+
+
+# --- accounts of a published Teachess -------------------------------------------------
+
+
+@accounts_app.command("create")
+def create_account(
+    username: Annotated[str, typer.Argument(help="Usuario para entrar.")],
+    password: Annotated[
+        str,
+        typer.Option(
+            prompt="Contraseña", confirmation_prompt="Repite la contraseña", hide_input=True
+        ),
+    ],
+    owner: Annotated[bool, typer.Option(help="Puede invitar y borrar cuentas.")] = False,
+    database: Annotated[
+        Path | None,
+        typer.Option(help="Base de datos de Teachess que se copia a la cuenta (no se modifica)."),
+    ] = None,
+    chesscom_user: Annotated[str | None, typer.Option("--chesscom")] = None,
+    lichess_user: Annotated[str | None, typer.Option("--lichess")] = None,
+) -> None:
+    """Crea una cuenta, opcionalmente con los datos que ya tenías en tu equipo."""
+    store = _account_store()
+    try:
+        account = store.create(
+            username, password, owner=owner, chesscom=chesscom_user, lichess=lichess_user
+        )
+        if database is not None:
+            try:
+                store.import_data(account.id, database)
+            except AccountError:
+                store.delete(account.id)  # nothing half done: the command can be repeated
+                store.purge_data()
+                raise
+    except AccountError as exc:
+        _fail(str(exc))
+    typer.echo(f"Cuenta «{account.username}» creada.")
+    if database is not None:
+        with closing(repo.connect(store.db_path(account.id))) as conn:
+            typer.echo(f"Partidas copiadas: {len(repo.list_games(conn))}.")
+
+
+@accounts_app.command("invite")
+def invite_person(
+    public_url: Annotated[str, typer.Option(envvar="TEACHESS_PUBLIC_URL")],
+) -> None:
+    """Muestra un enlace para que una persona cree su cuenta (vale 7 días y un solo uso)."""
+    try:
+        typer.echo(invitation_url(public_origin(public_url), _account_store().invite()))
+    except AccountError as exc:
+        _fail(str(exc))
+
+
+@accounts_app.command("password")
+def reset_password(
+    username: str,
+    password: Annotated[
+        str,
+        typer.Option(
+            prompt="Contraseña nueva", confirmation_prompt="Repite la contraseña", hide_input=True
+        ),
+    ],
+) -> None:
+    """Cambia la contraseña de una cuenta y cierra sus sesiones."""
+    store = _account_store()
+    account = store.find(username)
+    if account is None:
+        _fail(f"No existe la cuenta «{username}».")
+    try:
+        store.set_password(account.id, password)
+    except AccountError as exc:
+        _fail(str(exc))
+    typer.echo("Contraseña cambiada.")
+
+
+def _account_store() -> AccountStore:
+    try:
+        return AccountStore(load_settings().accounts_dir)
+    except SettingsError as exc:
+        _fail(str(exc))
 
 
 def _stockfish_configured(settings: Settings) -> bool:

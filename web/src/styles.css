@@ -2636,3 +2636,32 @@ textarea {
     grid-template-columns: minmax(70px, 0.8fr) 1.4fr auto;
   }
 }
+
+/* --- accounts of a published Teachess --- */
+
+.sign-in {
+  max-width: 26rem;
+  margin: 10vh auto 0;
+  padding: 0 1rem;
+}
+
+.account {
+  max-width: 34rem;
+}
+
+.account .form {
+  margin-top: 1.5rem;
+}
+
+.people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people li {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 0.4rem 0;
+}

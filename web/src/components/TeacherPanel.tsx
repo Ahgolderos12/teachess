@@ -75,7 +75,7 @@ function TeacherPanel() {
         ) : (
           <p>Trae tus partidas y te cuento qué veo en ellas.</p>
         )}
-        {move && status && (
+        {move && status && !status.published && (
           <details className="teacher-free">
             <summary>Preguntar con tus palabras</summary>
             <CoachPanel gameId={move.gameId} analyzed coach={status.coach} />

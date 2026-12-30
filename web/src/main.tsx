@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 
 import { App } from "./App";
+import { AuthProvider } from "./auth";
 import { StatusProvider } from "./status";
 import { SyncProvider } from "./sync";
 import { TeacherProvider } from "./teacher";
@@ -15,13 +16,15 @@ if (!root) throw new Error("Falta el elemento #root");
 createRoot(root).render(
   <StrictMode>
     <BrowserRouter>
-      <StatusProvider>
-        <SyncProvider>
-          <TeacherProvider>
-            <App />
-          </TeacherProvider>
-        </SyncProvider>
-      </StatusProvider>
+      <AuthProvider>
+        <StatusProvider>
+          <SyncProvider>
+            <TeacherProvider>
+              <App />
+            </TeacherProvider>
+          </SyncProvider>
+        </StatusProvider>
+      </AuthProvider>
     </BrowserRouter>
   </StrictMode>,
 );

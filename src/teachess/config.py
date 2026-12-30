@@ -22,6 +22,7 @@ class Settings:
     effort: Effort  # reasoning effort for the coach
     sync_hours: float = 6.0  # `serve` imports and analyses new games every N hours (0: off)
     teacher_model: str | None = None  # Claude Code model for the web's Teacher tab
+    accounts_dir: Path = Path("data/accounts")  # published Teachess: accounts and their data
     analysis_workers: int = 1  # games analysed at the same time, one Stockfish each
 
 
@@ -58,6 +59,7 @@ def load_settings() -> Settings:
         effort=_effort(_optional("TEACHESS_EFFORT")),
         sync_hours=_sync_hours(_optional("TEACHESS_SYNC_HOURS")),
         teacher_model=_optional("TEACHESS_TEACHER_MODEL"),
+        accounts_dir=Path(_optional("TEACHESS_ACCOUNTS_DIR") or "data/accounts"),
         analysis_workers=_workers(_optional("TEACHESS_WORKERS")),
     )
 

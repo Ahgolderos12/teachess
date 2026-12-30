@@ -16,6 +16,7 @@ import type {
   PlayerMemory,
   PlayerStats,
   PositionEvaluation,
+  Session,
   Status,
   SyncResult,
   SyncStatus,
@@ -49,6 +50,14 @@ export function errorMessage(body: unknown, status: number): string {
   return `Error del servidor (${status}).`;
 }
 
+const SIGNED_OUT = "teachess:signed-out";
+
+/** Calls `listener` when the server says there is no session any more. Returns how to stop. */
+export function onSignedOut(listener: () => void): () => void {
+  window.addEventListener(SIGNED_OUT, listener);
+  return () => window.removeEventListener(SIGNED_OUT, listener);
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -60,6 +69,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError("No hay conexión con Teachess. ¿Sigue abierto `teachess serve`?", 0);
   }
   const body: unknown = await response.json().catch(() => null);
+  if (response.status === 401 && path !== "/api/auth/login") window.dispatchEvent(new Event(SIGNED_OUT));
   if (!response.ok) throw new ApiError(errorMessage(body, response.status), response.status);
   return body as T;
 }
@@ -71,6 +81,26 @@ const put = <T>(path: string, data: unknown) =>
   request<T>(path, { method: "PUT", body: JSON.stringify(data) });
 
 export const api = {
+  session: () => request<Session>("/api/auth/me"),
+  signIn: (username: string, password: string) =>
+    post<Session>("/api/auth/login", { username, password }),
+  signUp: (body: {
+    invitation: string;
+    username: string;
+    password: string;
+    chesscom: string;
+    lichess: string;
+  }) => post<Session>("/api/auth/signup", body),
+  signOut: () => post<Session>("/api/auth/logout", {}),
+  setPlayers: (chesscom: string, lichess: string) =>
+    put<Session>("/api/auth/players", { chesscom, lichess }),
+  changePassword: (current: string, next: string) =>
+    post<Session>("/api/auth/password", { current, new: next }),
+  invite: () => post<{ url: string }>("/api/auth/invitations", {}).then((r) => r.url),
+  accounts: () =>
+    request<{ accounts: { username: string }[] }>("/api/auth/accounts").then((r) => r.accounts),
+  deleteAccount: (username: string) =>
+    request<unknown>(`/api/auth/accounts/${encodeURIComponent(username)}`, { method: "DELETE" }),
   status: () => request<Status>("/api/status"),
   games: (user?: string) =>
     request<{ games: GameRow[] }>(

@@ -1,10 +1,12 @@
 import type { MouseEvent } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useParams } from "react-router-dom";
 
+import { useAuth } from "./auth";
 import { Alert } from "./components/common";
 import { SyncIndicator } from "./components/SyncIndicator";
 import { TeacherIcon } from "./components/TeacherIcon";
 import { TeacherDock } from "./components/TeacherPanel";
+import { AccountPage } from "./pages/AccountPage";
 import { GamePage } from "./pages/GamePage";
 import { GamesPage } from "./pages/GamesPage";
 import { ImportPage } from "./pages/ImportPage";
@@ -18,6 +20,7 @@ import { NARROW, useTeacher } from "./teacher";
 
 export function App() {
   const { status, error } = useStatus();
+  const { user: account } = useAuth().session;
   const { panelOpen, open, close } = useTeacher();
   const { pathname } = useLocation();
 
@@ -51,6 +54,7 @@ export function App() {
             <TeacherIcon />
             Teacher
           </NavLink>
+          {account && <NavLink to="/account">Cuenta</NavLink>}
         </nav>
         <SyncIndicator />
       </header>
@@ -80,12 +84,13 @@ export function App() {
             <Route path="/stats/:user" element={<StatsPage />} />
             <Route path="/report" element={<Navigate to="/stats" replace />} />
             <Route path="/report/:user" element={<ReportRedirect />} />
+            <Route path="/account" element={<AccountPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </main>
         <footer className="footer muted small">
-          Teachess {status?.version ?? ""} · El motor calcula, el Teacher explica · Tus datos se
-          quedan en este equipo.
+          Teachess {status?.version ?? ""} · El motor calcula, el Teacher explica · {" "}
+          {account ? "Las demás cuentas no ven tus partidas." : "Tus datos se quedan en este equipo."}
         </footer>
       </div>
       <TeacherDock />

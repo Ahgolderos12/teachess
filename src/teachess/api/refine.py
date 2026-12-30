@@ -19,18 +19,40 @@ class RefineStopped(Exception):
     """Raised inside the workers when the server is shutting down."""
 
 
+class Processor:
+    """Who may use the engine's processors. Shared by every account of a published Teachess."""
+
+    def __init__(self) -> None:
+        self.cond = threading.Condition()
+        self.foreground = 0  # analyses somebody is waiting for
+        self.refining = False  # one background refinement at a time
+
+    @contextmanager
+    def paused(self) -> Iterator[None]:
+        """Hold the background work while an analysis the player waits for runs."""
+        with self.cond:
+            self.foreground += 1
+        try:
+            yield
+        finally:
+            with self.cond:
+                self.foreground -= 1
+                self.cond.notify_all()
+
+
 class Refiner:
     def __init__(
         self,
         jobs: JobManager,
         outdated: Callable[[], list[int]],  # games to refine, most recent first
         refine: Callable[[int, Callable[[], None]], Any],  # game id, checkpoint
+        processor: Processor | None = None,
     ):
         self._jobs = jobs
         self._outdated = outdated
         self._refine = refine
-        self._cond = threading.Condition()
-        self._foreground = 0
+        self._processor = processor or Processor()
+        self._cond = self._processor.cond
         self._stopped = False
         self._active = False
         self._again = False  # games were added while the job was finishing
@@ -61,14 +83,8 @@ class Refiner:
     @contextmanager
     def paused(self) -> Iterator[None]:
         """Leave the processor to an analysis the player is waiting for."""
-        with self._cond:
-            self._foreground += 1
-        try:
+        with self._processor.paused():
             yield
-        finally:
-            with self._cond:
-                self._foreground -= 1
-                self._cond.notify_all()
 
     def remaining(self) -> int:
         """Games still to refine; 0 when idle."""
@@ -77,9 +93,23 @@ class Refiner:
 
     def _checkpoint(self) -> None:
         with self._cond:
-            self._cond.wait_for(lambda: self._stopped or self._foreground == 0)
+            self._cond.wait_for(lambda: self._stopped or self._processor.foreground == 0)
             if self._stopped:
                 raise RefineStopped
+
+    @contextmanager
+    def _turn(self) -> Iterator[None]:
+        with self._cond:
+            self._cond.wait_for(lambda: self._stopped or not self._processor.refining)
+            if self._stopped:
+                raise RefineStopped
+            self._processor.refining = True
+        try:
+            yield
+        finally:
+            with self._cond:
+                self._processor.refining = False
+                self._cond.notify_all()
 
     def _run(self, _: Progress) -> dict[str, Any]:
         refined = 0
@@ -88,7 +118,8 @@ class Refiner:
             while (game_id := self._next(attempted)) is not None:
                 attempted.add(game_id)
                 try:
-                    self._refine(game_id, self._checkpoint)
+                    with self._turn():
+                        self._refine(game_id, self._checkpoint)
                     refined += 1
                 except (JobError, RefineStopped):  # no engine, or shutting down
                     raise

@@ -30,6 +30,7 @@ export interface Status {
   users: string[];
   games: number;
   games_analyzed: number;
+  published: boolean; // on the internet, with accounts: no Claude lesson nor paid coach
   coach: { web_enabled: boolean; model: string; mcp_command: string };
 }
 
@@ -455,6 +456,12 @@ export interface SyncResult {
   platforms: { platform: Platform; user: string; new?: number; analyzed?: number; error?: string }[];
   new: number;
   analyzed: number;
+}
+
+/** Who is using Teachess. The local app has no accounts. */
+export interface Session {
+  accounts: boolean;
+  user: { username: string; owner: boolean; chesscom: string | null; lichess: string | null } | null;
 }
 
 export interface SyncStatus {
