@@ -89,4 +89,12 @@ def test_failing_to_punish_an_error_is_a_miss() -> None:
 def test_badges_of_a_whole_game() -> None:
     moves = analyse_game(read(SCHOLAR_PGN), ScriptedEngine(), 10)
     badges = [analysis_badge(m, p) for m, p in zip(moves, [None, *moves], strict=False)]
-    assert badges == ["best", "best", "inaccuracy", "best", "best", "blunder", "best"]
+    # 2. Qh5 is a catalogued opening, but the book never hides an error. Mate is not "book".
+    assert badges == ["book", "book", "inaccuracy", "book", "book", "blunder", "best"]
+
+
+def test_known_opening_moves_are_book() -> None:
+    start = chess.STARTING_FEN
+    assert badge(start, "e2e4", ev(30, "d2d4"), ev(20)) == "book"
+    assert badge(start, "e2e4", ev(30, "e2e4"), ev(30)) == "book"  # even if it is the best
+    assert badge(start, "e2e4", ev(30, "d2d4"), ev(-200)) == "mistake"

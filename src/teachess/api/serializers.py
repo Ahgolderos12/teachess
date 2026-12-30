@@ -8,6 +8,7 @@ import chess.pgn
 
 from teachess.db.repository import StoredGame
 from teachess.engine.badges import analysis_badge
+from teachess.engine.book import book_exit
 from teachess.engine.explain import explain_analysis
 from teachess.engine.models import MoveAnalysis, PositionEval
 from teachess.engine.scoring import win_percent
@@ -122,6 +123,24 @@ def game_detail(
         "start_fen": start_fen,
         "start_eval": _eval(first.eval_before) if first else None,
         "moves": moves,
+        "book": _book(parsed, user_turn),
+    }
+
+
+def _book(game: chess.pgn.Game, user_turn: chess.Color) -> dict[str, Any] | None:
+    """How far the game follows known openings, and who leaves them."""
+    start = game.board()
+    found = book_exit(start, game.mainline_moves())
+    if found is None:
+        return None
+    exit_turn = None if found.exit_ply is None else start.turn ^ (found.exit_ply % 2 == 0)
+    return {
+        "eco": found.opening.eco if found.opening else None,
+        "name": found.opening.name if found.opening else None,
+        "last_ply": found.last_ply,
+        "exit_ply": found.exit_ply,
+        "exit_by_user": None if exit_turn is None else exit_turn == user_turn,
+        "alternatives": list(found.alternatives),
     }
 
 

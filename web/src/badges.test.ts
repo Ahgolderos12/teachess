@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { badgePosition, countBadges } from "./badges";
+import { BADGES, badgePosition, countBadges } from "./badges";
 import type { GameMove } from "./types";
 
 describe("badgePosition", () => {
@@ -13,6 +13,13 @@ describe("badgePosition", () => {
   it("follows the orientation and stays inside the board", () => {
     expect(badgePosition("h8", "white", 6)).toEqual({ left: 94, top: 0 });
     expect(badgePosition("a1", "black", 6)).toEqual({ left: 94, top: 0 });
+  });
+});
+
+describe("BADGES", () => {
+  it("draws every badge with a glyph or a path", () => {
+    for (const info of Object.values(BADGES)) expect(info.glyph ?? info.path).toBeTruthy();
+    expect(BADGES.book.label).toBe("De libro");
   });
 });
 

@@ -8,6 +8,7 @@ export type Badge =
   | "best"
   | "excellent"
   | "good"
+  | "book"
   | "forced"
   | "inaccuracy"
   | "mistake"
@@ -140,6 +141,17 @@ export interface GameDetail extends GameRow {
   start_fen: string;
   start_eval: Evaluation | null;
   moves: GameMove[];
+  book: BookExit | null; // null if the game never was in the opening book
+}
+
+/** Where the game leaves the known openings (src/teachess/engine/book.py). */
+export interface BookExit {
+  eco: string | null;
+  name: string | null; // last named opening reached, in English as in the Lichess dataset
+  last_ply: number; // last move in the book
+  exit_ply: number | null; // first move out of it; null if the game ended in the book
+  exit_by_user: boolean | null;
+  alternatives: string[]; // SAN moves that stayed in the book; empty if the known line ended
 }
 
 export type JobStatus = "queued" | "running" | "done" | "error";

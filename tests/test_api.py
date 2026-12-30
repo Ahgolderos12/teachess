@@ -179,6 +179,15 @@ def test_game_detail(client: TestClient) -> None:
     ok(client.post("/api/analyses", json={"game_id": 1}), 202)
     game = ok(client.get("/api/games/1"))
     assert game["start_fen"].startswith("rnbqkbnr/pppppppp")
+    assert game["moves"][0]["analysis"]["badge"] == "book"
+    assert game["book"] == {
+        "eco": "C20",
+        "name": "King's Pawn Game: Wayward Queen Attack",
+        "last_ply": 5,
+        "exit_ply": 6,  # 3... Nf6
+        "exit_by_user": game["moves"][5]["by_user"],
+        "alternatives": ["Nh6"],
+    }
     assert game["start_eval"]["text"] == "+0.30"
     moves = game["moves"]
     assert len(moves) == 7
