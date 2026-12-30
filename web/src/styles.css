@@ -2212,6 +2212,10 @@ textarea {
       "board badges moves" 1fr / var(--board-width) minmax(280px, 1.1fr) minmax(250px, 1fr);
   }
 
+  [data-layout="column"] .game-layout .win-chart {
+    height: 112px;
+  }
+
   [data-layout="column"] .story {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
