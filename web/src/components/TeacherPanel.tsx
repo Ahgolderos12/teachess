@@ -37,7 +37,7 @@ export function TeacherDock() {
 function TeacherPanel() {
   const { move, minimized, close, setMinimized } = useTeacher();
   const { status } = useStatus();
-  const { available, enabled } = useTeacherChat();
+  const { available, enabled, ai } = useTeacherChat();
   const { pathname } = useLocation();
   const closeRef = useRef<HTMLButtonElement>(null);
   const user = status?.users[0];
@@ -88,11 +88,13 @@ function TeacherPanel() {
           </details>
         )}
       </div>
-      <TeacherForm />
+      <TeacherForm compact />
       <footer className="teacher-panel-foot">
         <span>
           {available
-            ? "Las jugadas las calcula Stockfish. Lo que escribes lo responde Claude con tu plan."
+            ? `Las jugadas las calcula Stockfish. Lo que escribes lo responde ${
+                ai === "claude" ? "Claude con tu plan" : "una IA gratuita, que puede equivocarse"
+              }.`
             : "Respuestas de Stockfish y tus partidas, sin IA."}
         </span>
         <Link to="/teacher">Lo que recuerdo de ti</Link>

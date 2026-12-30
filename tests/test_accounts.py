@@ -128,7 +128,7 @@ def test_everybody_has_their_own_games(app: FastAPI, owner: TestClient) -> None:
 def test_the_owners_claude_and_api_key_are_out_of_reach(owner: TestClient) -> None:
     status = ok(owner.get("/api/status"))
     assert status["published"] is True and status["coach"]["web_enabled"] is False
-    assert ok(owner.get("/api/teacher")) == {"enabled": False, "available": False}
+    assert ok(owner.get("/api/teacher"))["enabled"] is False
     assert owner.post("/api/teacher/chats").status_code == 503
 
 
