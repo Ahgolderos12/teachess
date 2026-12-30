@@ -9,12 +9,14 @@ import base64
 import contextlib
 import hashlib
 import json
+import logging
 import os
 import secrets
 import threading
-from collections.abc import Callable, Iterator
+import time
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 from urllib.parse import urlencode
 
 import anyio
@@ -36,7 +38,8 @@ MODELS = (
     "nvidia/nemotron-3-ultra-550b-a55b:free",
     "google/gemma-4-31b-it:free",
 )
-MAX_TOKENS = 6000  # these models think before they write, and it counts
+MAX_TOKENS = 8000  # these models think before they write, and it counts
+REASONING = {"effort": "low"}  # else thinking can use them all up and leave no answer
 MAX_TOOL_ROUNDS = 5  # every round is one of the 50 free requests of the day
 KEY_FILE = "openrouter.json"
 
@@ -51,6 +54,17 @@ _ERRORS = {
 }
 _BROKEN = "La IA gratuita ha fallado al responder. Prueba en un par de minutos."
 _TOOL_LIMIT = "Ya no puedes consultar más datos en esta respuesta. Responde con los que tienes."
+
+
+_log = logging.getLogger(__name__)
+
+
+class _NoAnswerError(TeacherError):
+    """The model failed before writing anything: another one can still answer."""
+
+    def __init__(self, model: str | None):
+        super().__init__(_BROKEN)
+        self.model = model
 
 
 class OpenRouter:
@@ -142,12 +156,10 @@ class OpenRouter:
         try:
             for round_number in range(MAX_TOOL_ROUNDS + 2):
                 printer.new_message()
-                answer = self._request(key, conversation.messages, printer)
+                answer = self._answer(key, conversation.messages, printer)
                 conversation.messages.append(answer)
                 calls = answer.get("tool_calls")
                 if not calls:
-                    if not answer["content"]:
-                        raise TeacherError(_BROKEN)
                     return
                 for call in calls:
                     name = call["function"]["name"]
@@ -166,16 +178,32 @@ class OpenRouter:
             del conversation.messages[checkpoint:]  # the question can be asked again
             raise
 
-    def _request(
+    def _answer(
         self, key: str, messages: list[dict[str, Any]], printer: ParagraphPrinter
+    ) -> dict[str, Any]:
+        """OpenRouter changes model by itself when one is full, but not when it says nothing."""
+        try:
+            return self._request(key, messages, printer, MODELS)
+        except _NoAnswerError as exc:
+            failed = exc.model if exc.model in MODELS else MODELS[0]
+            others = tuple(model for model in MODELS if model != failed)
+            return self._request(key, messages, printer, others)
+
+    def _request(
+        self,
+        key: str,
+        messages: list[dict[str, Any]],
+        printer: ParagraphPrinter,
+        models: tuple[str, ...],
     ) -> dict[str, Any]:
         """One request; writes the text as it comes and returns the whole message."""
         body = {
-            "model": MODELS[0],
-            "models": list(MODELS),
+            "model": models[0],
+            "models": list(models),
             "messages": [{"role": "system", "content": teacher_chat_system_prompt()}, *messages],
             "tools": self._tools(),
             "max_tokens": MAX_TOKENS,
+            "reasoning": REASONING,
             "stream": True,
         }
         headers = {"Authorization": f"Bearer {key}", "X-Title": "Teachess"}
@@ -195,10 +223,15 @@ class OpenRouter:
     def _read(self, chunks: Iterator[dict[str, Any]], printer: ParagraphPrinter) -> dict[str, Any]:
         text: list[str] = []
         calls: dict[int, dict[str, Any]] = {}
+        started = time.monotonic()
+        model = reason = usage = None
         for chunk in chunks:
             choice = (chunk.get("choices") or [{}])[0]
+            model = chunk.get("model") or model
+            reason = choice.get("finish_reason") or reason
+            usage = chunk.get("usage") or usage
             if error := chunk.get("error") or choice.get("error"):
-                self._fail(error.get("code") if isinstance(error, dict) else None)
+                self._fail(error.get("code") if isinstance(error, dict) else None, model, text)
             delta = choice.get("delta") or {}
             if written := delta.get("content"):
                 text.append(written)
@@ -212,16 +245,33 @@ class OpenRouter:
                 call["id"] = part.get("id") or call["id"]
                 call["function"]["name"] = function.get("name") or call["function"]["name"]
                 call["function"]["arguments"] += function.get("arguments") or ""
+        # Never what was said nor the key: only what explains a failure.
+        _log.info(
+            "OpenRouter: model=%s finish=%s seconds=%.1f characters=%d tools=%d usage=%s",
+            model,
+            reason,
+            time.monotonic() - started,
+            sum(map(len, text)),
+            len(calls),
+            usage,
+        )
+        if not calls and not "".join(text).strip():
+            raise _NoAnswerError(model)
         message: dict[str, Any] = {"role": "assistant", "content": "".join(text)}
         if calls:
             message["tool_calls"] = [calls[index] for index in sorted(calls)]
         return message
 
-    def _fail(self, status: object) -> None:
+    def _fail(
+        self, status: object, model: str | None = None, written: Sequence[str] = ()
+    ) -> NoReturn:
+        _log.warning("OpenRouter: model=%s error=%s", model, status)
         if status == 401:
             self.disconnect()
             raise TeacherError(DISCONNECTED)
-        raise TeacherError(_ERRORS.get(status, _BROKEN) if isinstance(status, int) else _BROKEN)
+        if isinstance(status, int) and status in _ERRORS:
+            raise TeacherError(_ERRORS[status])
+        raise TeacherError(_BROKEN) if written else _NoAnswerError(model)
 
     # --- tools ---------------------------------------------------------------------
 

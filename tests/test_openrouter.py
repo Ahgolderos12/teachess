@@ -152,7 +152,7 @@ def test_problems_are_explained(client: TestClient, router: FakeOpenRouter) -> N
     connect(client)
     chat = ok(client.post("/api/teacher/chats"), 201)["chat_id"]
     midway = httpx.Response(200, text='data: {"error": {"code": 429, "message": "full"}}\n\n')
-    router.answers = [httpx.Response(429), midway, httpx.Response(404), stream()]
+    router.answers = [httpx.Response(429), midway, httpx.Response(404), stream(), stream()]
     messages = [ask(client, chat, "hola")[-1]["message"] for _ in range(4)]
     assert "gastado las preguntas" in messages[0] and messages[1] == messages[0]
     assert "privacidad" in messages[2] and "ha fallado" in messages[3]
@@ -163,6 +163,24 @@ def test_problems_are_explained(client: TestClient, router: FakeOpenRouter) -> N
     router.answers = [httpx.Response(401)]
     assert "Conecta otra vez" in ask(client, chat, "hola")[-1]["message"]
     assert ok(client.get("/api/teacher"))["available"] is False
+
+
+def test_another_model_answers_when_one_says_nothing(
+    client: TestClient, router: FakeOpenRouter
+) -> None:
+    connect(client)
+    chat = ok(client.post("/api/teacher/chats"), 201)["chat_id"]
+    silent = {"model": MODELS[1], "choices": [{"delta": {}, "finish_reason": "length"}]}
+    router.answers = [
+        httpx.Response(200, text=f"data: {json.dumps(silent)}\n\n"),
+        stream({"content": "Hola."}),
+        httpx.Response(502),
+        stream({"content": "Sigo aquí."}),
+    ]
+    assert ask(client, chat, "hola")[0]["text"] == "Hola."
+    assert router.requests[-1]["models"] == [MODELS[0], MODELS[2]]
+    assert ask(client, chat, "¿sigues?")[0]["text"] == "Sigo aquí."
+    assert router.requests[-1]["models"] == list(MODELS[1:])
 
 
 def test_the_player_chooses_who_answers(
