@@ -12,7 +12,7 @@ import { Board } from "./Board";
 import { LevelTag } from "./LevelTag";
 import { ThoughtForm } from "./ThoughtForm";
 
-const SELECTED: CSSProperties = { boxShadow: "inset 0 0 0 4px #ffc61a" };
+const SELECTED: CSSProperties = { boxShadow: "inset 0 0 0 4px #fccb43" };
 const TARGET: CSSProperties = {
   backgroundImage: "radial-gradient(circle, rgba(23, 32, 28, 0.35) 18%, transparent 20%)",
 };

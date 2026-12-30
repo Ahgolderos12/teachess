@@ -5,19 +5,19 @@
   --text: #17201c;
   --muted: #56615b;
   --border: #d6ddd5;
-  --accent: #1d5c47;
-  --accent-strong: #123c30;
+  --accent: #155443;
+  --accent-strong: #0f2f28;
   --accent-soft: #e0ecdf;
-  --rail: #123c30;
+  --rail: #0f2f28;
   --rail-text: #e3efe5;
-  --highlight: #ffc61a;
+  --highlight: #fccb43;
   --inaccuracy: #7d5f00;
   --inaccuracy-soft: #fbf1cf;
   --mistake: #a84a0c;
   --mistake-soft: #fde5d3;
   --blunder: #c8371e;
   --blunder-soft: #fbe0da;
-  --win: #1d5c47;
+  --win: #155443;
   --loss: #c8371e;
   --draw: #56615b;
   --shadow: none;
@@ -130,17 +130,16 @@ code,
 .teacher-icon {
   flex: none;
   display: block;
-  height: 1.75em;
+  height: 1.9em;
   width: auto;
 }
 
-.teacher-icon-cap {
-  fill: var(--highlight);
-  stroke: var(--highlight);
+.icon-light {
+  fill: #fff;
 }
 
-.teacher-icon-pawn {
-  fill: #fff;
+.icon-gold {
+  fill: var(--highlight);
 }
 
 .nav .teacher-icon {
@@ -1033,7 +1032,7 @@ textarea {
 }
 
 .teacher-button .teacher-icon {
-  height: 42px;
+  height: 28px;
 }
 
 .teacher-panel {
@@ -2445,7 +2444,7 @@ textarea {
 
   .nav .teacher-icon {
     display: block;
-    height: 26px;
+    height: 18px;
   }
 
   /* While the sheet is open its tab is the active one. */
@@ -2459,14 +2458,8 @@ textarea {
     color: var(--text);
   }
 
-  .teacher-open .nav-teacher .teacher-icon-cap,
-  .nav a.active .teacher-icon-cap {
-    fill: var(--text);
-    stroke: var(--text);
-  }
-
-  .teacher-open .nav-teacher .teacher-icon-pawn,
-  .nav a.active .teacher-icon-pawn {
+  .teacher-open .nav-teacher :is(.icon-light, .icon-gold),
+  .nav a.active :is(.icon-light, .icon-gold) {
     fill: var(--text);
   }
 
