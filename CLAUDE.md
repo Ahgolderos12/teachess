@@ -58,10 +58,11 @@ teachess/
 │   ├── report/        # informe de errores por jugada (Fase 1)
 │   ├── accounts/      # cuentas de un Teachess publicado: sesiones, invitaciones y datos por persona
 │   ├── api/           # API web (FastAPI): partidas, estadísticas, tareas, sincronización, motor, coach, chat del Teacher
+│   ├── browser.py     # Teachess entero dentro de una página web (Pyodide), sin servidor
 │   ├── config.py      # configuración desde variables de entorno / .env
 │   └── cli.py         # punto de entrada de línea de comandos
 ├── tests/
-├── packaging/         # instalador de Windows y su comprobación
+├── packaging/         # instalador de Windows y su comprobación; versión web sin servidor
 ├── scripts/           # arranque desde los accesos directos de Windows; generar el libro de aperturas
 ├── web/               # aplicación web (React + Vite); `npm run build` genera web/dist
 ├── data/              # (gitignored) partidas y bases locales
@@ -216,6 +217,14 @@ Decisiones del rediseño del análisis (2026-12-30, pedido por el usuario tomand
 - El menú lateral se minimiza a iconos y lo recuerda el navegador (`teachess.rail.collapsed`).
 - Los enlaces de la pantalla de partida no van en verde subrayado: son fichas o botones.
 
+Decisiones de la versión web sin servidor (2026-12-30; el usuario la prefiere al instalador, que queda guardado):
+- `npm run build:browser` (o `packaging/build_browser.py --base /teachess/`) genera `web/dist-browser`: archivos estáticos para cualquier alojamiento gratuito. **No está publicada**: solo con el visto bueno del usuario.
+- **Es el mismo programa**, no una reescritura: el Python de `src/teachess` corre en el navegador con Pyodide, en un Web Worker (`web/src/local/worker.ts`), y `api.ts` le pide a él lo que en local pide por HTTP. Lo que se añada a la API o a la web funciona también aquí si no usa hilos, procesos ni paquetes nuevos (los que haya van en `PACKAGES`).
+- **Sin hilos y sin esperar** (`src/teachess/browser.py`): cuando falta una evaluación o una descarga, el código se corta (`Pending`), la página la trae y el mismo código se repite desde el principio. Por eso los pasos de una tarea que no se deben repetir van en `config.once`. No usa JSPI ni `SharedArrayBuffer`: funciona en navegadores algo antiguos y sin cabeceras especiales.
+- Stockfish 19 *lite* (red pequeña), hasta 4 a la vez, a profundidad 12 y sin afinado posterior. Medido en un servidor: abrir, 4-5 s, y unos 3 s por partida. Sin medir en un móvil real.
+- **Los datos solo están en ese navegador** (IndexedDB): Importar permite guardar y recuperar una copia. Una sola pestaña a la vez, con Web Locks.
+- Sin chat con IA; las preguntas preparadas sí funcionan.
+
 ## Fuentes de datos
 
 - **Chess.com** (API pública, sin autenticación): `https://api.chess.com/pub/player/{usuario}/games/archives` y `.../games/{YYYY}/{MM}`. Enviar un `User-Agent` identificable y respetar los límites de uso.
@@ -286,6 +295,9 @@ cd web && npm install && npm run build
 
 # Instalador de Windows (en Linux, con nsis) -> build/Teachess-instalador.exe
 packaging/build.sh
+
+# Versión web sin servidor -> web/dist-browser
+cd web && npm run build:browser
 
 # CLI
 uv run teachess --version

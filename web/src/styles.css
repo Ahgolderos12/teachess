@@ -3643,3 +3643,23 @@ button.story-moment:focus-visible {
   justify-content: space-between;
   padding: 0.4rem 0;
 }
+
+/* --- opening the Teachess that runs in the browser --- */
+.opening {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+
+.opening .teacher-icon {
+  width: 88px;
+  height: 88px;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--rail);
+}

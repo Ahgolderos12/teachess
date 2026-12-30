@@ -79,8 +79,10 @@ def test_games_without_a_decisive_error() -> None:
 
 def test_the_story_says_how_it_got_there_why_and_how_it_ended() -> None:
     lost = story(average=70.24)
-    # White was slightly worse after 2. Qh5, so Black left the opening a bit better.
-    assert lost["before"] == "Saliste de la apertura mejor (59 %)."
+    # White was slightly worse after 2. Qh5; the deciding move came with the opening not over.
+    assert lost["before"] == "Aún estabas en la apertura e ibas mejor (59 %)."
+    later = [replace(m, phase="middlegame") if m.ply >= 6 else m for m in MOVES]
+    assert story(moves=later)["before"] == "Saliste de la apertura mejor (59 %)."
     assert lost["why"].startswith("Permite mate en una jugada.")
     assert lost["after"] == "Perdiste por jaque mate en la jugada 4."  # nothing left to tell
     assert lost["average_accuracy"] == 70.2

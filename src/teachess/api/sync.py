@@ -156,21 +156,26 @@ class SyncService:
         }
 
     def _loop(self) -> None:
-        while True:
-            with self._lock:
-                wait = (self._next_run() or 0) - self._clock()
-                first = self._last_run is None
-                quiet = not first and self._is_watched()
-            if wait > 0:
-                if self._stop.wait(min(wait, TICK_SECONDS)):
-                    return
-                continue
-            try:
-                if self.configured:
-                    self._start(quiet)
-            except SyncBusyError:
-                pass  # a manual sync is already running: that counts
-            except Exception:  # noqa: BLE001 - the scheduler must survive anything
-                log.exception("Automatic sync could not start")
-            with self._lock:
-                self._last_run = self._clock()
+        while not self._stop.wait(self.tick()):
+            pass
+
+    def tick(self) -> float:
+        """Start a sync if one is due. Returns the seconds to wait before asking again."""
+        with self._lock:
+            if self._started_at is None:
+                self._started_at = self._clock()
+            wait = (self._next_run() or 0) - self._clock()
+            first = self._last_run is None
+            quiet = not first and self._is_watched()
+        if wait > 0:
+            return min(wait, TICK_SECONDS)
+        try:
+            if self.configured:
+                self._start(quiet)
+        except SyncBusyError:
+            pass  # a manual sync is already running: that counts
+        except Exception:  # noqa: BLE001 - the scheduler must survive anything
+            log.exception("Automatic sync could not start")
+        with self._lock:
+            self._last_run = self._clock()
+        return 0

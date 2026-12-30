@@ -11,6 +11,14 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Versión web sin servidor para los amigos (2026-12-30, en la PR #10)
+
+- [x] El programa entero corre en el navegador (`npm run build:browser`, `src/teachess/browser.py`, `web/src/local/`). Probado en Chromium, escritorio y tamaño móvil, con Chess.com simulado.
+- [ ] Comprobar en una red normal que Chess.com y Lichess dejan descargar partidas desde otra página (CORS).
+- [ ] Que el usuario la vea; probarla en un móvil de verdad y en Safari y Firefox.
+- [ ] Publicarla (GitHub Pages u otro alojamiento gratuito), solo con su visto bueno. GitHub Actions no arrancaba ningún trabajo del repositorio ese día.
+- El instalador de Windows queda guardado, sin probar en un Windows.
+
 ## Rediseño «Verde torneo» (terminado, en la PR #6)
 
 - [x] Análisis en paralelo (`TEACHESS_WORKERS`): unas 5 veces más rápido en el equipo Windows.
