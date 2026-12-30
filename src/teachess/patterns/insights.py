@@ -68,6 +68,9 @@ def game_insights(
     }
 
 
+MIN_PHASE_MOVES = 5  # with fewer moves a phase's accuracy says nothing
+
+
 def _phases(mine: Sequence[UserMove], rival: Sequence[UserMove]) -> list[dict[str, Any]]:
     """Phases the game went through, with each side's accuracy and serious errors."""
     rows = []
@@ -79,8 +82,8 @@ def _phases(mine: Sequence[UserMove], rival: Sequence[UserMove]) -> list[dict[st
             {
                 "phase": phase,
                 "moves": len(own),
-                "accuracy": _accuracy(own),
-                "opponent_accuracy": _accuracy(theirs),
+                "accuracy": _phase_accuracy(own),
+                "opponent_accuracy": _phase_accuracy(theirs),
                 "serious_errors": sum(um.move.classification in SERIOUS for um in own),
                 "opponent_serious_errors": sum(um.move.classification in SERIOUS for um in theirs),
                 "avg_seconds": _avg_seconds(own),
@@ -163,6 +166,10 @@ def _tactics(facts: GameFacts, moves: Sequence[MoveAnalysis]) -> list[dict[str, 
 
 def _in_phase(moves: Sequence[UserMove], phase: Phase) -> list[UserMove]:
     return [um for um in moves if um.move.phase == phase]
+
+
+def _phase_accuracy(moves: Sequence[UserMove]) -> float | None:
+    return _accuracy(moves) if len(moves) >= MIN_PHASE_MOVES else None
 
 
 def _accuracy(moves: Sequence[UserMove]) -> float | None:

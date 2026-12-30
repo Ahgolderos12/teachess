@@ -48,6 +48,8 @@ def _before_text(
     if not opening:
         return None
     start = facts.win_curve[opening[-1] - 1]
+    if moment and moment.phase == "opening":  # decided before the opening was over
+        return f"Aún estabas en la apertura e ibas {_standing(start)} ({round(start)} %)."
     text = f"Saliste de la apertura {_standing(start)} ({round(start)} %)"
     later = range(opening[-1], limit)  # indexes in the curve, after the opening
     if not later:
