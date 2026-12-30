@@ -28,10 +28,20 @@ Cuatro hilos, cada uno con su rama y su PR. La lista viva está en la página «
 
 1. **Pantalla de análisis y Partidas** (`web/src/pages/GamePage.tsx`, `GamesPage.tsx`): quitar el bloque de texto de la jugada (quita sitio a la lista de jugadas y explica poco); llevar la probabilidad de ganar a otro sitio; botón «Mejor» que señale la mejor jugada en el tablero, como en Chess.com; frase resumen de la partida (error decisivo y precisión frente a la media del jugador); «Practicar esta partida»; buscar y ordenar por rival, apertura, precisión o ELO.
 2. **Analizador** (`engine/`): más motivos (clavadas, descubiertas, peones débiles, cambios malos) y datos para dibujarlos en el tablero, como en Chessigma; libro de aperturas con la jugada en que se sale; doble comprobación de las jugadas dudosas; errores al nivel del jugador (método por aprobar).
+   **Hecho** en la rama `claude/analyser-300269` (2026-12-30), sin PR: ver «Analizador» abajo.
 3. **Teacher**: presente desde Hoy, con icono propio y minimizable a un botón en todas las pantallas; integrado por API para cualquiera que abra la web (sustituye a la terminal); «¿Qué estabas pensando?» con memoria.
 4. **Nube y amigos**: publicar la web, una cuenta por persona con los datos separados, y un botón de opiniones.
 
 El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos archivos), y abrir el Teacher a los amigos necesita antes las cuentas del hilo 4 para limitar el gasto. Por decidir: cómo se paga la IA y dónde se publica.
+
+## Analizador (hilo 2)
+
+- [x] Más motivos en las explicaciones. En las 50 partidas reales, la frase genérica pasa de 94 a 55 de 370 fallos; en tus fallos, de 46 a 30 de 183, y en tus errores de 20 puntos o más, de 7 a 6 de 84.
+- [x] Datos de dibujo en `explanation.marks` y sus tipos en `web/src/types.ts`.
+- [x] Libro de aperturas, insignia «De libro» y jugada en que se sale (`book` en `GET /api/games/{id}`).
+- [x] Repaso de jugadas dudosas: medido y descartado (cifras en `CLAUDE.md`).
+- [ ] Pintar en el tablero los `marks` y enseñar la salida del libro (cuando esté fusionado el hilo 1).
+- [ ] «Errores a tu nivel»: propuesta pendiente de que el usuario la apruebe.
 
 ## Puesta en marcha en otro equipo
 

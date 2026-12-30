@@ -49,7 +49,7 @@ teachess/
 ├── .env.example
 ├── src/teachess/
 │   ├── ingest/        # clientes Chess.com / Lichess, importación de PGN
-│   ├── engine/        # wrapper de Stockfish, análisis por jugada
+│   ├── engine/        # wrapper de Stockfish, análisis por jugada, explicaciones y libro de aperturas
 │   ├── patterns/      # hechos por partida, estadísticas y diagnóstico de patrones
 │   ├── memory/        # perfil estructurado + memoria conversacional
 │   ├── coach/         # agente (Claude) + definición de tools + prompts
@@ -60,7 +60,7 @@ teachess/
 │   ├── config.py      # configuración desde variables de entorno / .env
 │   └── cli.py         # punto de entrada de línea de comandos
 ├── tests/
-├── scripts/           # arranque desde los accesos directos de Windows
+├── scripts/           # arranque desde los accesos directos de Windows; generar el libro de aperturas
 ├── web/               # aplicación web (React + Vite); `npm run build` genera web/dist
 ├── data/              # (gitignored) partidas y bases locales
 └── docs/
@@ -131,10 +131,17 @@ Decisiones de explicaciones y repasos (2026-12-29, elegidas por el usuario):
 
 Decisiones de insignias y motor (2026-12-29, pedidas por el usuario en su Notion):
 - **Insignias por jugada** (`engine/badges.py`, campo `badge` en la API y en `evaluate_move`): brillante, genial, mejor, excelente, buena, forzada, imprecisión, error, oportunidad perdida y error grave. Se calculan al servir la partida, no se guardan. Matizan la clasificación sin contradecirla: los recuentos y estadísticas siguen usando `classification`.
-- *Genial*: la mejor jugada cuando la segunda ya pierde ≥ 20 puntos (no cuenta recapturar ni comer algo suelto). *Brillante*: entrega nueva de material (≥ 2 peones netos tras seguir las capturas), que funciona y sin que todo lo demás ganara. *Oportunidad perdida*: error justo después de un error del rival, sin quedar perdido. No hay insignia «de libro»: falta una base de aperturas.
+- *Genial*: la mejor jugada cuando la segunda ya pierde ≥ 20 puntos (no cuenta recapturar ni comer algo suelto). *Brillante*: entrega nueva de material (≥ 2 peones netos tras seguir las capturas), que funciona y sin que todo lo demás ganara. *Oportunidad perdida*: error justo después de un error del rival, sin quedar perdido. *De libro*: ver «Decisiones del analizador».
 - **Motor**: profundidad 18 por defecto (antes 16), dos líneas por posición (`ENGINE_LINES`, se guarda la evaluación de la segunda mejor jugada) y 64 MB de memoria por proceso. Medido con 64 jugadas reales frente a profundidad 24: la clasificación ya coincidía en el 97 % con 16; con 18 y dos líneas, en todas, y la diferencia media de pérdida baja de 0,64 a 0,42 puntos, a cambio de unas 4 veces más tiempo por posición.
 - `ANALYSIS_VERSION` (`engine/models.py`): al subirla, la sincronización rehace en segundo plano los análisis antiguos o menos profundos, sin bajar nunca la profundidad de una partida. Esquema v4.
 - El usuario y Claude comparten la página «Teachess» de Notion para anotar mejoras y decidir qué sigue.
+
+Decisiones del analizador (2026-12-30, aprobadas por el usuario salvo donde se indica):
+- **Más motivos** en las explicaciones: `engine/lines.py` sigue una línea del motor, `engine/tactics.py` busca el motivo de una captura (doble, descubierta, enfilada, clavada, defensor eliminado, pieza atrapada) y `engine/positional.py` los que no ganan material (rey, enroque, séptima, peón pasado, casilla fuerte, tiempo perdido, captura con la pieza equivocada, cambio malo, peones débiles, desarrollo). Un defecto solo se culpa si aparece al final de la refutación y no estaba antes de la jugada ni al final de la mejor línea; los pequeños no explican errores grandes (`max_loss`). En 50 partidas reales, la frase genérica baja de 94 a 55 de 370 fallos (25 % → 15 %).
+- `tests/fixtures/explanations.json` guarda posiciones reales con sus líneas y el texto ya revisado: al cambiar una frase hay que actualizarlo.
+- **Datos para dibujar** (`explanation.marks`: tablero, flechas y casillas con su papel; tipos en `web/src/types.ts`). La web aún no los pinta. No se envían al LLM.
+- **Libro de aperturas** (`engine/book.py`, `engine/openings.tsv`, 7982 posiciones): datos CC0 de `lichess-org/chess-openings`, incluidos en el paquete; se rehacen con `scripts/build_openings.py`. Compara posiciones, no el orden de las jugadas. Solo recoge aperturas con nombre: salirse del libro no es un error, y estar en él no significa que la jugada sea buena. La insignia «De libro» nunca tapa un fallo, y `book` en `GET /api/games/{id}` dice qué jugada se sale y cuáles seguían dentro.
+- **Repaso a más profundidad de las jugadas dudosas: medido y descartado.** Con 69 jugadas reales a menos de 3 puntos de un umbral, comparadas con profundidad 24: repasarlas a 22 cambia 18 etiquetas, pero arregla 10 y estropea 8 (aciertos 56 → 58), y a 20 empeora (52). Costaría alrededor de un 80 % más de tiempo por partida. Están de verdad en la frontera: más profundidad no las aclara. `ANALYSIS_VERSION` sigue en 2.
 
 ## Fuentes de datos
 
