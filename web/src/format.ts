@@ -1,4 +1,4 @@
-import type { Classification, ErrorClass, Phase, Platform, SyncStatus, UserResult } from "./types";
+import type { BookExit, Classification, ErrorClass, Phase, Platform, SyncStatus, UserResult } from "./types";
 
 export const ERROR_CLASSES: ErrorClass[] = ["blunder", "mistake", "inaccuracy"];
 export const PHASES: Phase[] = ["opening", "middlegame", "endgame"];
@@ -178,6 +178,23 @@ export function openingName(name: string | null): string {
   if (!name) return "Apertura desconocida";
   const plain = name.replace(/['’]/g, "").replace(/-/g, " ");
   return OPENING_NAMES.find(([prefix]) => plain.startsWith(prefix))?.[1] ?? name;
+}
+
+/** Marker in the move list: "Con 6... h6 te sales del libro". */
+export function bookExitLabel(book: BookExit, move: { label: string; san: string }): string {
+  const who = book.exit_by_user ? "te sales" : "tu rival se sale";
+  return `Con ${move.label}${move.san} ${who} del libro`;
+}
+
+const SHOWN_ALTERNATIVES = 4;
+
+/** What the book had instead. Leaving it is not a mistake, so the text does not say so. */
+export function bookExitText(book: BookExit): string {
+  const who = book.exit_by_user ? "Te sales" : "Tu rival se sale";
+  const known = book.alternatives.slice(0, SHOWN_ALTERNATIVES);
+  if (known.length === 0) return `${who} del libro: la línea conocida acababa aquí.`;
+  const list = new Intl.ListFormat("es", { type: "disjunction" }).format(known);
+  return `${who} del libro de aperturas. Lo conocido era ${list}.`;
 }
 
 /** How the player stood before a move, from their win probability (0-100). */

@@ -1,8 +1,8 @@
-import type { MouseEvent } from "react";
+import { Fragment, type MouseEvent } from "react";
 
 import { BADGE_ORDER, BADGES, countBadges } from "../badges";
-import { evalBarShare, formatPct } from "../format";
-import type { Color, Evaluation, GameMove } from "../types";
+import { bookExitLabel, evalBarShare, formatPct } from "../format";
+import type { BookExit, Color, Evaluation, GameMove } from "../types";
 import { MoveBadge } from "./MoveBadge";
 
 /** Vertical bar: White's share is the bottom part when the board shows White at the bottom. */
@@ -97,13 +97,15 @@ export function WinChart({
   );
 }
 
-/** Moves in pairs ("12. Nf3 Nc6"), each with its badge. */
+/** Moves in pairs ("12. Nf3 Nc6"), each with its badge, and where the game leaves the book. */
 export function MoveList({
   moves,
+  book,
   current,
   onSelect,
 }: {
   moves: GameMove[];
+  book: BookExit | null;
   current: number;
   onSelect: (ply: number) => void;
 }) {
@@ -138,13 +140,19 @@ export function MoveList({
 
   return (
     <ol className="move-list">
-      {rows.map((row) => (
-        <li key={`${row.number}-${row.white?.ply ?? row.black?.ply}`} className="move-row">
-          <span className="move-number">{row.number}.</span>
-          {cell(row.white)}
-          {cell(row.black)}
-        </li>
-      ))}
+      {rows.map((row) => {
+        const exit = [row.white, row.black].find((m) => m && m.ply === book?.exit_ply);
+        return (
+          <Fragment key={`${row.number}-${row.white?.ply ?? row.black?.ply}`}>
+            <li className="move-row">
+              <span className="move-number">{row.number}.</span>
+              {cell(row.white)}
+              {cell(row.black)}
+            </li>
+            {book && exit && <li className="book-exit">{bookExitLabel(book, exit)}</li>}
+          </Fragment>
+        );
+      })}
     </ol>
   );
 }

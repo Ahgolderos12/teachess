@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { errorMessage, parseSse } from "./api";
 import {
+  bookExitLabel,
+  bookExitText,
   evalBarShare,
   formatAcpl,
   formatDate,
@@ -15,6 +17,32 @@ import {
   uciSquares,
 } from "./format";
 import type { Job, SyncResult, SyncStatus } from "./types";
+
+describe("leaving the opening book", () => {
+  const book = {
+    eco: "B10",
+    name: "Caro-Kann Defense",
+    last_ply: 2,
+    exit_ply: 3,
+    exit_by_user: true,
+    alternatives: ["Nc3", "Nf3", "d4"],
+  };
+
+  it("says who leaves it and with which move", () => {
+    expect(bookExitLabel(book, { label: "2. ", san: "h4" })).toBe("Con 2. h4 te sales del libro");
+    expect(bookExitLabel({ ...book, exit_by_user: false }, { label: "2...", san: "h5" })).toBe(
+      "Con 2...h5 tu rival se sale del libro",
+    );
+  });
+
+  it("names the known moves, a few at most", () => {
+    expect(bookExitText(book)).toBe("Te sales del libro de aperturas. Lo conocido era Nc3, Nf3 o d4.");
+    expect(bookExitText({ ...book, alternatives: ["a3", "a4", "b3", "b4", "c3"] })).toContain("a3, a4, b3 o b4.");
+    expect(bookExitText({ ...book, alternatives: [] })).toBe(
+      "Te sales del libro: la línea conocida acababa aquí.",
+    );
+  });
+});
 
 describe("format", () => {
   it("formats dates in Spanish order", () => {

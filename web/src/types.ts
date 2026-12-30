@@ -85,6 +85,7 @@ export interface ExplanationMarks {
   /** Board they belong to: before the move, right after it, or further along the line. */
   position: "before" | "after" | "line";
   fen: string; // that board
+  path: string; // moves that lead there ("14... Nd4 15. Qd1") when `position` is "line"
   arrows: MarkArrow[];
   squares: MarkSquare[];
 }

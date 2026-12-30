@@ -3,7 +3,7 @@ import { type MutableRefObject, useEffect, useMemo, useRef, useState } from "rea
 import type { Arrow } from "react-chessboard";
 
 import { api } from "../api";
-import { BEST_ARROW, Board } from "../components/Board";
+import { Board } from "../components/Board";
 import { Alert, Loading } from "../components/common";
 import {
   TeacherTerminal,
@@ -12,6 +12,7 @@ import {
 } from "../components/TeacherTerminal";
 import { CLASS_LABELS, formatNumber, lineText, sideToMove, uciSquares } from "../format";
 import { useAsync } from "../hooks";
+import { BEST_ARROW } from "../marks";
 import { useStatus } from "../status";
 import type { MoveEvaluation, TeacherBoard } from "../types";
 
