@@ -6,7 +6,7 @@ model as an error result so it can correct itself.
 """
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,6 +14,7 @@ import chess
 
 from teachess.engine.badges import move_badge
 from teachess.engine.explain import explain_analysis, explain_move
+from teachess.engine.lines import VALUES
 from teachess.engine.models import Classification, Engine, MoveAnalysis
 from teachess.engine.scoring import classify, cp_loss, win_loss, win_percent
 from teachess.report.builder import (
@@ -251,6 +252,7 @@ class EngineTools:
             "white_win_pct": round(win_percent(evaluation), 1),
             "best_move": board.san(best) if best and board.is_legal(best) else None,
             "engine_line": line_san(board.fen(), evaluation.pv, MAX_LINE_PLIES),
+            **position_facts(board),
             "depth": evaluation.depth,
         }
 
@@ -284,6 +286,8 @@ class EngineTools:
             "explanation": explanation.to_dict(marks=marks) if explanation else None,
             "fen_after": board.fen(),
             "best_reply_line": line_san(board.fen(), after.pv, MAX_LINE_PLIES),
+            "material_before": material(board_before),
+            "material_after_line": material_after(board, after.pv[:MAX_LINE_PLIES]),
             "depth": after.depth,
         }
 
@@ -325,6 +329,35 @@ def board_diagram(board: chess.Board, orientation: chess.Color = chess.WHITE) ->
         lines.append(f"{rank + 1}  {' '.join(cells)}")
     lines.append("   " + " ".join(chess.FILE_NAMES[f] for f in files))
     return "\n".join(lines)
+
+
+def position_facts(board: chess.Board) -> dict[str, Any]:
+    """What a language model gets wrong when it reads a FEN by itself."""
+    return {
+        "legal_moves": [board.san(move) for move in board.legal_moves],
+        "material": material(board),
+    }
+
+
+def material(board: chess.Board) -> str:
+    white, black = (
+        sum(value * len(board.pieces(piece, color)) for piece, value in VALUES.items())
+        for color in chess.COLORS
+    )
+    if white == black:
+        return "igualado"
+    return f"{'blancas' if white > black else 'negras'} +{abs(white - black)}"
+
+
+def material_after(board: chess.Board, line: Sequence[str]) -> str:
+    """Balance once an engine line from `board` has been played."""
+    end = board.copy(stack=False)
+    for uci in line:
+        move = chess.Move.from_uci(uci)
+        if not end.is_legal(move):
+            break
+        end.push(move)
+    return material(end)
 
 
 def _error(message: str) -> ToolResult:

@@ -14,10 +14,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
+import chess
+
 from teachess.api.coach_sessions import DONE, SessionBusyError, SessionNotFoundError, sse
 from teachess.coach.backend import CoachBackend
 from teachess.coach.claude_code import ClaudeCode, Conversation, TeacherError
-from teachess.coach.tools import ToolInputError
+from teachess.coach.tools import ToolInputError, position_facts
 
 MAX_CONVERSATIONS = 20
 
@@ -112,18 +114,24 @@ class TeacherChat:
     def _describe(self, screen: Screen) -> dict[str, Any]:
         """The engine's data of what is on screen, so most questions need no tool."""
         try:
+            if screen.unsolved:
+                exercise = self._backend.exercise_for_teacher(screen.game_id, screen.ply)
+                return {
+                    "ejercicio_sin_resolver": True,
+                    "game_id": screen.game_id,
+                    "move_number": (screen.ply + 1) // 2,
+                    **exercise,
+                }
             game = self._backend.game(screen.game_id)
             asked = self._backend.move_questions(screen.game_id, screen.ply)
             color = "white" if screen.ply % 2 else "black"
             move = game.move((screen.ply + 1) // 2, color)
         except ToolInputError as exc:
             return {"nota": str(exc)}
-        seen = {
+        return {
             "game_id": screen.game_id,
             "partida": game.summary(),
             "jugada": move,
+            "antes_de_la_jugada": position_facts(chess.Board(move["fen_before"])),
             "dijo_que_pensaba": asked["thought"],
         }
-        if screen.unsolved:
-            seen["ejercicio_sin_resolver"] = True
-        return seen

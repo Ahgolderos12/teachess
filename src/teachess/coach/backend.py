@@ -15,13 +15,21 @@ from typing import Any
 
 import chess
 
+from teachess.coach.hints import exercise_hints
 from teachess.coach.questions import (
     answer_move,
     answer_often,
     general_answers,
     move_questions,
 )
-from teachess.coach.tools import LEVELS, EngineTools, GameTools, ToolInputError, show_position
+from teachess.coach.tools import (
+    LEVELS,
+    EngineTools,
+    GameTools,
+    ToolInputError,
+    position_facts,
+    show_position,
+)
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.analysis import PersistentCacheEngine
@@ -244,6 +252,17 @@ class CoachBackend:
             "by_user": by_user,
             "thought": thought,
             "questions": move_questions(move, by_user),
+        }
+
+    def exercise_for_teacher(self, game_id: int, ply: int) -> dict[str, Any]:
+        """An unsolved exercise without its solution or the move of the game."""
+        _, _, move = self._analysed_move(game_id, ply)
+        board = chess.Board(move.fen_before)
+        return {
+            "fen": move.fen_before,
+            "side_to_move": chess.COLOR_NAMES[board.turn],
+            **position_facts(board),
+            "pistas": exercise_hints(move),
         }
 
     def answer_question(self, game_id: int, ply: int, question: str) -> dict[str, Any]:

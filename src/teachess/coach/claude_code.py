@@ -11,11 +11,13 @@ stdin, never through the command line.
 import contextlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import uuid
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
@@ -27,6 +29,7 @@ from teachess.coach.prompts import teacher_chat_system_prompt
 
 DEFAULT_MODEL = "sonnet"  # quicker than Opus, and it uses less of the player's plan
 TIMEOUT_SECONDS = 240.0
+FOLDER_PREFIX = "teachess-teacher-"
 TOOL_PREFIX = "mcp__teachess__"
 # Never passed to Claude Code: an API key would make it bill the API instead of using the
 # subscription, and the session markers make it think it runs inside another Claude Code.
@@ -111,6 +114,7 @@ class ClaudeCode:
             _kill(process)
         if folder is not None:
             shutil.rmtree(folder, ignore_errors=True)
+            shutil.rmtree(_history(folder), ignore_errors=True)
 
     def ask(
         self,
@@ -203,8 +207,9 @@ class ClaudeCode:
     def _workdir(self) -> Path:
         """An empty folder of its own: inside the repository Claude Code would read CLAUDE.md."""
         with self._lock:
-            if self._folder is None:
-                folder = Path(tempfile.mkdtemp(prefix="teachess-teacher-"))
+            if self._folder is None or not self._folder.is_dir():
+                folder = Path(tempfile.mkdtemp(prefix=FOLDER_PREFIX)).resolve()
+                _forget_old(folder.parent)
                 env = {
                     "TEACHESS_DB": str(self._db_path.resolve()),
                     "TEACHESS_DEPTH": str(self._depth),
@@ -218,7 +223,24 @@ class ClaudeCode:
                 )
                 (folder / "teacher.md").write_text(teacher_chat_system_prompt(), encoding="utf-8")
                 self._folder = folder
+            os.utime(self._folder)  # in use: another Teachess must not take it for an old one
             return self._folder
+
+
+def _history(folder: Path) -> Path:
+    """Where Claude Code keeps the conversations held in `folder`, to delete them with it."""
+    root = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    return root / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(folder))
+
+
+def _forget_old(temporary: Path) -> None:
+    """Conversations left behind when the server was closed without stopping properly."""
+    oldest = time.time() - 24 * 3600
+    for folder in temporary.glob(f"{FOLDER_PREFIX}*"):
+        with contextlib.suppress(OSError):
+            if folder.stat().st_mtime < oldest:
+                shutil.rmtree(folder, ignore_errors=True)
+                shutil.rmtree(_history(folder), ignore_errors=True)
 
 
 def _events(lines: Iterator[str]) -> Iterator[dict[str, Any]]:

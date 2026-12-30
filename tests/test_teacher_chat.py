@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from teachess.api.app import ApiConfig
-from teachess.coach.claude_code import ClaudeCode, Conversation, TeacherError, child_env
+from teachess.coach.claude_code import ClaudeCode, Conversation, TeacherError, _history, child_env
 from teachess.coach.prompts import teacher_chat_system_prompt
 from tests.test_api import config as api_config  # noqa: F401 - fixture
 from tests.test_api import import_and_analyse, make_client, ok
@@ -59,6 +59,10 @@ def test_the_teacher_answers_about_the_move_on_screen(
     assert data["jugada"]["played_by"] == "user" and "ejercicio_sin_resolver" not in data
     assert second["message"] == "¿Y entonces?"  # the same screen is not repeated
     assert '"ejercicio_sin_resolver": true' in third["message"]
+    exercise = json.loads(third["message"].split("\n")[1])
+    assert exercise["pistas"][-1] == "La pieza que se mueve: el peón de g7."
+    # The Teacher cannot give away what it is not told.
+    assert not {"jugada", "best_move", "engine_line", "explanation"} & set(exercise)
     # One conversation, continued; never with the API key.
     started = first["args"][first["args"].index("--session-id") + 1]
     assert second["args"][second["args"].index("--resume") + 1] == started
@@ -115,6 +119,20 @@ def test_claude_is_locked_down(tmp_path: Path) -> None:
     env = {"ANTHROPIC_API_KEY": "sk", "CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "x", "PATH": "/"}
     assert child_env(env) == {"PATH": "/"}
     assert "<en_pantalla>" in teacher_chat_system_prompt()
+
+
+def test_conversations_are_forgotten_when_teachess_closes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    claude = ClaudeCode(tmp_path / "db.sqlite", 10, command=FAKE)
+    folder = claude._workdir()
+    history = _history(folder)
+    history.mkdir(parents=True)
+    other = history.with_name("another-project")
+    other.mkdir()
+    claude.close()
+    assert not folder.exists() and not history.exists() and other.exists()
 
 
 def test_an_answer_that_never_comes_is_cut(tmp_path: Path) -> None:
