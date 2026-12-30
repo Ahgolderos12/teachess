@@ -31,7 +31,7 @@ export function GamesForm({ games, average }: { games: GameRow[]; average: numbe
   );
 }
 
-function Featured({ game, review }: { game: GameRow; review: boolean }) {
+export function Featured({ game, review }: { game: GameRow; review: boolean }) {
   const { moment } = game;
   const link = moment ? `/games/${game.id}?ply=${moment.ply}` : `/games/${game.id}`;
   return (

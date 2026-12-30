@@ -886,8 +886,7 @@ textarea {
   font-weight: 600;
 }
 
-.exercise,
-.today-summary {
+.exercise {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 40px;
@@ -914,8 +913,7 @@ textarea {
 }
 
 .exercise-text h1,
-.exercise-text p,
-.today-summary p {
+.exercise-text p {
   margin: 0;
 }
 
@@ -959,28 +957,6 @@ textarea {
   gap: 12px;
 }
 
-.today-summary {
-  border-top: 2px solid var(--text);
-  padding-top: 28px;
-}
-
-.today-summary h2 {
-  font-size: 1.38rem;
-  margin: 0;
-}
-
-.today-summary section {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 16px;
-}
-
-.today-summary section > a {
-  align-self: flex-start;
-  font-weight: 700;
-}
-
 .phase-bar-label {
   display: flex;
   justify-content: space-between;
@@ -1003,56 +979,6 @@ textarea {
 
 .phase-bar-hot {
   background: var(--blunder);
-}
-
-.recent-game {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 60px;
-  padding: 6px 0;
-  border-top: 1px solid var(--border);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.recent-game:hover .recent-name strong {
-  text-decoration: underline;
-}
-
-.recent-name {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.recent-name span {
-  display: block;
-  font-size: 0.94rem;
-  color: var(--muted);
-}
-
-.recent-game .result {
-  width: 5.2em;
-  text-align: right;
-  font-size: 1rem;
-}
-
-.sparkline {
-  flex: none;
-  width: 110px;
-  height: 32px;
-}
-
-.sparkline path {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2.5;
-}
-
-.sparkline .sparkline-mid {
-  stroke: var(--border);
-  stroke-width: 1;
 }
 
 .spinner-small {
@@ -1337,14 +1263,6 @@ textarea {
   margin: 0;
 }
 
-.teacher-chat :is(.teacher-talk-list, .teacher-form, .teacher-connect) {
-  max-width: 46rem;
-}
-
-.teacher-chat .teacher-says {
-  width: fit-content;
-}
-
 .teacher-starters {
   display: flex;
   flex-wrap: wrap;
@@ -1444,11 +1362,6 @@ textarea {
 .lesson dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-.memory h3 {
-  margin: 0 0 6px;
-  font-size: 1.12rem;
 }
 
 .memory-item {
@@ -1659,43 +1572,6 @@ textarea {
 
 .progress-page > h1 {
   margin: 0;
-}
-
-.hero {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 32px;
-  align-items: center;
-  margin: -36px calc(-1 * clamp(16px, 4vw, 48px)) 0;
-  padding: 36px clamp(16px, 4vw, 48px);
-  background: var(--highlight);
-}
-
-.hero p {
-  font-size: 1.12rem;
-}
-
-.hero-panel {
-  padding: 22px;
-  border-radius: 8px;
-  background: var(--surface);
-}
-
-.hero-panel p {
-  margin: 0 0 14px;
-  font-size: 1rem;
-}
-
-.figures {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 28px;
-}
-
-.figure-value {
-  font-size: 2.75rem;
-  line-height: 1.1;
-  font-weight: 800;
 }
 
 .all-data {
@@ -3265,7 +3141,7 @@ textarea {
   }
 
   .teacher-band .teacher-icon {
-    height: 84px;
+    height: 72px;
   }
 
   .teacher-band-small .teacher-icon {
@@ -3289,24 +3165,14 @@ textarea {
     gap: 8px;
   }
 
-  .hero {
-    margin: -1rem -1rem 0;
-    padding: 1.5rem 1rem;
-  }
-
   h1,
   .exercise-text h1 {
     font-size: 1.75rem;
   }
 
-  .exercise,
-  .today-summary {
+  .exercise {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
-  }
-
-  .today-summary {
-    gap: 36px;
   }
 
   .exercise-text {
@@ -4344,4 +4210,518 @@ button.story-moment:focus-visible {
   padding: 14px;
   border-radius: 20px;
   background: var(--rail);
+}
+
+/* --- Hoy ------------------------------------------------------------------------------ */
+
+.today {
+  container: today / inline-size;
+}
+
+.today .games-form {
+  margin-bottom: 0;
+}
+
+.today .form-chart .button {
+  align-self: flex-start;
+}
+
+.form-chart .phase-bar-track,
+.progress-panels .phase-bar-track {
+  background: #fff;
+}
+
+.day-done {
+  padding: 28px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.teacher-band-today .teacher-icon {
+  height: 118px;
+}
+
+.day-tally {
+  flex: none;
+  width: 290px;
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.day-tally .day-steps,
+.day-tally .week-days {
+  margin: 8px 0 0;
+}
+
+.day-steps {
+  display: flex;
+  gap: 4px;
+}
+
+.day-steps span {
+  flex: 1;
+  height: 10px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.day-steps .day-step-solved {
+  background: var(--highlight);
+}
+
+.day-steps .day-step-failed {
+  background: #fff;
+}
+
+.week-days {
+  display: flex;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.week-days li {
+  position: relative; /* keeps .sr-only text inside */
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.week-days li:last-child {
+  border-color: var(--highlight);
+}
+
+.week-days .week-day-done {
+  border-color: var(--highlight);
+  background: var(--highlight);
+  color: var(--text);
+}
+
+@container today (max-width: 920px) {
+  .games-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .teacher-band-today {
+    flex-wrap: wrap;
+  }
+
+  .teacher-band-today > div:nth-child(2) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .day-tally {
+    flex: 1 0 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 14px 32px;
+  }
+
+  .day-tally > div:first-child {
+    flex: 1 1 200px;
+  }
+}
+
+@container today (max-width: 600px) {
+  .teacher-band-today .teacher-icon {
+    height: 72px;
+  }
+
+  .day-tally > div:last-child {
+    display: none; /* the board comes first on a phone */
+  }
+
+  .featured-game {
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+    padding: 14px;
+  }
+}
+
+/* --- Teacher: the exercise, the conversation and what it remembers ----------------------- */
+
+.app:has(.class-layout) .main {
+  max-width: 1640px;
+}
+
+.class-layout {
+  display: grid;
+  gap: 28px;
+}
+
+.class-chat {
+  order: -1; /* in a narrow window the conversation goes first */
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.class-chat > header {
+  padding: 16px 20px;
+  background: var(--accent-strong);
+  color: #fff;
+}
+
+.class-chat :is(h2, p) {
+  margin: 0;
+}
+
+.class-chat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.class-chat .teacher-says {
+  background: #fff;
+}
+
+.class-chat > :not(header, .class-chat-body) {
+  padding: 0 20px 16px;
+}
+
+.class-chat textarea {
+  min-width: 0;
+  background: #fff;
+}
+
+@container today (min-width: 900px) {
+  .class-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+    align-items: start;
+  }
+
+  .class-chat {
+    order: 0;
+    position: sticky;
+    top: 20px;
+    min-height: 560px;
+    max-height: calc(100vh - 40px);
+  }
+
+  .class-chat-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+@container today (min-width: 900px) and (max-width: 1299px) {
+  .class-layout .exercise {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+
+  .class-layout .exercise-board {
+    max-width: min(100%, calc(100vh - 230px));
+  }
+
+  .class-layout .exercise-text h1 {
+    font-size: 2rem;
+  }
+}
+
+.memory-section h2 {
+  margin: 0;
+  font-size: 1.45rem;
+}
+
+.memory-section > div:first-child p {
+  margin: 4px 0 14px;
+}
+
+.memory {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+/* Said, measured and supposed are not equally certain, so they do not look the same. */
+.memory > div {
+  padding: 18px 20px 8px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+}
+
+.memory-said {
+  background: #fff3cf;
+}
+
+.memory-measured {
+  background: var(--surface-2);
+}
+
+.memory > .memory-supposed {
+  border: 2px dashed var(--rival);
+}
+
+.memory :is(h3, p) {
+  margin: 0;
+}
+
+.memory h3 {
+  margin-bottom: 10px;
+  font-size: 1.2rem;
+}
+
+.memory .memory-item {
+  border-color: rgba(23, 32, 28, 0.16);
+}
+
+.memory a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.memory a:hover {
+  text-decoration: underline;
+}
+
+.memory-actions .link-button,
+.memory .teacher-examples a {
+  display: inline-block;
+  min-height: 32px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(23, 32, 28, 0.08);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.memory .teacher-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* --- Progreso -------------------------------------------------------------------------- */
+
+.progress-page {
+  container: progress / inline-size;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px 40px;
+  align-items: center;
+  margin-top: -36px;
+  padding: 32px 0;
+  background: var(--highlight);
+  box-shadow: 0 0 0 100vmax var(--highlight);
+  clip-path: inset(0 -100vmax);
+}
+
+.hero p {
+  margin: 0 0 12px;
+  max-width: 58ch;
+  font-size: 1.12rem;
+  text-wrap: pretty;
+}
+
+.hero .hero-label {
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+
+.hero-example {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 250px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.hero-example:hover span {
+  text-decoration: underline;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.figures > div {
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.figures dt {
+  min-height: 2.5em; /* two lines, so the numbers line up */
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.figures dd {
+  margin: 0;
+}
+
+.figure-value {
+  margin: 4px 0 !important;
+  font-size: 2.3rem;
+  line-height: 1.1;
+  font-weight: 800;
+}
+
+.figure-note {
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+.figure-change {
+  display: block;
+  font-weight: 700;
+}
+
+.progress-title {
+  margin: 0 0 12px;
+  font-size: 1.45rem;
+}
+
+.findings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 12px;
+}
+
+.finding {
+  position: relative;
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 16px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.finding-plain {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.finding:not(.finding-plain):hover {
+  background: var(--accent-soft);
+}
+
+.finding :is(h3, p) {
+  margin: 0 0 6px;
+}
+
+.finding h3 {
+  font-size: 1.2rem;
+  line-height: 1.2;
+}
+
+.finding h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.finding h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+
+.finding h3 a:focus-visible {
+  outline: none;
+}
+
+.finding h3 a:focus-visible::after {
+  outline: 2px solid var(--accent);
+}
+
+.finding-cost {
+  font-weight: 700;
+}
+
+.progress-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 12px;
+}
+
+.progress-panels > section {
+  min-width: 0;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.progress-charts > section {
+  background: none;
+  border: 2px solid var(--surface-2);
+}
+
+.progress-panels h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.progress-panels p {
+  margin: 2px 0 14px;
+}
+
+.progress-panels .link-button {
+  color: inherit;
+  text-decoration: none;
+}
+
+.progress-panels .link-button:hover {
+  text-decoration: underline;
+}
+
+@container progress (max-width: 1100px) {
+  .figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container progress (max-width: 640px) {
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .figures > div {
+    padding: 14px;
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: -1rem;
+    padding: 24px 0;
+  }
+
+  .hero-example {
+    display: grid;
+    grid-template-columns: 148px minmax(0, 1fr);
+    align-items: center;
+    width: auto;
+  }
+
+  .finding {
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: 14px;
+  }
 }

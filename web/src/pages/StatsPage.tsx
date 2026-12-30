@@ -3,9 +3,11 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-r
 
 import { api } from "../api";
 import { BarList, LabelBars, LineChart, ResultBar, ResultLegend, StatTile } from "../components/charts";
+import { BadgedBoard } from "../components/BadgedBoard";
 import { Alert, ErrorCountBadges, Loading, ResultBadge } from "../components/common";
 import { CompareView } from "../components/CompareView";
 import { FilterBar } from "../components/FilterBar";
+import { Moves } from "../components/Moves";
 import { SortableTable } from "../components/SortableTable";
 import {
   COMPARE_PRESETS,
@@ -32,10 +34,11 @@ import {
   TIME_CLASS_LABELS,
 } from "../format";
 import { useAsync } from "../hooks";
+import { type Change, type Example, findingExamples, findingText, recentChange } from "../progress";
 import { useSection } from "../sections";
 import { useStatus } from "../status";
 import { useSyncFinished } from "../sync";
-import type { Diagnosis, ErrorCounts, Outcome, PlayerStats, Today } from "../types";
+import type { ErrorCounts, Finding, Outcome, PlayerStats } from "../types";
 
 /** Called by a chart row to filter the page by it (clicking the active row clears it). */
 type OnFilter = (patch: Partial<StatsFilter>) => void;
@@ -118,13 +121,11 @@ function StatsBody({ user }: { user: string }) {
     [user, queryB, comparing],
   );
   const diagnosis = useSection("diagnosis", user);
-  const today = useSection("today", user); // same window as the diagnosis
   const [tools, setTools] = useState(() => comparing || (!isEmptyFilter(filter) && !isPreset(filter)));
   useSyncFinished(() => {
     stats.reload();
     statsB.reload();
     diagnosis.reload();
-    today.reload();
   });
 
   const setFilter = (next: StatsFilter, prefix = "") =>
@@ -150,11 +151,13 @@ function StatsBody({ user }: { user: string }) {
   const empty = s.summary.record.games === 0;
 
   const everything = isEmptyFilter(filter) && !comparing;
+  const findings = (everything && diagnosis.data?.findings) || []; // they look at the latest games, unfiltered
+  const examples = findingExamples(findings);
 
   return (
     <div className="progress-page">
-      {everything && diagnosis.data?.findings.length ? (
-        <Hero diagnosis={diagnosis.data} focus={today.data?.focus} />
+      {findings[0] ? (
+        <Hero finding={findings[0]} example={examples[0] ?? null} />
       ) : (
         <h1>{everything ? "Tu progreso" : comparing ? "Comparar dos grupos" : `Tu progreso: ${groupLabel(filter)}`}</h1>
       )}
@@ -239,6 +242,7 @@ function StatsBody({ user }: { user: string }) {
             </Alert>
           )}
           <Figures stats={s} />
+          {findings.length > 1 && <OtherFindings findings={findings.slice(1)} examples={examples.slice(1)} />}
           <Evolution stats={s} />
           <Highlights stats={s} onFilter={onFilter} />
           <details className="all-data">
@@ -269,59 +273,152 @@ function isPreset(filter: StatsFilter): boolean {
   return PRESETS.some(([, preset]) => filterQuery(preset) === filterQuery(filter));
 }
 
-/** The pattern that costs the player most, next to their errors in each phase. */
-function Hero({ diagnosis, focus }: { diagnosis: Diagnosis; focus?: Today["focus"] }) {
-  const finding = diagnosis.findings[0]!;
+const examplePath = (example: Example) => `/games/${example.gameId}?ply=${example.ply}`;
+const cost = ({ points_lost, games_affected }: Finding) =>
+  `${formatNumber(points_lost)} ${points_lost === 1 ? "punto perdido" : "puntos perdidos"} en ${games_affected} ${games_affected === 1 ? "partida" : "partidas"}`;
+
+function ExampleBoard({ example }: { example: Example }) {
+  return <BadgedBoard fen={example.fen} orientation={example.color} move={example.uci} badge={example.badge} />;
+}
+
+function ExampleText({ example }: { example: Example }) {
+  return (
+    <>
+      <Moves text={example.move} /> contra {example.opponent}: del {example.before} al {example.after}&nbsp;%
+    </>
+  );
+}
+
+/** The pattern that costs the player most, with the move that shows it best. */
+function Hero({ finding, example }: { finding: Finding; example: Example | null }) {
   return (
     <section className="hero">
       <div>
+        <p className="hero-label">Lo que más te cuesta</p>
         <h1>{finding.title}</h1>
-        <p>{finding.summary}</p>
-        <div className="exercise-actions">
-          <Link to="/" className="button">
-            Entrenar mis errores
-          </Link>
-        </div>
+        <p>{findingText(finding.summary)}</p>
+        <p title="Una victoria vale un punto y unas tablas, medio">{cost(finding)}.</p>
+        <Link to="/" className="button">
+          Entrenar mis errores
+        </Link>
       </div>
-      {focus && (
-        <div className="hero-panel">
-          <p>Errores serios cada 100 jugadas, últimas {focus.games} partidas</p>
-          <LabelBars
-            rows={PHASES.map((phase) => ({
-              key: PHASE_LABELS[phase],
-              value: focus.by_phase[phase].serious_per_100,
-              hot: phase === focus.phase,
-            }))}
-          />
-        </div>
+      {example && (
+        <Link to={examplePath(example)} className="hero-example">
+          <ExampleBoard example={example} />
+          <span>
+            <ExampleText example={example} />
+          </span>
+        </Link>
       )}
     </section>
   );
 }
 
+/** The other patterns found, from the most to the least costly. */
+function OtherFindings({ findings, examples }: { findings: Finding[]; examples: (Example | null)[] }) {
+  return (
+    <section>
+      <h2 className="progress-title">También te cuesta puntos</h2>
+      <div className="findings">
+        {findings.map((finding, i) => {
+          const example = examples[i];
+          return (
+            <article key={finding.kind} className={example ? "finding" : "finding finding-plain"}>
+              {example && <ExampleBoard example={example} />}
+              <div>
+                <h3>{example ? <Link to={examplePath(example)}>{finding.title}</Link> : finding.title}</h3>
+                <p className="finding-cost">{cost(finding)}</p>
+                <p>{findingText(finding.summary)}</p>
+                {example && (
+                  <p className="muted small">
+                    <ExampleText example={example} />
+                  </p>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+interface Figure {
+  label: string;
+  value: string;
+  note: string;
+  change?: Change & {
+    // Smaller differences than `noise` say nothing.
+    noise: number;
+    lessIsBetter?: boolean;
+  };
+}
+
 function Figures({ stats }: { stats: PlayerStats }) {
-  const { record, ratings } = stats.summary;
-  const { conversion } = stats;
+  const { record, ratings, accuracy } = stats.summary;
+  const { conversion, errors } = stats;
   const pct = (value: number | null) => (value === null ? "—" : `${formatNumber(value, 0)} %`);
+  const recent = recentChange(stats.timeline);
+  const window = recent && `últimas ${recent.games} partidas`;
+  const { blunder, mistake } = errors.per_game;
+  const serious = blunder === null || mistake === null ? null : blunder + mistake;
   const rating = ratings[0];
-  const figures: [value: string, label: string][] = [
-    [pct(record.score_pct), `de los puntos en ${record.games} ${record.games === 1 ? "partida" : "partidas"}`],
+  const figures: Figure[] = [
+    {
+      label: "Precisión",
+      value: formatNumber(recent ? recent.accuracy.now : accuracy),
+      note: window ?? "de media",
+      change: recent ? { ...recent.accuracy, noise: 1 } : undefined,
+    },
+    {
+      label: "Errores serios por partida",
+      value: formatNumber(recent ? recent.errors.now : serious),
+      note: window ?? "de media",
+      change: recent ? { ...recent.errors, noise: 0.2, lessIsBetter: true } : undefined,
+    },
+    {
+      label: "Puntos que consigues",
+      value: pct(record.score_pct),
+      note: `en ${record.games} ${record.games === 1 ? "partida" : "partidas"}`,
+    },
+    { label: "Ventajas que acabas ganando", value: pct(conversion.conversion_pct), note: "de tus partidas ganadoras" },
+    { label: "Partidas que salvas", value: pct(conversion.save_pct), note: "de las que tenías perdidas" },
   ];
   if (rating) {
-    const name = (TIME_CLASS_LABELS[rating.time_class] ?? rating.time_class).toLowerCase();
-    figures.push([String(rating.latest), `ELO en ${name}, máximo ${rating.peak}`]);
+    figures.unshift({
+      label: `ELO en ${(TIME_CLASS_LABELS[rating.time_class] ?? rating.time_class).toLowerCase()}`,
+      value: String(rating.latest),
+      note: `máximo ${rating.peak}`,
+    });
   }
-  figures.push([pct(conversion.conversion_pct), "de partidas ganadoras que ganas"]);
-  figures.push([pct(conversion.save_pct), "de partidas perdidas que salvas"]);
   return (
-    <div className="figures">
-      {figures.map(([value, label]) => (
+    <dl className="figures">
+      {figures.map(({ label, value, note, change }) => (
         <div key={label}>
-          <div className="figure-value">{value}</div>
-          <div className="muted">{label}</div>
+          <dt>{label}</dt>
+          <dd className="figure-value">{value}</dd>
+          <dd className="figure-note">
+            {note}
+            {change && <Difference {...change} />}
+          </dd>
         </div>
       ))}
-    </div>
+    </dl>
+  );
+}
+
+/** Against the same number of games just before. The arrow says up or down; the colour, better or worse. */
+function Difference({ now, before, noise, lessIsBetter = false }: NonNullable<Figure["change"]>) {
+  const change = now - before;
+  if (Math.abs(change) < noise) return <span className="figure-change">parecido a las anteriores</span>;
+  const up = change > 0;
+  return (
+    <span className={`figure-change ${up !== lessIsBetter ? "rating-up" : "rating-down"}`}>
+      <svg viewBox="0 0 10 8" width="10" height="8" aria-hidden="true">
+        <path d={up ? "M5 0 10 8H0Z" : "M0 0H10L5 8Z"} fill="currentColor" />
+      </svg>{" "}
+      {formatNumber(Math.abs(change))} {up ? "más" : "menos"} que en las anteriores
+    </span>
   );
 }
 
@@ -362,21 +459,30 @@ function Highlights({ stats, onFilter }: { stats: PlayerStats; onFilter: OnFilte
       enough: o.games >= MIN_GAMES,
       onSelect: () => onFilter({ opening: o.opening, color: o.color }),
     }));
+  const phases = PHASES.map((phase) => {
+    const { moves, serious_per_100 } = stats.errors.by_phase[phase];
+    return { key: PHASE_LABELS[phase], value: serious_per_100, enough: moves >= MIN_MOVES };
+  });
   return (
-    <div className="columns-3">
-      <section className="ruled">
+    <div className="progress-panels">
+      <section>
+        <h2>Según la fase</h2>
+        <p className="muted">Errores serios cada 100 jugadas</p>
+        <LabelBars rows={markWorst(phases, "high")} />
+      </section>
+      <section>
         <h2>Según la hora</h2>
         <p className="muted">Puntos que consigues</p>
         <LabelBars rows={markWorst(hours, "low")} format={pct} max={100} />
       </section>
       {thinking.length > 0 && (
-        <section className="ruled">
+        <section>
           <h2>Según lo que piensas</h2>
           <p className="muted">Jugadas con error serio</p>
           <LabelBars rows={markWorst(thinking, "high")} format={pct} />
         </section>
       )}
-      <section className="ruled">
+      <section>
         <h2>Tus aperturas más jugadas</h2>
         <p className="muted">Puntos que consigues</p>
         <LabelBars rows={markWorst(openings, "low")} format={pct} max={100} />
@@ -431,8 +537,8 @@ function Evolution({ stats }: { stats: PlayerStats }) {
   const analysed = stats.timeline.filter((p) => p.accuracy !== null);
   const accuracy = analysed.map((p) => p.accuracy);
   return (
-    <div className="columns-2">
-      <section className="ruled">
+    <div className="progress-panels progress-charts">
+      <section>
         <div className="card-header">
           <h2>Evolución del ELO</h2>
           {classes.length > 1 && (
@@ -462,7 +568,7 @@ function Evolution({ stats }: { stats: PlayerStats }) {
           }))}
         />
       </section>
-      <section className="ruled">
+      <section>
         <h2>Precisión por partida</h2>
         <LineChart
           ariaLabel="Precisión por partida, con media móvil de 10 partidas"

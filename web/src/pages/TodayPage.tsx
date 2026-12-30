@@ -1,37 +1,44 @@
 import { Link } from "react-router-dom";
 
 import { useAuth } from "../auth";
-import { Alert, Loading, ResultBadge } from "../components/common";
-import { Sparkline } from "../components/charts";
+import { Alert, Loading } from "../components/common";
+import { LabelBars } from "../components/charts";
 import { ExerciseCard } from "../components/ExerciseCard";
+import { Featured } from "../components/GamesForm";
 import { PlayersForm } from "../components/PlayersForm";
 import { TeacherBand } from "../components/TeacherBand";
-import { formatDay, formatNumber, openingName, PHASE_LABELS, PHASES } from "../format";
+import { formatDay, PHASE_LABELS, PHASES } from "../format";
 import { useDailyExercises } from "../exercises";
+import { useSection } from "../sections";
 import { useStatus } from "../status";
-import { useSync } from "../sync";
+import { useSync, useSyncProgress } from "../sync";
 import { useTeacher } from "../teacher";
-import type { Today } from "../types";
+import type { GameRow, Today } from "../types";
 
 export function TodayPage() {
   const { status } = useStatus();
   const user = status?.users[0]; // the player with the most recent games
   if (!status) return <Loading />;
   if (!user) return <Welcome />;
-  return <PlayerToday key={user} user={user} games={status.games} />;
+  return <PlayerToday key={user} user={user} />;
 }
 
-function PlayerToday({ user, games }: { user: string; games: number }) {
-  const { today, exercise, position, answer, next } = useDailyExercises(user);
+function PlayerToday({ user }: { user: string }) {
+  const { today, tally, exercise, position, answer, next } = useDailyExercises(user);
   const { running: syncing } = useSync();
   const { minimized } = useTeacher();
+  const games = useSection("games", ""); // as Partidas opens: already loaded
+  useSyncProgress(games.reload);
   if (today.error) return <Alert kind="error">{today.error}</Alert>;
   if (!today.data) return <Loading />;
-  const { progress, focus } = today.data;
+  const { progress, focus, week, streak } = today.data;
+  const last = games.data?.games
+    .filter((g) => g.username === user && g.user_result !== "unknown")
+    .reduce<GameRow | null>((a, b) => (a && a.sort_date >= b.sort_date ? a : b), null);
 
   return (
     <div className="today">
-      {!minimized && <TeacherBand user={user} focus={focus} pending={exercise !== null} />}
+      {!minimized && <TeacherBand user={user} focus={focus} pending={exercise !== null} tally={tally} week={week} streak={streak} />}
       {exercise ? (
         <ExerciseCard
           key={exercise.id}
@@ -45,34 +52,17 @@ function PlayerToday({ user, games }: { user: string; games: number }) {
       ) : (
         <NoExercises analysed={focus.games} syncing={syncing} />
       )}
-      <div className="today-summary">
+      <div className={last ? "games-form" : "games-form games-form-single"}>
+        {last && <Featured game={last} review={false} />}
         <Focus focus={focus} />
-        <section>
-          <h2>Últimas partidas</h2>
-          <div>
-            {today.data.recent.map((g) => (
-              <Link key={g.game_id} to={`/games/${g.game_id}`} className="recent-game">
-                <span className="recent-name">
-                  <strong>{g.opponent}</strong>
-                  <span>{openingName(g.opening)}</span>
-                </span>
-                <Sparkline values={g.win_curve} />
-                <ResultBadge result={g.outcome ?? "unknown"} />
-              </Link>
-            ))}
-          </div>
-          <Link to="/games">{games === 1 ? "Ver tu partida" : `Ver las ${games}`}</Link>
-        </section>
       </div>
     </div>
   );
 }
 
 function Focus({ focus }: { focus: Today["focus"] }) {
-  const rates = PHASES.map((phase) => ({ phase, rate: focus.by_phase[phase].serious_per_100 }));
-  const top = Math.max(1, ...rates.map((r) => r.rate ?? 0));
   return (
-    <section>
+    <section className="form-chart">
       <h2>
         {focus.phase
           ? `Tu punto débil: ${focus.phase === "opening" ? "la" : "el"} ${PHASE_LABELS[focus.phase].toLowerCase()}`
@@ -82,27 +72,22 @@ function Focus({ focus }: { focus: Today["focus"] }) {
         <p className="muted">Lo verás en cuanto haya partidas analizadas.</p>
       ) : (
         <>
-          <p>
+          <LabelBars
+            rows={PHASES.map((phase) => ({
+              key: PHASE_LABELS[phase],
+              value: focus.by_phase[phase].serious_per_100,
+              hot: phase === focus.phase,
+            }))}
+          />
+          <p className="muted small">
             Errores serios cada 100 jugadas tuyas,{" "}
-            {focus.games === 1 ? "en tu última partida" : `en tus últimas ${focus.games} partidas`}:
+            {focus.games === 1 ? "en tu última partida" : `en tus últimas ${focus.games} partidas`}.
           </p>
-          {rates.map(({ phase, rate }) => (
-            <div key={phase}>
-              <div className="phase-bar-label">
-                <span>{PHASE_LABELS[phase]}</span>
-                <strong>{formatNumber(rate)}</strong>
-              </div>
-              <div className="phase-bar-track">
-                <div
-                  className={`phase-bar-fill ${phase === focus.phase ? "phase-bar-hot" : ""}`}
-                  style={{ width: `${((rate ?? 0) / top) * 100}%` }}
-                />
-              </div>
-            </div>
-          ))}
         </>
       )}
-      <Link to="/stats">Ver todo tu progreso</Link>
+      <Link to="/stats" className="button button-secondary button-small">
+        Ver todo tu progreso
+      </Link>
     </section>
   );
 }
@@ -110,7 +95,7 @@ function Focus({ focus }: { focus: Today["focus"] }) {
 function DayDone({ progress }: { progress: Today["progress"] }) {
   const { done, solved, scheduled, next_review } = progress;
   return (
-    <section>
+    <section className="day-done">
       <h1>Por hoy, hecho</h1>
       <p>
         Has resuelto a la primera {solved} de {done}.{" "}
@@ -126,7 +111,7 @@ function DayDone({ progress }: { progress: Today["progress"] }) {
 
 function NoExercises({ analysed, syncing }: { analysed: number; syncing: boolean }) {
   return (
-    <section>
+    <section className="day-done">
       <h1>{analysed ? "Hoy no hay errores que repasar" : "Preparando tus ejercicios"}</h1>
       <p>
         {analysed

@@ -511,6 +511,18 @@ export interface PlayerStats {
   }[];
 }
 
+/** A game that shows a pattern; the position is there when a single move does. */
+export interface Evidence {
+  game_id: number;
+  opponent: string;
+  user_color: Color;
+  move?: string; // "32.Qb3"
+  fen_before?: string;
+  classification?: Classification;
+  win_loss_pct?: number;
+  win_after_pct?: number;
+}
+
 export interface Finding {
   kind: string;
   title: string;
@@ -518,7 +530,7 @@ export interface Finding {
   lesson: string;
   points_lost: number;
   games_affected: number;
-  evidence: { game_id: number; move?: string }[];
+  evidence: Evidence[];
 }
 
 export interface Diagnosis {
@@ -565,13 +577,8 @@ export interface Today {
   exercises: Exercise[];
   progress: { done: number; solved: number; scheduled: number; next_review: string | null };
   focus: { phase: Phase | null; games: number; by_phase: Record<Phase, PhaseRate> };
-  recent: {
-    game_id: number;
-    opponent: string;
-    opening: string | null;
-    outcome: Outcome | null;
-    win_curve: number[];
-  }[];
+  week: { day: string; done: number; solved: number }[]; // the last seven days, today last
+  streak: number; // days in a row
 }
 
 export interface SyncResult {

@@ -14,8 +14,10 @@
 ## Partidas, Aperturas y carga instantánea (2026-12-30)
 
 - [x] Partidas y Aperturas rediseñadas, tablas ordenables, secciones cargadas de antemano y logo reducido. Decisiones en `CLAUDE.md`.
-- [ ] Que el usuario apruebe la muestra y, entonces, fusionar en `claude/project-thread-thdtvr` y comprobar los tiempos en su PC.
-- [ ] Después, el mismo repaso a Progreso, Hoy y Teacher.
+- [x] Aprobadas y fusionadas en `claude/project-thread-thdtvr` (PR #27).
+- [ ] Comprobar los tiempos en el PC del usuario, con sus partidas.
+- [x] El mismo repaso a Progreso, Hoy y Teacher (decisiones en `CLAUDE.md`).
+- [ ] Que el usuario vea la muestra de esas tres y, si le gusta, fusionarlas.
 
 ## Versión web sin servidor para los amigos (2026-12-30, en la PR #10)
 
