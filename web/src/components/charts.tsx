@@ -234,3 +234,54 @@ export function StatTile({
     </div>
   );
 }
+
+/** The player's win probability along the game; the middle line is 50 %. */
+export function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return <span className="sparkline muted small">sin analizar</span>;
+  const points = values.map(
+    (v, i) => `${((i / (values.length - 1)) * 200).toFixed(1)} ${(39 - (v / 100) * 38).toFixed(1)}`,
+  );
+  return (
+    <svg className="sparkline" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
+      <path className="sparkline-mid" d="M0 20H200" />
+      <path d={`M${points.join("L")}`} vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/** Labelled bars; `hot` marks the one to look at. */
+export function LabelBars({
+  rows,
+  format = (v) => formatNumber(v),
+  max,
+}: {
+  rows: { key: string; value: number | null; hot?: boolean; onSelect?: () => void }[];
+  format?: (value: number) => string;
+  max?: number;
+}) {
+  const top = max ?? Math.max(1, ...rows.map((r) => r.value ?? 0));
+  return (
+    <div className="label-bars">
+      {rows.map(({ key, value, hot, onSelect }) => (
+        <div key={key}>
+          <div className="phase-bar-label">
+            {onSelect ? (
+              <button type="button" className="link-button" title="Ver solo estas partidas" onClick={onSelect}>
+                {key}
+              </button>
+            ) : (
+              <span>{key}</span>
+            )}
+            <strong>{value === null ? "—" : format(value)}</strong>
+          </div>
+          <div className="phase-bar-track">
+            <div
+              className={`phase-bar-fill ${hot ? "phase-bar-hot" : ""}`}
+              style={{ width: `${((value ?? 0) / top) * 100}%` }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

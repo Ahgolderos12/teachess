@@ -7,6 +7,10 @@ import chess
 import chess.pgn
 
 from teachess.db.repository import StoredGame
+from teachess.engine.badges import analysis_badge
+from teachess.engine.book import book_exit
+from teachess.engine.explain import explain_analysis
+from teachess.engine.level import mistake_level
 from teachess.engine.models import MoveAnalysis, PositionEval
 from teachess.engine.scoring import win_percent
 from teachess.report.builder import (
@@ -18,6 +22,7 @@ from teachess.report.builder import (
     format_eval,
     move_label,
     opening_name,
+    ratings,
 )
 
 UserResult = Literal["win", "loss", "draw", "unknown"]
@@ -36,6 +41,8 @@ def user_result(stored: StoredGame) -> UserResult:
 
 def game_row(stored: StoredGame, report: GameReport | None) -> dict[str, Any]:
     game = stored.game
+    white_elo, black_elo = ratings(game.pgn)
+    as_white = game.user_color == "white"
     return {
         "id": stored.id,
         "platform": game.platform,
@@ -44,6 +51,8 @@ def game_row(stored: StoredGame, report: GameReport | None) -> dict[str, Any]:
         "black": game.black,
         "opponent": game.black if game.user_color == "white" else game.white,
         "user_color": game.user_color,
+        "user_elo": white_elo if as_white else black_elo,
+        "opponent_elo": black_elo if as_white else white_elo,
         "result": game.result,
         "user_result": user_result(stored),
         "played_at": game.played_at,
@@ -52,6 +61,7 @@ def game_row(stored: StoredGame, report: GameReport | None) -> dict[str, Any]:
         "opening": opening_name(game.pgn),
         "analyzed_depth": stored.analyzed_depth,
         "summary": _summary(report),
+        "win_curve": report.win_curve if report else [],
     }
 
 
@@ -59,10 +69,16 @@ def _summary(report: GameReport | None) -> dict[str, Any] | None:
     if report is None:
         return None
     return {
-        "acpl": None if report.acpl is None else round(report.acpl, 1),
+        "acpl": _rounded(report.acpl),
+        "accuracy": _rounded(report.accuracy),
+        "opponent_accuracy": _rounded(report.opponent_accuracy),
         "counts": {cls: report.counts[cls] for cls in ERROR_CLASSES},
         "user_moves": len(report.user_moves),
     }
+
+
+def _rounded(value: float | None) -> float | None:
+    return None if value is None else round(value, 1)
 
 
 def game_detail(
@@ -75,6 +91,7 @@ def game_detail(
     start_fen = parsed.board().fen()
     by_ply = {m.ply: m for m in analysis}
     user_turn = chess.WHITE if stored.game.user_color == "white" else chess.BLACK
+    row = game_row(stored, report)
     moves = []
     board = parsed.board()
     for ply, node in enumerate(parsed.mainline(), start=1):
@@ -97,21 +114,45 @@ def game_detail(
         analysed = by_ply.get(ply)
         if analysed is not None and analysed.uci == node.move.uci():
             entry["label"] = move_label(analysed)
-            entry["analysis"] = _move_analysis(analysed)
+            entry["analysis"] = _move_analysis(
+                analysed, by_ply.get(ply - 1), row["user_elo"] if turn == user_turn else None
+            )
         else:
             entry["label"] = f"{entry['move_number']}{'.' if turn == chess.WHITE else '...'}"
         moves.append(entry)
 
     first = by_ply.get(1)
     return {
-        **game_row(stored, report),
+        **row,
         "start_fen": start_fen,
         "start_eval": _eval(first.eval_before) if first else None,
         "moves": moves,
+        "book": _book(parsed, user_turn),
     }
 
 
-def _move_analysis(m: MoveAnalysis) -> dict[str, Any]:
+def _book(game: chess.pgn.Game, user_turn: chess.Color) -> dict[str, Any] | None:
+    """How far the game follows known openings, and who leaves them."""
+    start = game.board()
+    found = book_exit(start, game.mainline_moves())
+    if found is None:
+        return None
+    exit_turn = None if found.exit_ply is None else start.turn ^ (found.exit_ply % 2 == 0)
+    return {
+        "eco": found.opening.eco if found.opening else None,
+        "name": found.opening.name if found.opening else None,
+        "last_ply": found.last_ply,
+        "exit_ply": found.exit_ply,
+        "exit_by_user": None if exit_turn is None else exit_turn == user_turn,
+        "alternatives": list(found.alternatives),
+    }
+
+
+def _move_analysis(
+    m: MoveAnalysis, previous: MoveAnalysis | None, elo: int | None
+) -> dict[str, Any]:
+    """`elo`: the player's rating; None for the rival's moves, whose mistakes get no level."""
+    explanation = explain_analysis(m)
     return {
         "eval_before": _eval(m.eval_before),
         "eval_after": _eval(m.eval_after),
@@ -121,6 +162,9 @@ def _move_analysis(m: MoveAnalysis) -> dict[str, Any]:
         "win_loss": round(m.win_loss, 1),
         "cp_loss": m.cp_loss,
         "classification": m.classification,
+        "badge": analysis_badge(m, previous),
+        "explanation": explanation.to_dict() if explanation else None,
+        "level": mistake_level(m, explanation, elo),
         "phase": m.phase,
     }
 

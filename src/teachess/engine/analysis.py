@@ -17,13 +17,15 @@ _PIECE_VALUES = {chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9
 class PersistentCacheEngine:
     """Engine decorator that stores evaluations in SQLite, keyed by (FEN, depth)."""
 
-    def __init__(self, inner: Engine, conn: sqlite3.Connection):
+    def __init__(self, inner: Engine, conn: sqlite3.Connection, *, min_lines: int = 1):
+        """`min_lines`: ignore cached evaluations that scored fewer moves than this."""
         self._inner = inner
         self._conn = conn
+        self._min_lines = min_lines
 
     def analyse(self, board: chess.Board, depth: int) -> PositionEval:
         fen = board.fen()
-        cached = repo.get_position_eval(self._conn, fen, depth)
+        cached = repo.get_position_eval(self._conn, fen, depth, self._min_lines)
         if cached is not None:
             return cached
         result = self._inner.analyse(board, depth)

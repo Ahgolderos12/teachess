@@ -5,7 +5,7 @@ export function NotFoundPage() {
     <section className="empty">
       <h1>Página no encontrada</h1>
       <p>
-        <Link to="/">Volver a tus partidas</Link>
+        <Link to="/games">Volver a tus partidas</Link>
       </p>
     </section>
   );

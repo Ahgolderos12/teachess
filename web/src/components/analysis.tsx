@@ -1,7 +1,9 @@
 import type { MouseEvent } from "react";
 
-import { CLASS_LABELS, CLASS_SYMBOLS, evalBarShare, formatPct } from "../format";
+import { BADGE_ORDER, BADGES, countBadges } from "../badges";
+import { evalBarShare, formatPct } from "../format";
 import type { Color, Evaluation, GameMove } from "../types";
+import { MoveBadge } from "./MoveBadge";
 
 /** Vertical bar: White's share is the bottom part when the board shows White at the bottom. */
 export function EvalBar({ evaluation, orientation }: { evaluation: Evaluation | null; orientation: Color }) {
@@ -21,81 +23,81 @@ export function EvalBar({ evaluation, orientation }: { evaluation: Evaluation | 
   );
 }
 
-const CHART_W = 600;
-const CHART_H = 120;
-
-/** White's win probability after each ply; click to jump to a move. */
-export function EvalChart({
+/** The player's win probability after each ply; the dots are their mistakes. */
+export function WinChart({
   start,
   moves,
+  user,
   current,
   onSelect,
 }: {
   start: Evaluation | null;
   moves: GameMove[];
+  user: Color;
   current: number;
-  onSelect: (ply: number) => void;
+  onSelect: (ply: number, mistake: boolean) => void;
 }) {
+  const own = (e: Evaluation) => (user === "white" ? e.white_win_pct : 100 - e.white_win_pct);
+  const plies = Math.max(1, moves.length);
   const points: { ply: number; pct: number }[] = [];
-  if (start) points.push({ ply: 0, pct: start.white_win_pct });
+  if (start) points.push({ ply: 0, pct: own(start) });
   for (const move of moves) {
-    if (move.analysis) points.push({ ply: move.ply, pct: move.analysis.eval_after.white_win_pct });
+    if (move.analysis) points.push({ ply: move.ply, pct: own(move.analysis.eval_after) });
   }
   if (points.length < 2) return null;
-
-  const plies = Math.max(1, moves.length);
-  const x = (ply: number) => (ply / plies) * CHART_W;
-  const y = (pct: number) => CHART_H - (pct / 100) * CHART_H;
-  const line = points.map((p) => `${x(p.ply).toFixed(1)},${y(p.pct).toFixed(1)}`).join(" ");
-  const area = `0,${CHART_H} ${line} ${x(points[points.length - 1]!.ply).toFixed(1)},${CHART_H}`;
-  const mistakes = moves.filter(
-    (m) => m.by_user && m.analysis && m.analysis.classification !== "ok",
-  );
+  const x = (ply: number) => (ply / plies) * 1000;
+  const y = (pct: number) => 200 - pct * 2;
+  const line = `M${points.map((p) => `${x(p.ply).toFixed(1)} ${y(p.pct).toFixed(1)}`).join("L")}`;
+  const end = x(points[points.length - 1]!.ply).toFixed(1);
 
   const pickPly = (event: MouseEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    const ratio = (event.clientX - rect.left) / rect.width;
-    onSelect(Math.min(plies, Math.max(0, Math.round(ratio * plies))));
+    onSelect(Math.round(((event.clientX - rect.left) / rect.width) * plies), false);
   };
 
   return (
-    <svg
-      className="eval-chart"
-      viewBox={`0 0 ${CHART_W} ${CHART_H}`}
-      preserveAspectRatio="none"
-      onClick={pickPly}
-      role="img"
-      aria-label="Probabilidad de victoria de las blancas a lo largo de la partida"
-    >
-      <rect className="eval-chart-bg" x="0" y="0" width={CHART_W} height={CHART_H} />
-      <polygon className="eval-chart-area" points={area} />
-      <line className="eval-chart-mid" x1="0" x2={CHART_W} y1={CHART_H / 2} y2={CHART_H / 2} />
-      <polyline className="eval-chart-line" points={line} vectorEffect="non-scaling-stroke" />
-      {mistakes.map((m) => (
-        <circle
-          key={m.ply}
-          className={`eval-chart-dot dot-${m.analysis!.classification}`}
-          cx={x(m.ply)}
-          cy={y(m.analysis!.eval_after.white_win_pct)}
-          r="4"
-          vectorEffect="non-scaling-stroke"
+    <>
+      <div className="win-chart">
+        <svg
+          viewBox="0 0 1000 200"
+          preserveAspectRatio="none"
+          onClick={pickPly}
+          role="img"
+          aria-label="Tu probabilidad de ganar jugada a jugada"
         >
-          <title>{`${m.label}${m.san}: ${CLASS_LABELS[m.analysis!.classification]}`}</title>
-        </circle>
-      ))}
-      <line
-        className="eval-chart-cursor"
-        x1={x(current)}
-        x2={x(current)}
-        y1="0"
-        y2={CHART_H}
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
+          <path className="win-chart-area" d={`${line}L${end} 200L0 200z`} />
+          <path className="win-chart-mid" d="M0 100H1000" vectorEffect="non-scaling-stroke" />
+          <path className="win-chart-line" d={line} vectorEffect="non-scaling-stroke" />
+          <path className="win-chart-cursor" d={`M${x(current)} 0V200`} vectorEffect="non-scaling-stroke" />
+        </svg>
+        {moves
+          .filter((m) => m.by_user && m.analysis && m.analysis.classification !== "ok")
+          .map((m) => (
+            <button
+              key={m.ply}
+              type="button"
+              className={`win-chart-dot ${m.ply === current ? "win-chart-dot-current" : ""}`}
+              style={{
+                left: `${x(m.ply) / 10}%`,
+                top: `${y(own(m.analysis!.eval_after)) / 2}%`,
+                background: BADGES[m.analysis!.badge].color,
+              }}
+              onClick={() => onSelect(m.ply, true)}
+              title={`${m.label}${m.san}: ${BADGES[m.analysis!.badge].label}`}
+              aria-label={`Ir a ${m.label}${m.san}`}
+            />
+          ))}
+      </div>
+      <div className="win-chart-caption muted small">
+        <span>Inicio</span>
+        <span>Tu probabilidad de ganar. Toca un punto para ir a ese momento.</span>
+        <span>Final</span>
+      </div>
+    </>
   );
 }
 
-/** Moves in pairs ("12. Nf3 Nc6"), coloured by classification. */
+/** Moves in pairs ("12. Nf3 Nc6"), each with its badge. */
 export function MoveList({
   moves,
   current,
@@ -126,11 +128,10 @@ export function MoveList({
         }`}
         onClick={() => onSelect(move.ply)}
         aria-current={move.ply === current ? "step" : undefined}
-        title={cls !== "ok" ? CLASS_LABELS[cls] : undefined}
         data-ply={move.ply}
       >
+        {move.analysis && <MoveBadge badge={move.analysis.badge} />}
         {move.san}
-        {CLASS_SYMBOLS[cls] && <span className="move-symbol">{CLASS_SYMBOLS[cls]}</span>}
       </button>
     );
   };
@@ -145,5 +146,39 @@ export function MoveList({
         </li>
       ))}
     </ol>
+  );
+}
+
+/** How many badges of each kind you and your opponent got, with what each one means. */
+export function BadgeSummary({ moves, user }: { moves: GameMove[]; user: Color }) {
+  const mine = countBadges(moves, user);
+  const theirs = countBadges(moves, user === "white" ? "black" : "white");
+  return (
+    <table className="badge-summary">
+      <thead>
+        <tr>
+          <th>
+            <span className="sr-only">Insignia</span>
+          </th>
+          <th>Tú</th>
+          <th>Rival</th>
+        </tr>
+      </thead>
+      <tbody>
+        {BADGE_ORDER.map((badge) => (
+          <tr key={badge}>
+            <td>
+              <MoveBadge badge={badge} size={22} />
+              <span>
+                <strong>{BADGES[badge].label}</strong>
+                <span className="muted small">{BADGES[badge].meaning}</span>
+              </span>
+            </td>
+            <td>{mine[badge]}</td>
+            <td>{theirs[badge]}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

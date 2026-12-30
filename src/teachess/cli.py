@@ -1,6 +1,5 @@
 """Command-line entry point."""
 
-import io
 import os
 import sqlite3
 import threading
@@ -12,15 +11,16 @@ from pathlib import Path
 from typing import Annotated, NoReturn
 
 import anthropic
-import chess.pgn
 import httpx
 import typer
 from fastapi import FastAPI
 from rich.console import Console
-from rich.progress import track
+from rich.progress import Progress as RichProgress
 
 from teachess import __version__
 from teachess.api.app import ApiConfig, create_app
+from teachess.api.jobs import JobError
+from teachess.api.services import analyse_games
 from teachess.api.terminal import SESSION_ENV as TERMINAL_SESSION_ENV
 from teachess.coach.agent import Coach, CoachConfig, CoachReply
 from teachess.coach.backend import CoachBackend
@@ -30,7 +30,7 @@ from teachess.coach.tools import CoachToolbox
 from teachess.config import Settings, SettingsError, load_settings
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
-from teachess.engine.analysis import PersistentCacheEngine, analyse_game
+from teachess.engine.analysis import PersistentCacheEngine
 from teachess.engine.models import Engine
 from teachess.engine.stockfish import StockfishEngine, StockfishNotConfiguredError
 from teachess.ingest import chesscom, http, lichess
@@ -164,7 +164,10 @@ def analyze(
 ) -> None:
     """Analiza partidas importadas con Stockfish."""
     _require_one(game, user)
-    settings = load_settings()
+    try:
+        settings = load_settings()
+    except SettingsError as exc:
+        _fail(str(exc))
     search_depth = depth or settings.engine_depth
 
     with closing(repo.connect(settings.db_path)) as conn:
@@ -172,17 +175,19 @@ def analyze(
         if not games:
             typer.echo("No hay partidas pendientes de analizar.")
             return
-        try:
-            with _open_engine(settings) as stockfish:
-                engine = PersistentCacheEngine(stockfish, conn)
-                for stored in track(games, description="Analizando…"):
-                    parsed = chess.pgn.read_game(io.StringIO(stored.game.pgn))
-                    if parsed is None:
-                        continue
-                    moves = analyse_game(parsed, engine, search_depth)
-                    repo.save_move_analysis(conn, stored.id, moves, search_depth)
-        except StockfishNotConfiguredError as exc:
-            _fail(str(exc))
+    try:
+        with RichProgress() as bar:
+            task = bar.add_task("Analizando…", total=len(games))
+            analyse_games(
+                settings.db_path,
+                lambda: _open_engine(settings),
+                [stored.id for stored in games],
+                search_depth,
+                lambda current, total, message: bar.update(task, completed=current),
+                settings.analysis_workers,
+            )
+    except JobError as exc:
+        _fail(str(exc))
     typer.echo(f"Partidas analizadas: {len(games)} (profundidad {search_depth}).")
 
 
@@ -341,6 +346,7 @@ def serve(
             allowed_hosts=allowed_hosts,
             sync_hours=settings.sync_hours,
             teacher_model=settings.teacher_model,
+            analysis_workers=settings.analysis_workers,
         )
     )
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}"

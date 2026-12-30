@@ -8,6 +8,12 @@ import chess
 # Score used for a position where checkmate is already on the board (no "mate in N" remains).
 CHECKMATE_CP = 100_000
 
+ENGINE_LINES = 2  # moves scored per position: the best one and its closest alternative
+
+# What a stored game analysis contains. Raise it when analyses made before are worth redoing:
+# the sync upgrades older ones in the background. 2: second-best move, depth 18 by default.
+ANALYSIS_VERSION = 2
+
 
 @dataclass(frozen=True)
 class PositionEval:
@@ -18,6 +24,16 @@ class PositionEval:
     best_move: str | None  # UCI; None when the game is over
     pv: tuple[str, ...]  # principal variation in UCI
     depth: int
+    # Score of the second-best move, to know whether the best one was the only good move.
+    # Both None when it was not measured or there is a single legal move.
+    second_cp: int | None = None
+    second_mate: int | None = None
+
+    @property
+    def second(self) -> "PositionEval | None":
+        if self.second_cp is None and self.second_mate is None:
+            return None
+        return PositionEval(self.second_cp, self.second_mate, None, (), self.depth)
 
 
 class Engine(Protocol):

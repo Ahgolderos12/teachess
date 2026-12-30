@@ -7,7 +7,9 @@ from typing import Self
 import chess
 import chess.engine
 
-from teachess.engine.models import CHECKMATE_CP, PositionEval
+from teachess.engine.models import CHECKMATE_CP, ENGINE_LINES, PositionEval
+
+HASH_MB = 64  # per process; Stockfish's 16 MB default is small for these depths
 
 
 class StockfishNotConfiguredError(RuntimeError):
@@ -30,6 +32,8 @@ class StockfishEngine:
 
     def __enter__(self) -> Self:
         self._engine = chess.engine.SimpleEngine.popen_uci(str(self._path), timeout=self._timeout)
+        if "Hash" in self._engine.options:
+            self._engine.configure({"Hash": HASH_MB})
         return self
 
     def __exit__(
@@ -54,7 +58,9 @@ class StockfishEngine:
             result = PositionEval(*_terminal_score(board), best_move=None, pv=(), depth=0)
         else:
             limit = chess.engine.Limit(depth=depth, time=self._soft_time_limit)
-            info = self._engine.analyse(board, limit)
+            lines = self._engine.analyse(board, limit, multipv=ENGINE_LINES)
+            info = lines[0]
+            second = lines[1]["score"].white() if len(lines) > 1 else None
             score = info["score"].white()
             pv = tuple(m.uci() for m in info.get("pv", ()))
             result = PositionEval(
@@ -63,6 +69,8 @@ class StockfishEngine:
                 best_move=pv[0] if pv else None,
                 pv=pv,
                 depth=info.get("depth", depth),
+                second_cp=second.score() if second else None,
+                second_mate=second.mate() if second else None,
             )
         self._cache[key] = result
         return result

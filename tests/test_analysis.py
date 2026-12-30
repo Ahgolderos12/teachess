@@ -6,6 +6,7 @@ from teachess.engine.analysis import PersistentCacheEngine, analyse_game, game_p
 from teachess.engine.models import CHECKMATE_CP
 from teachess.engine.scoring import (
     EVAL_CLAMP_CP,
+    accuracy,
     classify,
     cp_loss,
     white_cp,
@@ -68,6 +69,14 @@ def test_win_percent_follows_lichess_model() -> None:
     assert win_percent(ev(mate=-1)) == 0.0
     assert win_percent(ev(CHECKMATE_CP)) == 100.0
     assert win_percent(ev(-CHECKMATE_CP)) == 0.0
+
+
+def test_accuracy_falls_quickly_with_each_loss() -> None:
+    assert accuracy([]) is None
+    assert accuracy([0.0, 0.0]) == pytest.approx(100, abs=0.1)
+    assert accuracy([5.0]) == pytest.approx(42.0, abs=0.1)
+    assert accuracy([60.0]) == 0.0
+    assert accuracy([0.0, 60.0]) == pytest.approx(50, abs=0.1)
 
 
 def test_win_loss_is_from_movers_point_of_view() -> None:

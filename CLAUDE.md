@@ -49,7 +49,7 @@ teachess/
 ├── .env.example
 ├── src/teachess/
 │   ├── ingest/        # clientes Chess.com / Lichess, importación de PGN
-│   ├── engine/        # wrapper de Stockfish, análisis por jugada
+│   ├── engine/        # wrapper de Stockfish, análisis por jugada, explicaciones y libro de aperturas
 │   ├── patterns/      # hechos por partida, estadísticas y diagnóstico de patrones
 │   ├── memory/        # perfil estructurado + memoria conversacional
 │   ├── coach/         # agente (Claude) + definición de tools + prompts
@@ -60,6 +60,7 @@ teachess/
 │   ├── config.py      # configuración desde variables de entorno / .env
 │   └── cli.py         # punto de entrada de línea de comandos
 ├── tests/
+├── scripts/           # arranque desde los accesos directos de Windows; generar el libro de aperturas
 ├── web/               # aplicación web (React + Vite); `npm run build` genera web/dist
 ├── data/              # (gitignored) partidas y bases locales
 └── docs/
@@ -67,7 +68,7 @@ teachess/
 
 Ajustar la estructura si hay una razón clara; documentar el cambio aquí.
 
-Estado actual: Fase 1 completa (`ingest/`, `engine/`, `db/`, `report/`), Fase 2 implementada (`coach/`) y aplicación web (`api/`, `web/`), que adelanta la API de la Fase 4 y la interfaz de la Fase 5 a petición del usuario. En marcha el **Teacher** (profesor proactivo, plan en `docs/TEACHER_PLAN.md`), acordado con el usuario el 2026-11-25: adelanta `patterns/` (Fase 3). `memory/` y `training/` se crean al llegar a su paso.
+Estado actual: Fase 1 completa (`ingest/`, `engine/`, `db/`, `report/`), Fase 2 implementada (`coach/`) y aplicación web (`api/`, `web/`), que adelanta la API de la Fase 4 y la interfaz de la Fase 5 a petición del usuario. En marcha el **Teacher** (profesor proactivo, plan en `docs/TEACHER_PLAN.md`), acordado con el usuario el 2026-11-25: adelanta `patterns/` (Fase 3). `training/` existe desde el 2026-12-29 con los ejercicios de la pantalla Hoy y su repetición espaciada (adelantados a petición del usuario); el plan semanal y `memory/` se crean al llegar a su paso.
 
 Decisiones de la Fase 1:
 - Clasificación por caída de probabilidad de victoria de quien mueve (fórmula de Lichess sobre centipeones recortados a ±1000; un mate forzado o dado cuenta como 0 % o 100 %). Umbrales en puntos porcentuales: imprecisión ≥ 10, error ≥ 20, error grave ≥ 30 (`engine/scoring.py`, columna `win_loss`). Así no se castigan jugadas imperfectas en posiciones ya decididas.
@@ -88,7 +89,7 @@ Decisiones de la Fase 2 (plan completo en `docs/PHASE_2_PLAN.md`):
 - Los tests sustituyen `cli._anthropic_client` por `FakeAnthropic` (`tests/fakes.py`); nunca llaman a la API.
 - **Dos formas de usar el coach** (2026-11-25): el usuario no quiere pagar por uso del LLM, y su suscripción de Claude no cubre la API. Vía por defecto: `teachess mcp`, un servidor MCP (SDK oficial `mcp` 2.x, `MCPServer`) que se usa desde Claude Code con la suscripción del usuario (coste 0); se registra en `.mcp.json` y se arranca con el prompt MCP `coach` (`/mcp__teachess__coach <id>`). La vía `teachess coach` (Messages API, de pago por tokens) se mantiene para cuando haya más usuarios. No conectar el login de la suscripción a la app ni al Agent SDK (la documentación de Anthropic lo prohíbe en productos de terceros).
 - En MCP las herramientas de partida reciben `game_id`, hay una herramienta `list_games`, y las del motor aceptan un `game_id` opcional para analizar a la misma profundidad que el análisis guardado (si no, contradirían el informe). El prompt de sistema es el mismo en las dos vías (`coach/prompts.py`).
-- No gastar créditos de la API sin permiso explícito del usuario.
+- No gastar créditos de la API sin permiso explícito del usuario. (Comprobado el 2026-12-30: los planes Max, Ultra y Team de Claude incluyen créditos mensuales de API que hay que reclamar; Pro no. Falta saber qué plan tiene el usuario.)
 
 Decisiones del Teacher (plan en `docs/TEACHER_PLAN.md`):
 - El diagnóstico es determinista (`patterns/`): `facts.py` saca hechos por partida (resultado, motivo de fin, reloj y tiempo por jugada, ELO, familia de apertura, curva de probabilidad de victoria) y `diagnosis.py` tiene un detector por patrón (derrotas en la apertura, apuros de tiempo, errores rápidos con tiempo de sobra, ventajas ganadoras que se escapan, fase más débil, aperturas con mal resultado). El LLM elige y explica; no saca conclusiones estadísticas.
@@ -104,12 +105,56 @@ Decisiones del Teacher (plan en `docs/TEACHER_PLAN.md`):
 - **Tablero interactivo** del Teacher: modo «Responder» (la jugada, validada con `chess.js`, se teclea en la terminal como «Mi jugada en el tablero: <SAN> (posición: <FEN>)» y el profesor la valora con `evaluate_move` sobre ese FEN) y modo «Analizar» (líneas libres evaluadas con `/api/engine/move`, que el profesor no ve). Una posición nueva del profesor reinicia la línea local.
 - **Filtros de Estadísticas** (`patterns/filters.py`, `GameFilter`): ritmo, control, color, resultado, fin, apertura (texto), fechas, últimas N con desplazamiento, diferencia de ELO previo, día y franja horaria (hora local). Viven en la URL (grupo B con prefijo `b_` en el modo comparar). Las opciones de los desplegables salen siempre de todas las partidas. Clic en filas de gráficas, aperturas o meses para filtrar.
 
+Decisiones de «Errores a tu nivel» (`engine/level.py`, aprobado por el usuario el 2026-12-30):
+- Cada fallo del jugador recibe el ELO desde el que se espera verlo: según las jugadas que tarda el motivo (1 → 400, 2 → 900, 3 → 1200, 4 → 1600, 5 → 2000, más → 2400), ±150 si la mejor jugada era natural (captura, jaque o coronación) o tranquila. Sin cuenta de jugadas: consejos posicionales 1300, tablas por jaque continuo 1800, sin motivo concreto 1900.
+- «Esta podías verla» si ese ELO no pasa del tuyo +100; «Difícil para tu nivel» si pasa del tuyo +500; entre medias, sin etiqueta. Usa el ELO del jugador en esa partida (cabecera del PGN); sin ELO no hay etiqueta. Los fallos del rival no la llevan.
+- Los números son una regla práctica, no una medida: se ajustan en las constantes de `engine/level.py` con lo que diga el usuario. No se guardan en la base, así que cambiarlos no obliga a reanalizar.
+- Hoy: primero los repasos que tocan y después los nuevos, por nivel (podías verla, intermedio, difícil) y, dentro de cada nivel, la fase débil. Las estadísticas no usan el nivel.
+
 Decisiones de la aplicación web (plan en `docs/WEB_PLAN.md`):
 - `uv run teachess serve` levanta la API y la web compilada (`web/dist`) en `http://127.0.0.1:8000`. Solo escucha en local y rechaza cabeceras `Host` ajenas.
+- En Windows, los accesos directos del usuario ejecutan `scripts/teachess.ps1`: arranca el servidor, abre solo el navegador si ya está en marcha y lo reinicia si el código es más nuevo que el proceso.
 - Importar y analizar son tareas en segundo plano (`api/jobs.py`) cuyo progreso consulta la web; cada tarea abre su propia conexión SQLite y su propio Stockfish. Las consultas interactivas al motor comparten un Stockfish con cerrojo (`coach/backend.py`).
+- **Análisis en paralelo** (2026-12-29): `analyse_games` (`api/services.py`, también la usa `teachess analyze`) reparte las partidas entre hilos, cada uno con su conexión SQLite y su Stockfish de un hilo, y guarda cada partida al terminarla. `TEACHESS_WORKERS`; por defecto, la mitad de los procesadores lógicos, 8 como máximo. La web consulta la sincronización una sola vez para toda la app (`web/src/sync.tsx`) y refresca las partidas según avanza.
 - Las evaluaciones del explorador usan la profundidad del análisis guardado de la partida, para no contradecir el informe.
 - El chat del coach en la web usa la API de pago y solo se activa con `ANTHROPIC_API_KEY`; si no, el panel muestra el comando gratuito de Claude Code. Las respuestas llegan por streaming (SSE).
 - La web no calcula nada de ajedrez: muestra lo que devuelve la API. `chess.js` solo valida el arrastre en el explorador; la validación definitiva la hace `python-chess`.
+
+Decisiones del rediseño (2026-12-29, elegido por el usuario entre dos maquetas: «Verde torneo»; la de madera queda guardada como alternativa):
+- Pantallas: **Hoy** (`/`), **Partidas** (`/games`), **Progreso** (`/stats`, antes Estadísticas) y **Profesor** (`/teacher`, antes Teacher). Importar es un botón de Partidas. Menú a la izquierda en escritorio y abajo en móvil.
+- Solo tema claro. Colores en las variables de `web/src/styles.css`; el rojo se reserva para errores y derrotas y el amarillo para lo activo. Fuente Rethink Sans incluida en la web (`@fontsource-variable/rethink-sans`), sin pedirla a Google.
+- Todos los tableros usan `components/Board.tsx` (colores y piezas propias).
+- **Hoy** (`training/today.py`, `GET /api/users/{usuario}/today`): hasta 10 ejercicios sacados de errores propios (≥ 20 puntos de pérdida) de las 20 últimas partidas analizadas, primero los de la fase más débil. El orden depende de la fecha: cambia cada día y no durante el día. No llama al motor; la respuesta del jugador la valora Stockfish con `/api/engine/move`, y una jugada que pierde menos de 10 puntos también se da por buena.
+- `/games/{id}?ply=N` abre la partida en esa jugada. En el análisis, ← y → pasan jugada y ↑ y ↓ van al inicio y al final, como en Chess.com.
+- **Material** (`web/src/material.ts`): piezas capturadas y ventaja, sin total; la web cuenta las piezas del FEN mostrado (también en el explorador). Es la única excepción a «la web no calcula nada de ajedrez»: es contar, no valorar.
+- **Precisión** (2026-12-30, `scoring.accuracy`): media de la precisión de cada jugada con la curva de Lichess, pero cayendo más deprisa (`_ACCURACY_K` 0,165 en vez de 0,0435). Con la original salía unos 15 puntos por encima de Chess.com; ajustada con sus precisiones publicadas de 31 partidas del usuario (62 bandos), el error medio es de unos 5 puntos. La fórmula de partida completa de Lichess acertaba de media, pero fallaba más en partidas sueltas (7,6). Se calcula al servir, no se guarda.
+- **Progreso** abre con el hallazgo más costoso del diagnóstico y lo esencial (cifras, ELO, hora, tiempo pensado, aperturas); el resto está tras «Ver todos los datos» y los filtros y la comparación tras «Más filtros y comparar». Una barra solo se marca en rojo con datos suficientes (≥ 5 partidas o ≥ 50 jugadas).
+- **Profesor** en Windows: el tablero de la clase funciona igual y, al responder, la jugada se copia al portapapeles para pegarla en Claude Code.
+
+Decisiones de explicaciones y repasos (2026-12-29, elegidas por el usuario):
+- **Por qué falla cada jugada** (`engine/explain.py`, campo `explanation` en la API y en las herramientas del coach): se deduce de la refutación y de la mejor línea que ya guardó Stockfish, sin llamarlo de nuevo ni usar el LLM. Motivos: permite o pierde un mate, deja una pieza colgada, no atiende una amenaza, permite un doble o una coronación, pierde material o no lo gana, expone al rey. Si la línea no muestra nada concreto lo dice («No pierde material a corto plazo, pero empeora la posición») en vez de inventar un motivo. `reveals_best` avisa de que el texto desvela la mejor jugada: Hoy no lo enseña antes de resolver.
+- **Repetición espaciada** (`training/review.py`, tabla `exercise_attempts`, esquema v5, `POST /api/exercises/answers`): solo vuelven los ejercicios fallados, a los 2 días del fallo y, tras cada acierto, a los 7 y a los 21; fallar reinicia la serie. Cuenta la primera respuesta del día, y ver la solución cuenta como fallo. Los repasos pendientes van primero, dentro de los 10 ejercicios diarios.
+
+Decisiones de insignias y motor (2026-12-29, pedidas por el usuario en su Notion):
+- **Insignias por jugada** (`engine/badges.py`, campo `badge` en la API y en `evaluate_move`): brillante, genial, mejor, excelente, buena, forzada, imprecisión, error, oportunidad perdida y error grave. Se calculan al servir la partida, no se guardan. Matizan la clasificación sin contradecirla: los recuentos y estadísticas siguen usando `classification`.
+- *Genial*: la mejor jugada cuando la segunda ya pierde ≥ 20 puntos (no cuenta recapturar ni comer algo suelto). *Brillante*: entrega nueva de material (≥ 2 peones netos tras seguir las capturas), que funciona y sin que todo lo demás ganara. *Oportunidad perdida*: error justo después de un error del rival, sin quedar perdido. *De libro*: ver «Decisiones del analizador».
+- **Motor**: profundidad 18 por defecto (antes 16), dos líneas por posición (`ENGINE_LINES`, se guarda la evaluación de la segunda mejor jugada) y 64 MB de memoria por proceso. Medido con 64 jugadas reales frente a profundidad 24: la clasificación ya coincidía en el 97 % con 16; con 18 y dos líneas, en todas, y la diferencia media de pérdida baja de 0,64 a 0,42 puntos, a cambio de unas 4 veces más tiempo por posición.
+- `ANALYSIS_VERSION` (`engine/models.py`): al subirla, la sincronización rehace en segundo plano los análisis antiguos o menos profundos, sin bajar nunca la profundidad de una partida. Esquema v4.
+- El usuario y Claude comparten la página «Teachess» de Notion para anotar mejoras y decidir qué sigue.
+
+Decisiones de la pantalla de análisis y la lista de partidas (2026-12-30, pedidas por el usuario):
+- Junto al tablero solo hay una **franja de la jugada actual** (`MoveStrip`): insignia, jugada, probabilidad de ganar antes → después y el motivo del fallo en una línea (sin el paréntesis final; completo en «Tus momentos críticos»). Tiene altura fija y la lista de jugadas ocupa el resto, hasta la altura del tablero.
+- Botón **«Mejor»**, como en Chess.com: enseña la posición anterior con la mejor jugada en verde. La flecha roja de la jugada hecha solo sale si fue un fallo.
+- **Frase resumen** (`patterns/story.py`, campo `story` de `GET /api/games/{id}`): el error decisivo (del jugador si perdió, del rival si ganó; en tablas, el mayor vuelco, sin llamarlo decisivo) y la precisión frente a la media del jugador, que es la misma de Progreso y necesita 5 partidas analizadas.
+- **«Practicar esta partida»** (`/games/{id}/practice`, `GET /api/games/{id}/exercises`): todos los errores serios (≥ 20 puntos) de la partida, en orden, también los ya resueltos. Las respuestas cuentan para la repetición espaciada y para los 10 ejercicios del día. Acertar un ejercicio antes de que toque su repaso no lo adelanta ni lo da por aprendido (`training/review.py`).
+- **Partidas**: búsqueda por rival o apertura (en español o como en el PGN, sin tildes) y orden, en la URL (`q`, `sort`, `dir`, junto a `show`). La lógica está en `web/src/gamesList.ts`. Las partidas sin el dato van siempre al final, y «Volver a Partidas» conserva la lista como estaba.
+
+Decisiones del analizador (2026-12-30, aprobadas por el usuario salvo donde se indica):
+- **Más motivos** en las explicaciones: `engine/lines.py` sigue una línea del motor, `engine/tactics.py` busca el motivo de una captura (doble, descubierta, enfilada, clavada, defensor eliminado, pieza atrapada) y `engine/positional.py` los que no ganan material (rey, enroque, séptima, peón pasado, casilla fuerte, tiempo perdido, captura con la pieza equivocada, cambio malo, peones débiles, desarrollo). Un defecto solo se culpa si aparece al final de la refutación y no estaba antes de la jugada ni al final de la mejor línea; los pequeños no explican errores grandes (`max_loss`). En 50 partidas reales, la frase genérica baja de 94 a 55 de 370 fallos (25 % → 15 %).
+- `tests/fixtures/explanations.json` guarda posiciones reales con sus líneas y el texto ya revisado: al cambiar una frase hay que actualizarlo.
+- **Datos para dibujar** (`explanation.marks`: tablero, flechas y casillas con su papel; tipos en `web/src/types.ts`). La web aún no los pinta. No se envían al LLM.
+- **Libro de aperturas** (`engine/book.py`, `engine/openings.tsv`, 7982 posiciones): datos CC0 de `lichess-org/chess-openings`, incluidos en el paquete; se rehacen con `scripts/build_openings.py`. Compara posiciones, no el orden de las jugadas. Solo recoge aperturas con nombre: salirse del libro no es un error, y estar en él no significa que la jugada sea buena. La insignia «De libro» nunca tapa un fallo, y `book` en `GET /api/games/{id}` dice qué jugada se sale y cuáles seguían dentro.
+- **Repaso a más profundidad de las jugadas dudosas: medido y descartado.** Con 69 jugadas reales a menos de 3 puntos de un umbral, comparadas con profundidad 24: repasarlas a 22 cambia 18 etiquetas, pero arregla 10 y estropea 8 (aciertos 56 → 58), y a 20 empeora (52). Costaría alrededor de un 80 % más de tiempo por partida. Están de verdad en la frontera: más profundidad no las aclara. `ANALYSIS_VERSION` sigue en 2.
 
 ## Fuentes de datos
 
@@ -190,7 +235,7 @@ uv run teachess coach --game <id>          # chat con el coach por API (de pago,
 
 ## Configuración y secretos
 
-- Variables en `.env` (nunca commitear): `ANTHROPIC_API_KEY`, `TEACHESS_MODEL`, `STOCKFISH_PATH`, `CHESSCOM_USER`, `LICHESS_USER`, `TEACHESS_DB` (por defecto `data/teachess.sqlite`), `TEACHESS_DEPTH` (por defecto 16), `TEACHESS_EFFORT` (por defecto `medium`), `TEACHESS_SYNC_HOURS` (por defecto 6), `TEACHESS_TEACHER_MODEL` (opcional).
+- Variables en `.env` (nunca commitear): `ANTHROPIC_API_KEY`, `TEACHESS_MODEL`, `STOCKFISH_PATH`, `CHESSCOM_USER`, `LICHESS_USER`, `TEACHESS_DB` (por defecto `data/teachess.sqlite`), `TEACHESS_DEPTH` (por defecto 18), `TEACHESS_EFFORT` (por defecto `medium`), `TEACHESS_SYNC_HOURS` (por defecto 6), `TEACHESS_WORKERS` (partidas analizadas a la vez), `TEACHESS_TEACHER_MODEL` (opcional).
 - Mantener `.env.example` actualizado sin valores reales.
 - No imprimir ni registrar claves ni datos personales en logs.
 

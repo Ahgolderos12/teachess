@@ -1,6 +1,19 @@
 // Shapes returned by the Teachess API (src/teachess/api/serializers.py and app.py).
 
 export type Classification = "ok" | "inaccuracy" | "mistake" | "blunder";
+/** Finer verdict than Classification, decided by the API (src/teachess/engine/badges.py). */
+export type Badge =
+  | "brilliant"
+  | "great"
+  | "best"
+  | "excellent"
+  | "good"
+  | "book"
+  | "forced"
+  | "inaccuracy"
+  | "mistake"
+  | "miss"
+  | "blunder";
 export type ErrorClass = Exclude<Classification, "ok">;
 export type Phase = "opening" | "middlegame" | "endgame";
 export type Color = "white" | "black";
@@ -22,6 +35,8 @@ export interface Status {
 
 export interface GameSummary {
   acpl: number | null;
+  accuracy: number | null; // 0-100
+  opponent_accuracy: number | null;
   counts: ErrorCounts;
   user_moves: number;
 }
@@ -34,6 +49,8 @@ export interface GameRow {
   black: string;
   opponent: string;
   user_color: Color;
+  user_elo: number | null; // as in the PGN: after the game on Chess.com
+  opponent_elo: number | null;
   result: string;
   user_result: UserResult;
   played_at: string | null;
@@ -42,6 +59,7 @@ export interface GameRow {
   opening: string | null;
   analyzed_depth: number | null;
   summary: GameSummary | null;
+  win_curve: number[]; // player's win probability, empty until analysed
 }
 
 export interface Evaluation {
@@ -52,6 +70,48 @@ export interface Evaluation {
   depth: number;
 }
 
+/** Why a move fails, read off Stockfish's lines (src/teachess/engine/explain.py). */
+export interface Explanation {
+  reason: string;
+  text: string;
+  line: string;
+  moves: number | null;
+  reveals_best: boolean; // the text names the best move
+  marks: ExplanationMarks | null; // what to draw to show it
+}
+
+/** Arrows and squares that show an explanation on the board (src/teachess/engine/lines.py). */
+export interface ExplanationMarks {
+  /** Board they belong to: before the move, right after it, or further along the line. */
+  position: "before" | "after" | "line";
+  fen: string; // that board
+  arrows: MarkArrow[];
+  squares: MarkSquare[];
+}
+
+export interface MarkArrow {
+  from: string;
+  to: string;
+  /** `attack` starts where the piece stands after the `reply` or `best` arrow, if there is one. */
+  role: "reply" | "best" | "attack" | "pin";
+}
+
+export interface MarkSquare {
+  square: string;
+  role:
+    | "attacker"
+    | "target"
+    | "pinned"
+    | "defender"
+    | "king"
+    | "weak_pawn"
+    | "passed_pawn"
+    | "outpost";
+}
+
+/** Whether the player could have seen a mistake; null when in between or without a rating. */
+export type Level = "visible" | "hard";
+
 export interface MoveAnalysis {
   eval_before: Evaluation;
   eval_after: Evaluation;
@@ -61,6 +121,9 @@ export interface MoveAnalysis {
   win_loss: number;
   cp_loss: number;
   classification: Classification;
+  badge: Badge;
+  explanation: Explanation | null;
+  level: Level | null; // only in the player's own mistakes
   phase: Phase;
 }
 
@@ -82,6 +145,25 @@ export interface GameDetail extends GameRow {
   start_fen: string;
   start_eval: Evaluation | null;
   moves: GameMove[];
+  book: BookExit | null; // null if the game never was in the opening book
+  story: { text: string; ply: number | null } | null; // null until analysed
+  exercises: number; // own mistakes of this game that can be practised
+}
+
+export interface GameExercises {
+  game_id: number;
+  opponent: string;
+  exercises: Exercise[];
+}
+
+/** Where the game leaves the known openings (src/teachess/engine/book.py). */
+export interface BookExit {
+  eco: string | null;
+  name: string | null; // last named opening reached, in English as in the Lichess dataset
+  last_ply: number; // last move in the book
+  exit_ply: number | null; // first move out of it; null if the game ended in the book
+  exit_by_user: boolean | null;
+  alternatives: string[]; // SAN moves that stayed in the book; empty if the known line ended
 }
 
 export type JobStatus = "queued" | "running" | "done" | "error";
@@ -134,6 +216,8 @@ export interface MoveEvaluation {
   win_loss_pct: number;
   cp_loss: number;
   classification: Classification;
+  badge: Badge;
+  explanation: Explanation | null;
   fen_after: string;
   best_reply_line: string;
   depth: number;
@@ -319,6 +403,49 @@ export interface Diagnosis {
   window: { games: number; from: string | null; to: string | null };
   findings: Finding[];
   notes: string[];
+}
+
+export interface Exercise {
+  id: string;
+  game_id: number;
+  ply: number;
+  opponent: string;
+  played_at: string | null;
+  color: Color;
+  phase: Phase;
+  fen: string;
+  label: string;
+  played_san: string;
+  played_uci: string;
+  best_san: string;
+  best_uci: string;
+  best_line: string;
+  win_before: number; // player's win probability (0-100)
+  win_after: number;
+  explanation: Explanation | null;
+  level: Level | null;
+  review: boolean; // failed before
+}
+
+export interface ExerciseAnswer {
+  evaluation: MoveEvaluation | null; // null when asking for the solution
+  solved: boolean;
+  counted: boolean; // only the first answer of the day counts
+  next_review: string | null;
+}
+
+export interface Today {
+  user: string;
+  exercises: Exercise[];
+  progress: { done: number; solved: number; scheduled: number; next_review: string | null };
+  focus: { phase: Phase | null; games: number; by_phase: Record<Phase, PhaseRate> };
+  recent: {
+    game_id: number;
+    opponent: string;
+    opening: string | null;
+    outcome: Outcome | null;
+    win_curve: number[];
+  }[];
 }
 
 export interface SyncResult {

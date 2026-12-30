@@ -12,10 +12,14 @@ from fastapi.testclient import TestClient
 
 from teachess.api.app import ApiConfig, create_app
 from teachess.api.jobs import JobManager
+from teachess.api.serializers import game_detail
+from teachess.db.repository import StoredGame
+from teachess.engine.analysis import analyse_game
 from teachess.engine.models import Engine
 from teachess.engine.stockfish import StockfishNotConfiguredError
 from teachess.ingest import http
-from tests.fakes import SCHOLAR_PGN, FakeAnthropic, ScriptedEngine, api_message, text_block
+from teachess.ingest.models import ImportedGame
+from tests.fakes import SCHOLAR_PGN, FakeAnthropic, ScriptedEngine, api_message, read, text_block
 
 LICHESS_PGN = (
     '[Site "https://lichess.org/Abc12345"]\n[White "Bob"]\n[Black "alice"]\n[Result "1-0"]\n'
@@ -179,6 +183,15 @@ def test_game_detail(client: TestClient) -> None:
     ok(client.post("/api/analyses", json={"game_id": 1}), 202)
     game = ok(client.get("/api/games/1"))
     assert game["start_fen"].startswith("rnbqkbnr/pppppppp")
+    assert game["moves"][0]["analysis"]["badge"] == "book"
+    assert game["book"] == {
+        "eco": "C20",
+        "name": "King's Pawn Game: Wayward Queen Attack",
+        "last_ply": 5,
+        "exit_ply": 6,  # 3... Nf6
+        "exit_by_user": game["moves"][5]["by_user"],
+        "alternatives": ["Nh6"],
+    }
     assert game["start_eval"]["text"] == "+0.30"
     moves = game["moves"]
     assert len(moves) == 7
@@ -194,9 +207,54 @@ def test_game_detail(client: TestClient) -> None:
     assert nf6["analysis"]["best_move_san"] == "g6"
     assert nf6["analysis"]["best_move_uci"] == "g7g6"
     assert nf6["analysis"]["eval_after"]["white_win_pct"] == 100.0
+    assert nf6["analysis"]["level"] is None  # the PGN has no ratings
     assert moves[0]["clock_seconds"] == 600.0
     assert moves[-1]["analysis"]["eval_after"]["text"] == "1-0"
     assert client.get("/api/games/42").status_code == 404
+
+
+def test_only_the_players_mistakes_get_a_level() -> None:
+    headers = '[WhiteElo "1010"]\n[BlackElo "990"]\n\n'
+    game = ImportedGame(
+        platform="lichess",
+        external_id="1",
+        username="alice",
+        user_color="black",
+        white="Bob",
+        black="alice",
+        result="1-0",
+        time_control="600",
+        played_at=None,
+        url=None,
+        pgn=headers + SCHOLAR_PGN,
+    )
+    analysis = analyse_game(read(SCHOLAR_PGN), ScriptedEngine(), 10)
+    detail = game_detail(StoredGame(1, game, "2026-10-01", 10), None, analysis)
+    levels = {m["ply"]: m["analysis"]["level"] for m in detail["moves"]}
+    assert levels[6] == "visible"  # 3...Nf6 allows mate in one
+    assert detail["moves"][2]["analysis"]["classification"] == "inaccuracy"
+    assert levels[3] is None  # 2. Qh5, the rival's
+
+
+def test_game_story_and_practice(client: TestClient) -> None:
+    ok(client.post("/api/imports", json={"platform": "lichess"}), 202)
+    unanalysed = ok(client.get("/api/games/1"))
+    assert unanalysed["story"] is None and unanalysed["exercises"] == 0
+    assert ok(client.get("/api/games/1/exercises"))["exercises"] == []
+
+    ok(client.post("/api/analyses", json={"game_id": 1}), 202)
+    game = ok(client.get("/api/games/1"))
+    assert game["story"]["ply"] == 6 and "3...Nf6" in game["story"]["text"]
+    assert game["exercises"] == 1
+    practice = ok(client.get("/api/games/1/exercises"))
+    assert practice["opponent"] == "Bob"
+    [exercise] = practice["exercises"]
+    assert exercise["ply"] == 6 and exercise["review"] is False
+    # Failing it here schedules the review, and it can still be practised again.
+    answer = {"game_id": 1, "ply": 6, "move": "Nf6"}
+    assert ok(client.post("/api/exercises/answers", json=answer))["next_review"]
+    assert ok(client.get("/api/games/1/exercises"))["exercises"][0]["review"] is True
+    assert client.get("/api/games/42/exercises").status_code == 404
 
 
 def test_user_report(client: TestClient) -> None:
@@ -224,6 +282,48 @@ def test_user_stats_and_diagnosis(client: TestClient) -> None:
     assert diagnosis["window"]["games"] == 1 and diagnosis["notes"]
     assert client.get("/api/users/nobody/stats").status_code == 404
     assert client.get("/api/users/alice/diagnosis?window=1").status_code == 422
+
+
+def test_user_today(client: TestClient) -> None:
+    import_and_analyse(client)
+    page = ok(client.get("/api/users/ALICE/today"))
+    assert page["user"] == "alice" and page["focus"]["games"] == 1
+    exercise = page["exercises"][0]
+    assert exercise["fen"] == FEN_BEFORE_NF6 and exercise["best_san"] == "g6"
+    answer = {"fen": exercise["fen"], "move": exercise["best_uci"], "game_id": exercise["game_id"]}
+    assert ok(client.post("/api/engine/move", json=answer))["is_best"] is True
+    assert page["recent"][0]["opponent"] == "Bob"
+    assert client.get("/api/users/nobody/today").status_code == 404
+
+
+def test_exercise_answers_are_remembered(client: TestClient) -> None:
+    import_and_analyse(client)
+    [exercise] = ok(client.get("/api/users/alice/today"))["exercises"]
+    target = {"game_id": exercise["game_id"], "ply": exercise["ply"]}
+
+    wrong = ok(client.post("/api/exercises/answers", json={**target, "move": "Nf6"}))
+    assert wrong["solved"] is False and wrong["counted"] is True and wrong["next_review"]
+    explanation = wrong["evaluation"]["explanation"]
+    assert explanation["reason"] == "allows_mate"
+    assert explanation["marks"]["position"] == "after"
+    assert explanation["marks"]["arrows"] == [{"from": "h5", "to": "f7", "role": "reply"}]
+    assert explanation["marks"]["squares"] == [{"square": "e8", "role": "king"}]
+    # Trying again the same day is allowed, but the failure stays.
+    right = ok(client.post("/api/exercises/answers", json={**target, "move": "g6"}))
+    assert right["solved"] is True and right["counted"] is False
+    assert right["next_review"] == wrong["next_review"]
+
+    page = ok(client.get("/api/users/alice/today"))
+    assert page["exercises"] == []
+    assert page["progress"]["done"] == 1 and page["progress"]["solved"] == 0
+    assert page["progress"]["next_review"] == wrong["next_review"]
+
+    solution = ok(client.post("/api/exercises/answers", json=target))
+    assert solution["evaluation"] is None and solution["solved"] is False
+    rival = client.post("/api/exercises/answers", json={**target, "ply": 1})
+    assert rival.status_code == 400 and "rival" in rival.json()["detail"]
+    missing = client.post("/api/exercises/answers", json={"game_id": 9, "ply": 6})
+    assert missing.status_code == 400
 
 
 def test_engine_endpoints(config: ApiConfig, client: TestClient) -> None:
@@ -320,6 +420,16 @@ def test_sync_imports_and_analyses_new_games(config: ApiConfig) -> None:
         assert ok(client.get("/api/sync"))["job"]["id"] == job["id"]
         again = ok(client.post("/api/sync"), 202)
         assert again["result"]["new"] == 0 and again["result"]["analyzed"] == 0
+
+
+def test_sync_upgrades_shallower_analyses(config: ApiConfig) -> None:
+    for client in make_client(config):
+        ok(client.post("/api/sync"), 202)
+    for client in make_client(replace(config, engine_depth=config.engine_depth + 2)):
+        result = ok(client.post("/api/sync"), 202)["result"]
+        assert (result["analyzed"], result["upgraded"]) == (0, 1)
+        assert ok(client.get("/api/games/1"))["analyzed_depth"] == config.engine_depth + 2
+        assert ok(client.post("/api/sync"), 202)["result"]["upgraded"] == 0
 
 
 def test_sync_needs_a_configured_player(config: ApiConfig) -> None:

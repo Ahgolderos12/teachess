@@ -8,7 +8,7 @@ import chess
 from teachess.engine.models import PositionEval
 from teachess.engine.scoring import classify, win_loss
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 5
 
 _SCHEMA_V1 = """
 CREATE TABLE games (
@@ -86,6 +86,10 @@ def migrate(conn: sqlite3.Connection) -> None:
         _migrate_to_v2(conn)
     if version < 3:
         _migrate_to_v3(conn)
+    if version < 4:
+        _migrate_to_v4(conn)
+    if version < 5:
+        _migrate_to_v5(conn)
 
 
 def _migrate_to_v2(conn: sqlite3.Connection) -> None:
@@ -112,6 +116,37 @@ def _migrate_to_v3(conn: sqlite3.Connection) -> None:
             "updated_at TEXT NOT NULL)"
         )
         conn.execute("PRAGMA user_version = 3")
+
+
+def _migrate_to_v4(conn: sqlite3.Connection) -> None:
+    """Score of the second-best move, and which version of the analysis each game has."""
+    with conn:
+        for statement in (
+            "ALTER TABLE move_analysis ADD COLUMN before_second_cp INTEGER",
+            "ALTER TABLE move_analysis ADD COLUMN before_second_mate INTEGER",
+            "ALTER TABLE position_evals ADD COLUMN second_cp INTEGER",
+            "ALTER TABLE position_evals ADD COLUMN second_mate INTEGER",
+            "ALTER TABLE position_evals ADD COLUMN lines INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE games ADD COLUMN analysis_version INTEGER NOT NULL DEFAULT 1",
+        ):
+            conn.execute(statement)
+        conn.execute("PRAGMA user_version = 4")
+
+
+def _migrate_to_v5(conn: sqlite3.Connection) -> None:
+    """Answers to the exercises, for spaced repetition: the first one of each day counts."""
+    with conn:
+        conn.execute(
+            "CREATE TABLE exercise_attempts ("
+            "game_id INTEGER NOT NULL REFERENCES games (id) ON DELETE CASCADE, "
+            "ply INTEGER NOT NULL, "
+            "day TEXT NOT NULL, "  # local date
+            "solved INTEGER NOT NULL, "
+            "move TEXT, "  # UCI; NULL if the player asked for the solution
+            "attempted_at TEXT NOT NULL, "
+            "PRIMARY KEY (game_id, ply, day))"
+        )
+        conn.execute("PRAGMA user_version = 5")
 
 
 def _rescore(row: tuple[Any, ...]) -> tuple[Any, ...]:

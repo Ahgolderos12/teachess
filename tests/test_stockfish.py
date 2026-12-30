@@ -43,3 +43,12 @@ def test_checkmated_position_needs_no_search() -> None:
         result = engine.analyse(board, depth=6)
     assert result.best_move is None
     assert result.cp == CHECKMATE_CP
+
+
+@needs_stockfish
+def test_scores_the_second_best_move() -> None:
+    only_mate = chess.Board("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1")
+    single_reply = chess.Board("k7/8/8/8/8/8/1r6/K7 w - - 0 1")
+    with StockfishEngine(STOCKFISH) as engine:
+        assert engine.analyse(only_mate, depth=8).second is not None
+        assert engine.analyse(single_reply, depth=8).second is None

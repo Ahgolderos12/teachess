@@ -10,7 +10,7 @@ from statistics import mean
 from typing import Any
 
 from teachess.engine.models import Classification
-from teachess.engine.scoring import move_accuracy
+from teachess.engine.scoring import accuracy
 from teachess.patterns.diagnosis import (
     EARLY_MOVE,
     SERIOUS,
@@ -91,10 +91,8 @@ def player_stats(facts: list[GameFacts]) -> dict[str, Any]:
 
 
 def game_accuracy(f: GameFacts) -> float | None:
-    """Mean move accuracy of the player in the game (Lichess per-move formula)."""
-    if not f.user_moves:
-        return None
-    return mean(move_accuracy(um.move.win_loss) for um in f.user_moves)
+    """The player's accuracy in the game."""
+    return accuracy(um.move.win_loss for um in f.user_moves)
 
 
 def game_acpl(f: GameFacts) -> float | None:
@@ -109,9 +107,7 @@ def _summary(finished: list[GameFacts], analysed: list[GameFacts]) -> dict[str, 
     return {
         "record": record(finished),
         "acpl": _round(mean(um.move.cp_loss for um in moves)) if moves else None,
-        "accuracy": _round(mean(move_accuracy(um.move.win_loss) for um in moves))
-        if moves
-        else None,
+        "accuracy": _round(accuracy(um.move.win_loss for um in moves)),
         "avg_moves": _avg(f.full_moves for f in finished),
         "ratings": _ratings(finished),
         "streaks": _streaks(finished),

@@ -1,4 +1,4 @@
-import type { Classification, ErrorClass, Phase, Platform, UserResult } from "./types";
+import type { Classification, ErrorClass, Phase, Platform, SyncStatus, UserResult } from "./types";
 
 export const ERROR_CLASSES: ErrorClass[] = ["blunder", "mistake", "inaccuracy"];
 export const PHASES: Phase[] = ["opening", "middlegame", "endgame"];
@@ -14,13 +14,6 @@ export const CLASS_PLURALS: Record<ErrorClass, string> = {
   inaccuracy: "Imprecisiones",
   mistake: "Errores",
   blunder: "Errores graves",
-};
-
-export const CLASS_SYMBOLS: Record<Classification, string> = {
-  ok: "",
-  inaccuracy: "?!",
-  mistake: "?",
-  blunder: "??",
 };
 
 export const PHASE_LABELS: Record<Phase, string> = {
@@ -58,6 +51,14 @@ export function formatDate(iso: string | null): string {
   return date.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
+/** "2026-12-31" -> "31 de diciembre". */
+export function formatDay(iso: string | null): string {
+  if (!iso) return "fecha desconocida";
+  const date = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
+  return date.toLocaleDateString("es-ES", { day: "numeric", month: "long" });
+}
+
 /** PGN TimeControl -> "10+5", "3 min", "Diaria"… */
 export function formatTimeControl(tc: string | null): string {
   if (!tc || tc === "-" || tc === "?") return "—";
@@ -69,16 +70,6 @@ export function formatTimeControl(tc: string | null): string {
   const baseLabel = base >= 60 ? `${+(base / 60).toFixed(1)}` : `${base}s`;
   if (increment) return `${baseLabel}+${increment}`;
   return base >= 60 ? `${baseLabel} min` : baseLabel;
-}
-
-/** Remaining clock in seconds -> "9:58" or "1:02:03". */
-export function formatClock(seconds: number | null): string {
-  if (seconds === null || !Number.isFinite(seconds)) return "";
-  const total = Math.max(0, Math.round(seconds));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = String(total % 60).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
 export function formatAcpl(acpl: number | null | undefined): string {
@@ -150,6 +141,54 @@ export function movingAverage(values: (number | null)[], size: number): (number 
   });
 }
 
+/** An explanation cut to one short line: the closing detail in brackets is left out. */
+export function shortExplanation(text: string): string {
+  return text.replace(/ \([^()]*\)(?=\.$)/, "");
+}
+
+const OPENING_NAMES: [prefix: string, name: string][] = [
+  ["Caro Kann", "Caro-Kann"],
+  ["Queens Gambit", "Gambito de dama"],
+  ["Kings Gambit", "Gambito de rey"],
+  ["Pirc", "Pirc"],
+  ["Nimzowitsch", "Defensa Nimzowitsch"],
+  ["Nimzo Indian", "Nimzoindia"],
+  ["Queens Pawn", "Peón de dama"],
+  ["Kings Pawn", "Peón de rey"],
+  ["Kings Fianchetto", "Fianchetto de rey"],
+  ["Kings Indian", "India de rey"],
+  ["Birds", "Apertura Bird"],
+  ["French", "Francesa"],
+  ["Italian", "Italiana"],
+  ["Sicilian", "Siciliana"],
+  ["Scandinavian", "Escandinava"],
+  ["Ruy Lopez", "Española"],
+  ["London", "Sistema Londres"],
+  ["English", "Inglesa"],
+  ["Scotch", "Escocesa"],
+  ["Vienna", "Vienesa"],
+  ["Slav", "Eslava"],
+  ["Dutch", "Holandesa"],
+  ["Philidor", "Philidor"],
+  ["Petrovs", "Petrov"],
+];
+
+/** Spanish name of the common openings; others keep the name in the PGN. */
+export function openingName(name: string | null): string {
+  if (!name) return "Apertura desconocida";
+  const plain = name.replace(/['’]/g, "").replace(/-/g, " ");
+  return OPENING_NAMES.find(([prefix]) => plain.startsWith(prefix))?.[1] ?? name;
+}
+
+/** How the player stood before a move, from their win probability (0-100). */
+export function standing(winPct: number): string {
+  if (winPct >= 75) return "ibas ganando";
+  if (winPct >= 57) return "estabas mejor";
+  if (winPct > 43) return "la partida estaba igualada";
+  if (winPct > 25) return "estabas algo peor";
+  return "estabas perdiendo";
+}
+
 export function sideToMove(fen: string): "w" | "b" {
   return fen.split(" ")[1] === "b" ? "b" : "w";
 }
@@ -166,4 +205,22 @@ export function lineText(fen: string, sans: string[]): string {
       return prefix + san;
     })
     .join(" ");
+}
+
+/** Changes whenever the sync job moves on. Null until the first answer of the server. */
+export function syncProgressKey(sync: SyncStatus | null): string | null {
+  if (!sync) return null;
+  return sync.job ? `${sync.job.id}:${sync.job.status}:${sync.job.current}` : "";
+}
+
+const RUNNING_POLL_MS = 1_500;
+const IDLE_POLL_MS = 60_000;
+
+/** Time until the next sync poll; an idle page wakes up just after the next scheduled sync. */
+export function nextSyncPollMs(sync: SyncStatus | null, nowSeconds: number): number {
+  const status = sync?.job?.status;
+  if (status === "running" || status === "queued") return RUNNING_POLL_MS;
+  if (!sync?.next_run_at) return IDLE_POLL_MS;
+  const untilNextRun = (sync.next_run_at - nowSeconds) * 1000 + 500;
+  return Math.min(IDLE_POLL_MS, Math.max(RUNNING_POLL_MS, untilNextRun));
 }

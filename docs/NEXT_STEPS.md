@@ -1,15 +1,48 @@
 # Próximos pasos
 
-Última actualización: 2026-12-29 (PR #1-#4 fusionados en `main`).
+Última actualización: 2026-12-30 (PR #1-#5 fusionados en `main`; análisis en paralelo, rediseño y entrenamiento en la PR #6).
 
 ## Dónde estamos
 
 - **Todo está en `main`**: Fase 1, Fase 2 (coach por MCP y por API), aplicación web (`uv run teachess serve`, ver `docs/WEB_PLAN.md`) y Teacher.
-- 137 tests de backend pasan (3 se saltan), igual que `ruff`, `mypy` y la compilación web (comprobado el 2026-12-29). Los 8 de frontend pasaban el 2026-11-25.
+- 308 tests de backend pasan (en Linux, 4 omitidos) y 26 de frontend, igual que `ruff` y la compilación web (2026-12-30). En Windows `mypy` da 9 errores en `api/terminal.py`, que usa funciones solo de macOS/Linux.
 - **Clasificación por probabilidad de victoria implementada** (2026-11-25). La base local se migró a la versión 2 del esquema: con tus 10 partidas, errores graves 19 → 7, errores 56 → 9, imprecisiones 33 → 27 (igual que la simulación). Un `analyze --reanalyze --depth 14` desde caché da exactamente lo mismo que la migración.
 - Probado de punta a punta con Stockfish real usando un archivo PGN local.
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
+
+## Rediseño «Verde torneo» (terminado, en la PR #6)
+
+- [x] Análisis en paralelo (`TEACHESS_WORKERS`): unas 5 veces más rápido en el equipo Windows.
+- [x] Base: colores, fuente, menú, tablero y piezas propias en toda la web.
+- [x] Pantalla **Hoy** con ejercicios de tus propios errores.
+- [x] **Insignias** en cada jugada (tablero, lista, detalle y resumen por partida) y **motor** a profundidad 18 con segunda mejor jugada; las partidas antiguas se rehacen solas al sincronizar. Copia previa de la base en `data/teachess.antes-v4.sqlite` (se puede borrar cuando todo esté comprobado).
+- [x] Partidas, Una partida, Progreso y Profesor con el diseño de la maqueta.
+- [x] **Explicación de cada fallo** (`engine/explain.py`): qué permite la jugada o qué dejaba pasar.
+- [x] **Repetición espaciada**: los ejercicios fallados vuelven a los 2, 7 y 21 días.
+- [x] Precisión y ELO de los dos jugadores en Partidas y en el análisis, material (piezas capturadas y ventaja) en cada posición, y ↑/↓ para ir al inicio y al final. Precisión recalibrada con la de Chess.com (antes salía unos 15 puntos alta).
+
+## Plan acordado con el usuario (2026-12-30)
+
+Cuatro hilos, cada uno con su rama y su PR. La lista viva está en la página «Teachess» de Notion.
+
+1. **[Hecho el 2026-12-30, en la PR #6]** **Pantalla de análisis y Partidas** (`web/src/pages/GamePage.tsx`, `GamesPage.tsx`): quitar el bloque de texto de la jugada (quita sitio a la lista de jugadas y explica poco); llevar la probabilidad de ganar a otro sitio; botón «Mejor» que señale la mejor jugada en el tablero, como en Chess.com; frase resumen de la partida (error decisivo y precisión frente a la media del jugador); «Practicar esta partida»; buscar y ordenar por rival, apertura, precisión o ELO. Decisiones en `CLAUDE.md`. Falta que el usuario lo pruebe y diga si la probabilidad de ganar está bien en la franja junto al tablero.
+2. **Analizador** (`engine/`): más motivos (clavadas, descubiertas, peones débiles, cambios malos) y datos para dibujarlos en el tablero, como en Chessigma; libro de aperturas con la jugada en que se sale; doble comprobación de las jugadas dudosas; errores al nivel del jugador.
+   **[Hecho el 2026-12-30, en la PR #6]**: ver «Analizador» abajo.
+3. **Teacher**: presente desde Hoy, con icono propio y minimizable a un botón en todas las pantallas; integrado por API para cualquiera que abra la web (sustituye a la terminal); «¿Qué estabas pensando?» con memoria.
+4. **Nube y amigos**: publicar la web, una cuenta por persona con los datos separados, y un botón de opiniones.
+
+El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos archivos), y abrir el Teacher a los amigos necesita antes las cuentas del hilo 4 para limitar el gasto. Por decidir: cómo se paga la IA y dónde se publica.
+
+## Analizador (hilo 2)
+
+- [x] Más motivos en las explicaciones. En las 50 partidas reales, la frase genérica pasa de 94 a 55 de 370 fallos; en tus fallos, de 46 a 30 de 183, y en tus errores de 20 puntos o más, de 7 a 6 de 84.
+- [x] Datos de dibujo en `explanation.marks` y sus tipos en `web/src/types.ts`.
+- [x] Libro de aperturas, insignia «De libro» y jugada en que se sale (`book` en `GET /api/games/{id}`).
+- [x] Repaso de jugadas dudosas: medido y descartado (cifras en `CLAUDE.md`).
+- [ ] Pintar en el tablero los `marks` y enseñar la salida del libro (ya se puede: los hilos 1 y 2 están juntos).
+- [x] «Errores a tu nivel» (`engine/level.py`, decisiones en `CLAUDE.md`): etiquetas en la partida y en los ejercicios, y Hoy empieza por los que podías ver.
+- [ ] Ajustar los límites de «Errores a tu nivel» cuando el usuario lo pruebe con sus partidas (en el repositorio solo hay 47 fallos suyos de muestra).
 
 ## Puesta en marcha en otro equipo
 

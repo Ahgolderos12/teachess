@@ -12,6 +12,8 @@ from typing import Any
 
 import chess
 
+from teachess.engine.badges import move_badge
+from teachess.engine.explain import explain_analysis, explain_move
 from teachess.engine.models import Classification, Engine, MoveAnalysis
 from teachess.engine.scoring import classify, cp_loss, win_loss, win_percent
 from teachess.report.builder import (
@@ -209,6 +211,7 @@ class GameTools:
 
     def _describe(self, m: MoveAnalysis) -> dict[str, Any]:
         user_turn = chess.WHITE if self._report.stored.game.user_color == "white" else chess.BLACK
+        explanation = explain_analysis(m)
         return {
             "move": f"{move_label(m)}{m.san}",
             "played_by": "user" if mover(m) == user_turn else "opponent",
@@ -219,6 +222,7 @@ class GameTools:
             "win_loss_pct": round(m.win_loss, 1),
             "cp_loss": m.cp_loss,
             "classification": m.classification,
+            "explanation": explanation.to_dict(marks=False) if explanation else None,
             "phase": m.phase,
             "engine_line": best_line_san(m, MAX_LINE_PLIES),
             "clock_seconds": m.clock_seconds,
@@ -250,7 +254,8 @@ class EngineTools:
             "depth": evaluation.depth,
         }
 
-    def evaluate_move(self, fen: str, move_text: str) -> dict[str, Any]:
+    def evaluate_move(self, fen: str, move_text: str, *, marks: bool = False) -> dict[str, Any]:
+        """`marks` adds what the web draws on the board, which is only noise for the LLM."""
         board = _parse_fen(fen)
         if board.is_game_over():
             raise ToolInputError("La partida ya ha terminado en esa posición.")
@@ -261,9 +266,11 @@ class EngineTools:
         best = chess.Move.from_uci(before.best_move) if before.best_move else None
         best_san = board.san(best) if best and board.is_legal(best) else None
         mover_color = board.turn
+        board_before = board.copy(stack=False)
         board.push(move)
         after = self._engine.analyse(board, self._depth)
         drop = 0.0 if played_best else win_loss(before, after, mover_color)
+        explanation = explain_move(board_before, move, before, after, drop)
         return {
             "move": san,
             "best_move": best_san,
@@ -273,6 +280,8 @@ class EngineTools:
             "win_loss_pct": round(drop, 1),
             "cp_loss": 0 if played_best else cp_loss(before, after, mover_color),
             "classification": classify(drop),
+            "badge": move_badge(board_before, move, before, after, drop),
+            "explanation": explanation.to_dict(marks=marks) if explanation else None,
             "fen_after": board.fen(),
             "best_reply_line": line_san(board.fen(), after.pv, MAX_LINE_PLIES),
             "depth": after.depth,

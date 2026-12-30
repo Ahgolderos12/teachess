@@ -8,7 +8,13 @@ from rich.console import Console
 from teachess.db import repository as repo
 from teachess.engine.analysis import analyse_game
 from teachess.ingest.models import ImportedGame
-from teachess.report.builder import best_line_san, load_game_report, load_user_report, move_label
+from teachess.report.builder import (
+    best_line_san,
+    load_game_report,
+    load_user_report,
+    move_label,
+    ratings,
+)
 from teachess.report.render import format_eval, render_game_report, render_user_report
 from tests.fakes import SCHOLAR_PGN, ScriptedEngine, ev, read
 
@@ -56,6 +62,20 @@ def test_game_report_only_counts_user_moves(conn: sqlite3.Connection) -> None:
     assert as_white is not None
     assert [m.san for m in as_white.mistakes] == ["Qh5"]
     assert as_white.acpl == pytest.approx(130 / 4)
+
+
+def test_game_report_accuracy_of_both_sides(conn: sqlite3.Connection) -> None:
+    as_black = load_game_report(conn, game_id(conn, "g1"))
+    as_white = load_game_report(conn, game_id(conn, "g2"))
+    assert as_black is not None and as_white is not None
+    assert as_black.accuracy == pytest.approx(66.7, abs=0.1)  # two perfect moves and a blunder
+    assert as_black.opponent_accuracy == as_white.accuracy
+    assert as_white.opponent_accuracy == as_black.accuracy
+
+
+def test_ratings_come_from_the_headers() -> None:
+    assert ratings('[WhiteElo "1039"]\n[BlackElo "?"]\n\n1. e4 *') == (1039, None)
+    assert ratings("1. e4 *") == (None, None)
 
 
 def test_game_report_missing_or_unanalysed(conn: sqlite3.Connection) -> None:

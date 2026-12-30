@@ -50,6 +50,7 @@ class ApiConfig:
     allowed_hosts: list[str] = field(default_factory=lambda: ["127.0.0.1", "localhost"])
     job_manager: JobManager | None = None  # tests inject a synchronous one
     sync_hours: float = 0  # automatic import + analysis every N hours (0: manual only)
+    analysis_workers: int = 1  # games analysed at the same time, one Stockfish each
     sync_max_games: int = 50  # newest games fetched per platform on each sync
     project_dir: Path = field(default_factory=Path.cwd)  # where the Teacher's Claude Code runs
     teacher_command: list[str] | None = None  # tests replace Claude Code with a fake
@@ -88,6 +89,12 @@ class EvaluateRequest(BaseModel):
 
 class MoveRequest(EvaluateRequest):
     move: str = Field(max_length=10)
+
+
+class ExerciseAnswer(BaseModel):
+    game_id: int
+    ply: int = Field(ge=1)
+    move: str | None = Field(default=None, max_length=10)  # None: show me the solution
 
 
 class StatsFilter(BaseModel):
@@ -138,8 +145,11 @@ def create_app(config: ApiConfig) -> FastAPI:
     ]
 
     def run_sync(progress: Progress) -> dict[str, Any]:
-        """Import the newest games of every configured player, then analyse what is new."""
-        report: dict[str, Any] = {"platforms": [], "new": 0, "analyzed": 0}
+        """Import the newest games of every configured player and analyse what is new.
+
+        Then redo the analyses made with an older or shallower engine setup.
+        """
+        report: dict[str, Any] = {"platforms": [], "new": 0, "analyzed": 0, "upgraded": 0}
         for platform, user in sync_users:
             entry: dict[str, Any] = {"platform": platform, "user": user}
             try:
@@ -158,10 +168,29 @@ def create_app(config: ApiConfig) -> FastAPI:
                 pending = _pending_games(user)
                 if pending:
                     analysed = analyse_games(
-                        config.db_path, config.open_engine, pending, config.engine_depth, progress
+                        config.db_path,
+                        config.open_engine,
+                        pending,
+                        config.engine_depth,
+                        progress,
+                        config.analysis_workers,
                     )
                     entry["analyzed"] = analysed["analyzed"]
                     report["analyzed"] += analysed["analyzed"]
+                outdated = _outdated_games(user) if config.stockfish_configured else []
+                if outdated:
+                    upgraded = analyse_games(
+                        config.db_path,
+                        config.open_engine,
+                        outdated,
+                        config.engine_depth,
+                        lambda done, total, _: progress(
+                            done, total, f"Mejorando análisis anteriores: {done} de {total}…"
+                        ),
+                        config.analysis_workers,
+                        keep_deeper=True,
+                    )
+                    report["upgraded"] += upgraded["analyzed"]
             except JobError as exc:
                 entry["error"] = str(exc)
             report["platforms"].append(entry)
@@ -233,9 +262,17 @@ def create_app(config: ApiConfig) -> FastAPI:
             report = load_game_report(conn, game_id)
             analysis = repo.get_move_analysis(conn, game_id) if report else []
         try:
-            return serializers.game_detail(stored, report, analysis)
+            detail = serializers.game_detail(stored, report, analysis)
         except ValueError:
             raise HTTPException(422, f"El PGN de la partida {game_id} no se puede leer.") from None
+        return {**detail, **backend.game_overview(game_id)}
+
+    @app.get("/api/games/{game_id}/exercises")
+    def exercises_of_game(game_id: int) -> dict[str, Any]:
+        try:
+            return backend.game_exercises(game_id)
+        except ToolInputError as exc:
+            raise HTTPException(404, str(exc)) from None
 
     @app.get("/api/users/{username}/report")
     def user_report(username: str) -> dict[str, Any]:
@@ -259,6 +296,19 @@ def create_app(config: ApiConfig) -> FastAPI:
             return backend.diagnosis(username, window)
         except ToolInputError as exc:
             raise HTTPException(404, str(exc)) from None
+
+    @app.get("/api/users/{username}/today")
+    def user_today(username: str) -> dict[str, Any]:
+        try:
+            return backend.today(username)
+        except ToolInputError as exc:
+            raise HTTPException(404, str(exc)) from None
+
+    @app.post("/api/exercises/answers")
+    def answer_exercise(answer: ExerciseAnswer) -> dict[str, Any]:
+        return _engine_call(
+            lambda: backend.answer_exercise(answer.game_id, answer.ply, answer.move)
+        )
 
     # --- background jobs -----------------------------------------------------------
 
@@ -291,6 +341,7 @@ def create_app(config: ApiConfig) -> FastAPI:
                             pending,
                             config.engine_depth,
                             progress,
+                            config.analysis_workers,
                         )
                     except JobError as exc:  # the import itself did succeed
                         result["analysis_error"] = str(exc)
@@ -319,9 +370,13 @@ def create_app(config: ApiConfig) -> FastAPI:
         return jobs.submit(
             "analysis",
             lambda progress: analyse_games(
-                config.db_path, config.open_engine, ids, depth, progress
+                config.db_path, config.open_engine, ids, depth, progress, config.analysis_workers
             ),
         )
+
+    def _outdated_games(username: str) -> list[int]:
+        with backend.connection() as conn:
+            return repo.list_outdated_games(conn, username, config.engine_depth)
 
     def _pending_games(username: str) -> list[int]:
         with backend.connection() as conn:
@@ -376,7 +431,7 @@ def create_app(config: ApiConfig) -> FastAPI:
     def evaluate_move(request: MoveRequest) -> dict[str, Any]:
         return _engine_call(
             lambda: _with_engine(
-                request.game_id, lambda t: t.evaluate_move(request.fen, request.move)
+                request.game_id, lambda t: t.evaluate_move(request.fen, request.move, marks=True)
             )
         )
 
