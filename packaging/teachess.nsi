@@ -4,6 +4,7 @@
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 
 Name "Teachess"
 OutFile "..\build\Teachess-instalador.exe"
@@ -71,6 +72,13 @@ Section
   WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\desinstalar.exe" /S'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
+  ; Updating from the web (update.py): open it again; the page that asked is still there.
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/OPEN" $1
+  ${IfNot} ${Errors}
+    Exec '"$INSTDIR\python\python.exe" ${PROGRAM_ARGS} --no-browser'
+  ${EndIf}
 SectionEnd
 
 Section "Uninstall"

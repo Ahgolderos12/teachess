@@ -23,6 +23,7 @@ import type {
   TeacherAnswer,
   TeacherInfo,
   Today,
+  UpdateStatus,
 } from "./types";
 
 export class ApiError extends Error {
@@ -96,6 +97,8 @@ export const api = {
   /** Whose games to download, in a Teachess without accounts. It starts a sync. */
   setLocalPlayers: (chesscom: string, lichess: string) =>
     put<unknown>("/api/players", { chesscom, lichess }),
+  updateStatus: () => request<UpdateStatus>("/api/update"),
+  update: () => post<UpdateStatus>("/api/update", {}),
   changePassword: (current: string, next: string) =>
     post<Session>("/api/auth/password", { current, new: next }),
   invite: () => post<{ url: string }>("/api/auth/invitations", {}).then((r) => r.url),
