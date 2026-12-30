@@ -6,12 +6,12 @@ import { Link, useLocation, useParams, useSearchParams } from "react-router-dom"
 import { api } from "../api";
 import { BADGES } from "../badges";
 import { BadgeSummary, EvalBar, MoveList, WinChart } from "../components/analysis";
-import { BEST_ARROW, Board, PieceIcon, PLAYED_ARROW } from "../components/Board";
-import { CoachPanel } from "../components/CoachPanel";
+import { Board, PieceIcon } from "../components/Board";
 import { Alert, JobProgress, Loading } from "../components/common";
 import { LevelTag } from "../components/LevelTag";
 import { MoveBadge } from "../components/MoveBadge";
 import {
+  bookExitText,
   formatAcpl,
   formatDay,
   formatNumber,
@@ -24,9 +24,11 @@ import {
   uciSquares,
 } from "../format";
 import { useAsync } from "../hooks";
+import { BEST_ARROW, drawableMarks, drawAnswer, drawMarks, PLAYED_ARROW } from "../marks";
 import { material } from "../material";
 import { useStatus } from "../status";
 import { useSyncProgress } from "../sync";
+import { useTeacher, useTeacherMove } from "../teacher";
 import type {
   AnalysisResult,
   Color,
@@ -38,7 +40,7 @@ import type {
   PositionEvaluation,
 } from "../types";
 
-const LAST_MOVE: CSSProperties = { background: "rgba(255, 210, 0, 0.38)" };
+const LAST_MOVE: CSSProperties = { backgroundColor: "rgba(255, 210, 0, 0.38)" };
 
 export function GamePage() {
   const { id } = useParams();
@@ -65,6 +67,9 @@ export function GamePage() {
   return <GameView key={game.data.id} game={game.data} reload={game.reload} />;
 }
 
+/** What the board shows: the game, why the move fails, or the best move. */
+type View = "game" | "why" | "best";
+
 interface ExplorerState {
   fens: string[]; // fens[0] is where exploring started
   sans: string[];
@@ -76,12 +81,13 @@ interface ExplorerState {
 
 function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const { status, reload: reloadStatus } = useStatus();
+  const { open: openTeacher } = useTeacher();
   const moves = game.moves;
   const analyzed = game.analyzed_depth !== null;
   const [params] = useSearchParams();
   const [initialPly] = useState(() => linkedPly(game, params.get("ply")) ?? firstCriticalPly(game));
   const [current, setCurrent] = useState(initialPly ?? 0);
-  const [showBest, setShowBest] = useState(initialPly !== null);
+  const [chosenView, setView] = useState<View>(() => viewOf(moves[(initialPly ?? 0) - 1], true));
   const [orientation, setOrientation] = useState<Color>(game.user_color);
   const [explorer, setExplorer] = useState<ExplorerState | null>(null);
   const [job, setJob] = useState<Job<AnalysisResult> | null>(null);
@@ -90,16 +96,23 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
 
   const move: GameMove | undefined = current > 0 ? moves[current - 1] : undefined;
   const analysis = move?.analysis ?? null;
+  useTeacherMove(game.id, analysis && !explorer ? current : null);
   const canShowBest = Boolean(analysis && analysis.best_move_uci && analysis.best_move_uci !== move?.uci);
-  const bestView = showBest && canShowBest;
+  const marks = drawableMarks(analysis?.explanation);
+  const missed = Boolean(analysis?.explanation?.reveals_best);
+  const bestView = chosenView === "best" && canShowBest;
+  const whyView = chosenView === "why" && marks !== null;
+  // Some reasons only show up on the board some moves later, or before the move.
+  const position = bestView ? "before" : whyView ? marks.position : "after";
 
   const goTo = useCallback(
-    (ply: number, best = false) => {
+    (ply: number, critical = false) => {
+      const target = Math.min(moves.length, Math.max(0, ply));
       setExplorer(null);
-      setCurrent(Math.min(moves.length, Math.max(0, ply)));
-      setShowBest(best);
+      setCurrent(target);
+      setView(viewOf(moves[target - 1], critical));
     },
-    [moves.length],
+    [moves],
   );
 
   // Keyboard navigation, except while typing.
@@ -133,43 +146,53 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
     );
   }, [current]);
 
-  // The bar always describes the position on the board (before the move in "best move" view).
+  // The bar describes the position on the board. Along an engine line its evaluation holds, so
+  // a board further on keeps that of the position where the line starts.
+  const evalBefore = position === "before" || (position === "line" && missed);
   const evaluation: Evaluation | null =
     current === 0
       ? game.start_eval
-      : bestView
+      : evalBefore
         ? (analysis?.eval_before ?? null)
         : (analysis?.eval_after ?? null);
 
   // --- board -----------------------------------------------------------------------
 
   const explorerFen = explorer ? explorer.fens[explorer.fens.length - 1]! : null;
-  const boardFen = explorerFen ?? (bestView && move ? move.fen_before : (move?.fen_after ?? game.start_fen));
+  const gameFen = position === "before" ? move?.fen_before : move?.fen_after;
+  const boardFen = explorerFen ?? (whyView ? marks.fen : (gameFen ?? game.start_fen));
+
+  const drawing = useMemo(
+    () => (explorer ? drawAnswer(explorer.moveEval?.explanation) : whyView ? drawMarks(marks, missed) : null),
+    [explorer, whyView, marks, missed],
+  );
 
   const arrows: Arrow[] = useMemo(() => {
-    if (explorer || !bestView || !move || !analysis) return [];
-    const result: Arrow[] = [];
+    const result: Arrow[] = [...(drawing?.arrows ?? [])];
+    if (explorer || position !== "before" || !move || !analysis) return result;
     const played = uciSquares(move.uci);
     const best = uciSquares(analysis.best_move_uci);
     // Red means error: a good move that was not the best one gets no arrow.
     if (played && analysis.classification !== "ok") {
       result.push({ startSquare: played[0], endSquare: played[1], color: PLAYED_ARROW });
     }
-    if (best) result.push({ startSquare: best[0], endSquare: best[1], color: BEST_ARROW });
+    if (best && bestView) result.push({ startSquare: best[0], endSquare: best[1], color: BEST_ARROW });
     return result;
-  }, [explorer, bestView, move, analysis]);
+  }, [explorer, position, bestView, move, analysis, drawing]);
 
   const squareStyles = useMemo(() => {
-    if (explorer || bestView || !move) return {};
-    const squares = uciSquares(move.uci);
-    return squares ? { [squares[0]]: LAST_MOVE, [squares[1]]: LAST_MOVE } : {};
-  }, [explorer, bestView, move]);
+    const styles: Record<string, CSSProperties> = {};
+    if (!explorer && position === "after") {
+      for (const square of uciSquares(move?.uci) ?? []) styles[square] = LAST_MOVE;
+    }
+    return { ...styles, ...drawing?.squareStyles };
+  }, [explorer, position, move, drawing]);
 
   // The verdict stays on the square the piece moved to, also when showing the best move.
   const explored = explorer?.moveEval;
   const badge = explored
     ? { square: destination(explorer.fens, explorer.sans), badge: explored.badge }
-    : !explorer && move && analysis
+    : !explorer && move && analysis && position !== "line"
       ? { square: uciSquares(move.uci)![1], badge: analysis.badge }
       : null;
 
@@ -346,7 +369,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
                 ◀
               </button>
               <span className="ply-indicator">
-                {move ? `${move.label}${move.san}` : "Inicio"} · {current}/{moves.length}
+                {current}/{moves.length}
               </span>
               <button type="button" className="icon-button" onClick={() => goTo(current + 1)} disabled={current === moves.length} aria-label="Jugada siguiente">
                 ▶
@@ -366,10 +389,26 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
               {analyzed && (
                 <button
                   type="button"
-                  className="button button-small button-secondary best-button"
+                  className="button button-small button-secondary view-button"
+                  aria-pressed={whyView}
+                  disabled={!marks}
+                  onClick={() => setView(whyView ? "game" : "why")}
+                  title={
+                    marks
+                      ? "Dibuja en el tablero por qué falla la jugada"
+                      : "Esta jugada no tiene un fallo concreto que dibujar"
+                  }
+                >
+                  ¿Por qué?
+                </button>
+              )}
+              {analyzed && (
+                <button
+                  type="button"
+                  className="button button-small button-secondary view-button"
                   aria-pressed={bestView}
                   disabled={!canShowBest}
-                  onClick={() => setShowBest((s) => !s)}
+                  onClick={() => setView(bestView ? "game" : "best")}
                   title={
                     canShowBest
                       ? "Señala en el tablero la mejor jugada"
@@ -400,10 +439,10 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
         </div>
 
         <div className="side-column">
-          {!explorer && <MoveStrip move={move} game={game} />}
+          {!explorer && <MoveStrip move={move} game={game} path={whyView ? marks.path : ""} />}
           <section className="moves-section">
             <h2>Jugadas</h2>
-            <MoveList moves={moves} current={current} onSelect={(ply) => goTo(ply)} />
+            <MoveList moves={moves} book={game.book} current={current} onSelect={(ply) => goTo(ply)} />
           </section>
           {!explorer && analyzed && (
             <div className="exercise-actions">
@@ -412,9 +451,9 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
                   Siguiente momento
                 </button>
               )}
-              <a href="#coach" className="button button-secondary">
-                Preguntar al coach
-              </a>
+              <button type="button" className="button button-secondary" onClick={openTeacher}>
+                Preguntar al Teacher
+              </button>
             </div>
           )}
         </div>
@@ -451,9 +490,6 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
           </div>
         </>
       )}
-      <div id="coach">
-        {status && <CoachPanel gameId={game.id} analyzed={analyzed} coach={status.coach} />}
-      </div>
     </div>
   );
 }
@@ -507,6 +543,16 @@ function firstCriticalPly(game: GameDetail): number | null {
     .filter((m) => m.by_user && m.analysis && m.analysis.classification !== "ok")
     .sort((a, b) => b.analysis!.win_loss - a.analysis!.win_loss)[0];
   return worst ? worst.ply : null;
+}
+
+/**
+ * How a move is first shown. The reason is drawn at once if it is on the same board; going
+ * straight to a critical moment also opens it when it takes another board.
+ */
+function viewOf(move: GameMove | undefined, critical: boolean): View {
+  const marks = drawableMarks(move?.analysis?.explanation);
+  if (marks && (critical || marks.position === "after")) return "why";
+  return critical ? "best" : "game";
 }
 
 /** Square the last explored move went to. */
@@ -597,8 +643,16 @@ function PlayerBar({ game, color, fen }: { game: GameDetail; color: Color; fen: 
   );
 }
 
-/** The current move in a few lines of fixed height, so the move list below never jumps. */
-function MoveStrip({ move, game }: { move: GameMove | undefined; game: GameDetail }) {
+/** The current move in a few lines of fixed height, so the move list below hardly moves. */
+function MoveStrip({
+  move,
+  game,
+  path,
+}: {
+  move: GameMove | undefined;
+  game: GameDetail;
+  path: string; // moves already played on the board to show the reason, if any
+}) {
   if (!move) {
     return (
       <section className="move-strip">
@@ -634,7 +688,12 @@ function MoveStrip({ move, game }: { move: GameMove | undefined; game: GameDetai
           </div>
         )}
       </div>
-      <p title={a?.explanation?.text}>{a?.explanation && shortExplanation(a.explanation.text)}</p>
+      <p title={a?.explanation?.text}>
+        {a?.explanation
+          ? shortExplanation(a.explanation.text)
+          : game.book?.exit_ply === move.ply && bookExitText(game.book)}
+      </p>
+      {path && <p className="muted">En el tablero, tras {path}</p>}
     </section>
   );
 }

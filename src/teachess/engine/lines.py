@@ -40,19 +40,21 @@ class Marks:
     """What to draw on a board to show an explanation.
 
     `position` says which board `fen` is: the one before the move, the one after it, or one
-    reached later in the explanation's line.
+    reached later in the explanation's line. In that case `path` has the moves that lead there.
     """
 
     position: Literal["before", "after", "line"]
     fen: str
     arrows: tuple[tuple[chess.Square, chess.Square, ArrowRole], ...] = ()
     squares: tuple[tuple[chess.Square, SquareRole], ...] = ()
+    path: str = ""  # "14... Nd4 15. Qd1"
 
     def to_dict(self) -> dict[str, Any]:
         name = chess.square_name
         return {
             "position": self.position,
             "fen": self.fen,
+            "path": self.path,
             "arrows": [{"from": name(a), "to": name(b), "role": r} for a, b, r in self.arrows],
             "squares": [{"square": name(s), "role": r} for s, r in self.squares],
         }
@@ -96,7 +98,11 @@ class Line:
         return self.board(ply).san(self.moves[ply])
 
     def shown(self) -> str:
-        return self.start.variation_san(self.moves[:SHOWN_PLIES]) if self.moves else ""
+        return self.path(min(SHOWN_PLIES, len(self.moves)))
+
+    def path(self, plies: int) -> str:
+        """The first moves of the line, numbered."""
+        return self.start.variation_san(self.moves[:plies]) if plies else ""
 
     def quiet_end(self, max_plies: int) -> int:
         """Last point within the first `max_plies` where the next move captures nothing."""

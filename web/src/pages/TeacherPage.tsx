@@ -1,377 +1,284 @@
-import { Chess } from "chess.js";
-import { type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
-import type { Arrow } from "react-chessboard";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 
 import { api } from "../api";
-import { BEST_ARROW, Board } from "../components/Board";
 import { Alert, Loading } from "../components/common";
-import {
-  TeacherTerminal,
-  type TerminalSender,
-  type TerminalState,
-} from "../components/TeacherTerminal";
-import { CLASS_LABELS, formatNumber, lineText, sideToMove, uciSquares } from "../format";
-import { useAsync } from "../hooks";
+import { ExerciseCard } from "../components/ExerciseCard";
+import { TeacherIcon } from "../components/TeacherIcon";
+import { Examples } from "../components/TeacherPanel";
+import { ThoughtForm } from "../components/ThoughtForm";
+import { useDailyExercises } from "../exercises";
+import { PHASE_LABELS } from "../format";
+import { type AsyncState, useAsync } from "../hooks";
 import { useStatus } from "../status";
-import type { MoveEvaluation, TeacherBoard } from "../types";
+import type { PlayerMemory, SaidThought, Supposition } from "../types";
 
-const BOARD_POLL_MS = 1_500;
-const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-
-const STATE_LABELS: Record<TerminalState, string> = {
-  connecting: "Conectando con Claude Code…",
-  open: "Clase en curso",
-  ended: "Clase terminada",
-  error: "No se pudo abrir la terminal",
-};
+// The terminal (xterm.js) is heavy: load it only when the player opens that lesson.
+const ClaudeLesson = lazy(() =>
+  import("../components/ClaudeLesson").then((module) => ({ default: module.ClaudeLesson })),
+);
 
 export function TeacherPage() {
-  const info = useAsync(() => api.teacher(), []);
-  const [session, setSession] = useState(0);
-  const [state, setState] = useState<TerminalState>("connecting");
-  const sender = useRef<TerminalSender | null>(null);
-
-  if (info.error) return <Alert kind="error">{info.error}</Alert>;
-  if (!info.data) return <Loading />;
-  const teacher = info.data;
-
-  const embedded = teacher.available && teacher.token !== null;
-  return (
-    <section className="teacher-page">
-      <div className="page-header">
-        <div>
-          <h1>Clase con tus partidas</h1>
-          <p className="muted">
-            El profesor te pregunta primero y Stockfish comprueba cada jugada.
-          </p>
-        </div>
-        {embedded && (
-          <div className="toolbar">
-            <span className={`pill ${state === "open" ? "pill-ok" : state === "error" ? "pill-warn" : "pill-muted"}`}>
-              {STATE_LABELS[state]}
-            </span>
-            <button type="button" className="button button-secondary" onClick={() => setSession((s) => s + 1)}>
-              Nueva clase
-            </button>
-          </div>
-        )}
-      </div>
-      <div className="teacher-layout">
-        <BoardPanel sender={sender} canSend={embedded && state === "open"} manual={!embedded} />
-        <div className="teacher-talk">
-          {embedded ? (
-            <TeacherTerminal token={teacher.token!} session={session} onState={setState} senderRef={sender} />
-          ) : (
-            <ManualLesson command={teacher.manual_command} reason={teacher.reason} />
-          )}
-          <p className="muted small">
-            Tu profesor es Claude Code con tu suscripción: no gasta créditos de la API y en la clase
-            trabaja con tus partidas y Stockfish.
-          </p>
-        </div>
-      </div>
-      <Topics />
-    </section>
-  );
-}
-
-/** What the lesson will be about: the patterns found in the player's latest games. */
-function Topics() {
   const { status } = useStatus();
-  const user = status?.users[0];
-  const diagnosis = useAsync(() => (user ? api.diagnosis(user) : Promise.resolve(null)), [user]);
-  if (!diagnosis.data?.findings.length) return null;
+  if (!status) return <Loading />;
+  const user = status.users[0];
+  if (!user) {
+    return (
+      <section className="narrow">
+        <h1>Todavía no te conozco</h1>
+        <p>Trae tus partidas y prepararé la clase con tus propios errores.</p>
+        <Link to="/import" className="button">
+          Importar partidas
+        </Link>
+      </section>
+    );
+  }
+  return <Teacher key={user} user={user} />;
+}
+
+function Teacher({ user }: { user: string }) {
+  const { today, exercise, position, answer, next } = useDailyExercises(user);
+  const memory = useAsync(() => api.memory(user), [user]);
+  const { hash } = useLocation();
+  const ready = memory.data !== null && today.data !== null;
+  useEffect(() => {
+    if (ready && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [ready, hash]);
+
+  const phase = today.data?.focus.phase;
   return (
-    <section className="ruled ruled-strong">
-      <h2>Lo que ha visto en tus últimas {diagnosis.data.window.games} partidas</h2>
-      <div className="columns-2">
-        {diagnosis.data.findings.map((f) => (
-          <div key={f.kind}>
-            <strong>{f.title}</strong>
-            <p>{f.summary}</p>
-          </div>
-        ))}
+    <div className="today">
+      <header className="teacher-band teacher-band-small">
+        <TeacherIcon />
+        <div>
+          <h1>Clase de hoy: {phase ? PHASE_LABELS[phase].toLowerCase() : "tus errores"}</h1>
+          <p>Yo pregunto primero, y Stockfish comprueba cada jugada.</p>
+        </div>
+      </header>
+      {today.error && <Alert kind="error">{today.error}</Alert>}
+      {!today.data ? (
+        !today.error && <Loading />
+      ) : exercise ? (
+        <ExerciseCard
+          key={exercise.id}
+          exercise={exercise}
+          position={position}
+          onAnswered={answer}
+          onThought={memory.reload}
+          onNext={next}
+        />
+      ) : (
+        <section>
+          <h2>No quedan ejercicios por hoy</h2>
+          <p>
+            Vuelve mañana, o practica una de <Link to="/games">tus partidas</Link>.
+          </p>
+        </section>
+      )}
+      <Memory user={user} memory={memory} />
+      <LiveLesson />
+    </div>
+  );
+}
+
+/** Said, measured and supposed, side by side: they are not equally certain. */
+function Memory({ user, memory }: { user: string; memory: AsyncState<PlayerMemory> }) {
+  const { data, error, reload } = memory;
+  return (
+    <section id="memoria" className="ruled ruled-strong">
+      <div>
+        <h2>Lo que recuerdo de ti</h2>
+        <p className="muted">Puedes cambiarlo o borrarlo cuando quieras.</p>
       </div>
+      {error && <Alert kind="error">{error}</Alert>}
+      {!data ? (
+        !error && <Loading />
+      ) : (
+        <div className="columns-3 memory">
+          <div>
+            <h3>Lo que me has dicho</h3>
+            {data.said.length === 0 && (
+              <p className="muted">Aún nada. Te preguntaré en cada ejercicio.</p>
+            )}
+            <SaidList said={data.said} onChange={reload} />
+          </div>
+          <div>
+            <h3>Lo que mide Stockfish</h3>
+            {data.measured.length === 0 && (
+              <p className="muted">Necesito más partidas analizadas para ver patrones.</p>
+            )}
+            {data.measured.map((m) => (
+              <div key={m.kind} className="memory-item">
+                <strong>{m.title}</strong>
+                <p>{m.text}</p>
+              </div>
+            ))}
+          </div>
+          <div>
+            <h3>Lo que supongo yo</h3>
+            {data.supposed.length === 0 && (
+              <p className="muted">Todavía no tengo datos para suponer nada.</p>
+            )}
+            {data.supposed.map((s) => (
+              <Supposed key={s.kind} user={user} supposition={s} onChange={reload} />
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
 
-function ManualLesson({ command, reason }: { command: string; reason: string | null }) {
-  const [copied, setCopied] = useState(false);
-  const copy = () =>
-    navigator.clipboard.writeText(command).then(
-      () => setCopied(true),
-      () => setCopied(false),
-    );
+const SHOWN = 5;
+
+function SaidList({ said, onChange }: { said: SaidThought[]; onChange: () => void }) {
+  const [all, setAll] = useState(false);
   return (
     <>
-      <h2>Empieza la clase en tres pasos</h2>
-      <ol className="steps">
-        <li>Abre una terminal en la carpeta de Teachess.</li>
-        <li>
-          Pega este comando:
-          <div className="command">
-            <code>{command}</code>
-            <button type="button" className="button button-small" onClick={copy}>
-              {copied ? "¡Copiado!" : "Copiar"}
-            </button>
-          </div>
-        </li>
-        <li>
-          Deja esta página al lado: el tablero mostrará cada posición que te enseñe. Al mover una
-          pieza se copia tu respuesta para pegarla en la terminal.
-        </li>
-      </ol>
-      {reason && <p className="muted small">{reason}</p>}
+      {(all ? said : said.slice(0, SHOWN)).map((t) => (
+        <Said key={`${t.game_id}-${t.ply}`} thought={t} onChange={onChange} />
+      ))}
+      {said.length > SHOWN && !all && (
+        <button type="button" className="link-button" onClick={() => setAll(true)}>
+          Ver las {said.length}
+        </button>
+      )}
     </>
   );
 }
 
-type BoardMode = "answer" | "analyze";
-
-interface Line {
-  fens: string[]; // positions after each move
-  sans: string[];
-  evals: (MoveEvaluation | null)[];
+function Said({ thought, onChange }: { thought: SaidThought; onChange: () => void }) {
+  const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
+  const [error, setError] = useState<string | null>(null);
+  const { game_id, ply, text, move, opponent } = thought;
+  const remove = () =>
+    api
+      .deleteThought(game_id, ply)
+      .then(onChange)
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+  return (
+    <div className="memory-item">
+      {mode === "edit" ? (
+        <ThoughtForm
+          gameId={game_id}
+          ply={ply}
+          initial={text}
+          label="Guardar"
+          onSaved={() => {
+            setMode("view");
+            onChange();
+          }}
+        >
+          <button type="button" className="link-button" onClick={() => setMode("view")}>
+            Cancelar
+          </button>
+        </ThoughtForm>
+      ) : (
+        <>
+          <p>«{text}»</p>
+          <p className="small">
+            <Link to={`/games/${game_id}?ply=${ply}`}>
+              {move} contra {opponent}
+            </Link>
+          </p>
+          <div className="memory-actions">
+            {mode === "delete" ? (
+              <>
+                <span>¿Lo borro?</span>
+                <button type="button" className="link-button" onClick={remove}>
+                  Sí, borrar
+                </button>
+                <button type="button" className="link-button" onClick={() => setMode("view")}>
+                  No
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="link-button" onClick={() => setMode("edit")}>
+                  Cambiar
+                </button>
+                <button type="button" className="link-button" onClick={() => setMode("delete")}>
+                  Borrar
+                </button>
+              </>
+            )}
+          </div>
+        </>
+      )}
+      {error && <p className="error-text">{error}</p>}
+    </div>
+  );
 }
 
-const EMPTY_LINE: Line = { fens: [], sans: [], evals: [] };
-
-/**
- * The lesson's board: the last position the teacher showed with `show_position` (straight
- * from the tool, never from the model's text). The player can answer by moving a piece, or
- * analyse lines freely with Stockfish without bothering the teacher.
- */
-function BoardPanel({
-  sender,
-  canSend,
-  manual,
+function Supposed({
+  user,
+  supposition,
+  onChange,
 }: {
-  sender: MutableRefObject<TerminalSender | null>;
-  canSend: boolean;
-  manual: boolean; // the lesson runs in the player's own terminal: answers are copied
+  user: string;
+  supposition: Supposition;
+  onChange: () => void;
 }) {
-  const [board, setBoard] = useState<TeacherBoard | null>(null);
-  const [mode, setMode] = useState<BoardMode>("answer");
-  const [line, setLine] = useState<Line>(EMPTY_LINE);
-  const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const request = useRef(0);
-  const shownAt = useRef<string | null>(null);
-  const { status } = useStatus();
-
-  useEffect(() => {
-    let cancelled = false;
-    const load = () =>
-      api
-        .teacherBoard()
-        .then((next) => {
-          if (cancelled) return;
-          if (shownAt.current === (next?.updated_at ?? null)) return;
-          shownAt.current = next?.updated_at ?? null;
-          setBoard(next);
-          setLine(EMPTY_LINE); // a new position from the teacher replaces the local line
-          setSent(null);
-          setError(null);
-        })
-        .catch(() => undefined);
-    load();
-    const timer = window.setInterval(load, BOARD_POLL_MS);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, []);
-
-  const baseFen = board?.fen ?? START_FEN;
-  const currentFen = line.fens[line.fens.length - 1] ?? baseFen;
-  const lastEval = line.evals[line.evals.length - 1] ?? null;
-  const lastSan = line.sans[line.sans.length - 1];
-  const badge =
-    lastEval && lastSan
-      ? {
-          square: new Chess(line.fens[line.fens.length - 2] ?? baseFen).move(lastSan).to,
-          badge: lastEval.badge,
-        }
-      : null;
-  const answering = mode === "answer";
-  const canMove =
-    Boolean(board) && (answering ? (canSend || manual) && line.sans.length === 0 : Boolean(status?.stockfish));
-
-  const arrows: Arrow[] = useMemo(() => {
-    if (line.sans.length) return [];
-    const squares = uciSquares(board?.arrow?.uci);
-    return squares ? [{ startSquare: squares[0], endSquare: squares[1], color: BEST_ARROW }] : [];
-  }, [board, line.sans.length]);
-
-  const reset = () => {
-    request.current += 1;
-    setLine(EMPTY_LINE);
-    setSent(null);
-    setError(null);
-  };
-
-  const onPieceDrop = ({
-    sourceSquare,
-    targetSquare,
-    piece,
-  }: {
-    sourceSquare: string;
-    targetSquare: string | null;
-    piece: { pieceType: string };
-  }): boolean => {
-    if (!canMove || !targetSquare) return false;
-    const chess = new Chess(currentFen);
-    const promotes = piece.pieceType[1] === "P" && /[18]$/.test(targetSquare);
-    let played;
-    try {
-      played = chess.move({ from: sourceSquare, to: targetSquare, promotion: promotes ? "q" : undefined });
-    } catch {
-      return false; // illegal: the piece goes back
-    }
-    const index = line.sans.length;
-    setLine((l) => ({ fens: [...l.fens, chess.fen()], sans: [...l.sans, played.san], evals: [...l.evals, null] }));
-    setError(null);
-    if (answering) {
-      const message = `Mi jugada en el tablero: ${played.san} (posición: ${currentFen})`;
-      const san = played.san;
-      if (manual) {
-        navigator.clipboard.writeText(message).then(
-          () => setSent(san),
-          () => setError(`Copia y pega en la terminal: ${message}`),
-        );
-      } else if (sender.current?.(message)) setSent(san);
-      else setError("La terminal no está conectada: escribe la jugada en ella.");
-      return true;
-    }
-    const id = ++request.current;
+  const { kind, text, evidence, examples, agrees } = supposition;
+  const judge = (value: boolean | null) =>
     api
-      .evaluateMove(currentFen, played.lan)
-      .then((result) => {
-        if (request.current !== id) return;
-        setLine((l) => {
-          const evals = [...l.evals];
-          evals[index] = result;
-          return { ...l, evals };
-        });
-      })
-      .catch((err: unknown) => {
-        if (request.current === id) setError(err instanceof Error ? err.message : String(err));
-      });
-    return true;
-  };
-
-  const undo = () => {
-    request.current += 1;
-    setLine((l) => ({ fens: l.fens.slice(0, -1), sans: l.sans.slice(0, -1), evals: l.evals.slice(0, -1) }));
-    setError(null);
-  };
-
+      .judgeSupposition(user, kind, value)
+      .then(onChange)
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
   return (
-    <div>
-      <div className="card-header">
-        <h2>Tablero de la clase</h2>
-        <div className="tabs" role="tablist" aria-label="Modo del tablero">
-          {(["answer", "analyze"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={mode === m}
-              className={`tab tab-small ${mode === m ? "tab-active" : ""}`}
-              onClick={() => {
-                setMode(m);
-                reset();
-              }}
-            >
-              {m === "answer" ? "Responder" : "Analizar"}
+    <div className={`memory-item ${agrees === false ? "memory-rejected" : ""}`}>
+      <strong>{text}</strong>
+      <p>{evidence}</p>
+      {agrees !== false && <Examples examples={examples} />}
+      <div className="memory-actions">
+        {agrees === null ? (
+          <>
+            <span>¿Es así?</span>
+            <button type="button" className="link-button" onClick={() => judge(true)}>
+              Sí
             </button>
-          ))}
-        </div>
+            <button type="button" className="link-button" onClick={() => judge(false)}>
+              No es eso
+            </button>
+          </>
+        ) : (
+          <>
+            <span>{agrees ? "Me has dicho que sí." : "Descartado: no lo tendré en cuenta."}</span>
+            <button type="button" className="link-button" onClick={() => judge(null)}>
+              Deshacer
+            </button>
+          </>
+        )}
       </div>
-      <div className="board">
-        <Board
-          badge={badge}
-          options={{
-            id: "teacher-board",
-            position: currentFen,
-            boardOrientation: board?.orientation ?? "white",
-            arrows,
-            allowDragging: canMove,
-            allowDrawingArrows: true,
-            canDragPiece: ({ piece }) => piece.pieceType[0] === sideToMove(currentFen),
-            onPieceDrop,
-            animationDurationInMs: 200,
-          }}
-        />
+      {error && <p className="error-text">{error}</p>}
+    </div>
+  );
+}
+
+/** Talking freely needs AI: the player's own Claude Code, opened only when asked for. */
+function LiveLesson() {
+  const [opened, setOpened] = useState(false);
+  return (
+    <section id="clase" className="ruled ruled-strong">
+      <div>
+        <h2>Hablar con el Teacher</h2>
+        <p className="muted">
+          Una clase conversada, con Claude Code y tu suscripción: no gasta créditos de la API. También
+          lee lo que recuerdo de ti.
+        </p>
       </div>
-      <p className="board-caption">
-        {board
-          ? `${board.caption || "Posición de la clase"}${board.arrow && !line.sans.length ? ` · flecha: ${board.arrow.san}` : ""}`
-          : "Aquí aparecerán las posiciones que te enseñe el profesor."}
-      </p>
-      {board && (
-        <div className="board-help small">
-          {answering ? (
-            sent ? (
-              <p>
-                {manual ? (
-                  <>
-                    Tu respuesta, <strong>{sent}</strong>, está copiada: pégala en la terminal.
-                  </>
-                ) : (
-                  <>
-                    Has respondido <strong>{sent}</strong>; el profesor la está mirando.
-                  </>
-                )}{" "}
-                <button type="button" className="link-button" onClick={reset}>
-                  Volver a la posición
-                </button>
-              </p>
-            ) : (
-              <p className="muted">
-                Juegan {sideToMove(baseFen) === "w" ? "blancas" : "negras"}. Mueve una pieza para
-                responder al profesor{canSend || manual ? "" : " (cuando la terminal esté conectada)"}.
-              </p>
-            )
-          ) : (
-            <>
-              <p className="muted">
-                Prueba jugadas de los dos bandos; Stockfish evalúa cada una. El profesor no ve esto.
-              </p>
-              {line.sans.length > 0 && (
-                <>
-                  <p className="mono">{lineText(baseFen, line.sans)}</p>
-                  {lastEval ? (
-                    <p>
-                      <strong>{lastEval.move}</strong>: {lastEval.eval_after}
-                      {lastEval.is_best
-                        ? " · la mejor jugada"
-                        : ` · mejor era ${lastEval.best_move ?? "—"}`}
-                      {lastEval.classification !== "ok" &&
-                        ` · ${CLASS_LABELS[lastEval.classification]} (−${formatNumber(lastEval.win_loss_pct)} %)`}
-                      {lastEval.explanation && <> · {lastEval.explanation.text}</>}
-                    </p>
-                  ) : (
-                    !error && <p className="muted">Stockfish está pensando…</p>
-                  )}
-                  <p>
-                    <button type="button" className="link-button" onClick={undo}>
-                      Deshacer
-                    </button>{" "}
-                    ·{" "}
-                    <button type="button" className="link-button" onClick={reset}>
-                      Volver a la posición de la clase
-                    </button>
-                  </p>
-                </>
-              )}
-              {!status?.stockfish && <p className="muted">Stockfish no está configurado.</p>}
-            </>
-          )}
-          {error && <p className="error-text">{error}</p>}
+      {opened ? (
+        <Suspense fallback={<Loading />}>
+          <ClaudeLesson />
+        </Suspense>
+      ) : (
+        <div>
+          <button type="button" className="button" onClick={() => setOpened(true)}>
+            Abrir la clase con Claude
+          </button>
         </div>
       )}
-    </div>
+    </section>
   );
 }

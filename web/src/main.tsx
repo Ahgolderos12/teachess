@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import { StatusProvider } from "./status";
 import { SyncProvider } from "./sync";
+import { TeacherProvider } from "./teacher";
 import "@fontsource-variable/rethink-sans";
 import "./styles.css";
 
@@ -16,7 +17,9 @@ createRoot(root).render(
     <BrowserRouter>
       <StatusProvider>
         <SyncProvider>
-          <App />
+          <TeacherProvider>
+            <App />
+          </TeacherProvider>
         </SyncProvider>
       </StatusProvider>
     </BrowserRouter>

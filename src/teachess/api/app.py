@@ -29,6 +29,7 @@ from teachess.coach.tools import ToolInputError
 from teachess.config import Effort
 from teachess.db import repository as repo
 from teachess.ingest.models import Platform
+from teachess.memory.models import MAX_THOUGHT
 from teachess.patterns.filters import DAY_BLOCKS, GameFilter
 from teachess.report.builder import load_game_report, load_user_report
 
@@ -95,6 +96,14 @@ class ExerciseAnswer(BaseModel):
     game_id: int
     ply: int = Field(ge=1)
     move: str | None = Field(default=None, max_length=10)  # None: show me the solution
+
+
+class ThoughtRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=MAX_THOUGHT)
+
+
+class VerdictRequest(BaseModel):
+    agrees: bool | None  # None: forget the answer
 
 
 class StatsFilter(BaseModel):
@@ -309,6 +318,53 @@ def create_app(config: ApiConfig) -> FastAPI:
         return _engine_call(
             lambda: backend.answer_exercise(answer.game_id, answer.ply, answer.move)
         )
+
+    # --- the player's memory and the Teacher's prepared answers ---------------------
+
+    @app.put("/api/games/{game_id}/thoughts/{ply}")
+    def save_thought(game_id: int, ply: int, thought: ThoughtRequest) -> dict[str, Any]:
+        return _engine_call(lambda: backend.save_thought(game_id, ply, thought.text))
+
+    @app.delete("/api/games/{game_id}/thoughts/{ply}")
+    def delete_thought(game_id: int, ply: int) -> dict[str, Any]:
+        backend.delete_thought(game_id, ply)
+        return {"deleted": True}
+
+    @app.get("/api/users/{username}/memory")
+    def user_memory(username: str) -> dict[str, Any]:
+        try:
+            return backend.memory(username)
+        except ToolInputError as exc:
+            raise HTTPException(404, str(exc)) from None
+
+    @app.put("/api/users/{username}/suppositions/{kind}")
+    def judge_supposition(username: str, kind: str, verdict: VerdictRequest) -> dict[str, Any]:
+        try:
+            backend.judge_supposition(username, kind, verdict.agrees)
+        except ToolInputError as exc:
+            raise HTTPException(404, str(exc)) from None
+        return {"kind": kind, "agrees": verdict.agrees}
+
+    @app.get("/api/users/{username}/questions")
+    def general_questions(username: str) -> dict[str, Any]:
+        try:
+            return backend.general_questions(username)
+        except ToolInputError as exc:
+            raise HTTPException(404, str(exc)) from None
+
+    @app.get("/api/games/{game_id}/moves/{ply}/questions")
+    def move_questions(game_id: int, ply: int) -> dict[str, Any]:
+        try:
+            return backend.move_questions(game_id, ply)
+        except ToolInputError as exc:
+            raise HTTPException(404, str(exc)) from None
+
+    @app.get("/api/games/{game_id}/moves/{ply}/questions/{question}")
+    def answer_question(game_id: int, ply: int, question: str) -> dict[str, Any]:
+        try:
+            return backend.answer_question(game_id, ply, question)
+        except ToolInputError as exc:
+            raise HTTPException(404, str(exc)) from None
 
     # --- background jobs -----------------------------------------------------------
 

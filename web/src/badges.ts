@@ -25,7 +25,7 @@ export const BADGES: Record<Badge, BadgeInfo> = {
   best: {
     label: "Mejor jugada",
     meaning: "La que elige Stockfish.",
-    color: "#1d5c47",
+    color: "#155443",
     path: "M12 5.2l2 4.5 4.8.5-3.6 3.2 1 4.8-4.2-2.5-4.2 2.5 1-4.8-3.6-3.2 4.8-.5z",
   },
   excellent: {

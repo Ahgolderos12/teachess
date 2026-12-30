@@ -1,15 +1,15 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { api } from "../api";
 import { Alert, Loading, ResultBadge } from "../components/common";
 import { Sparkline } from "../components/charts";
 import { ExerciseCard } from "../components/ExerciseCard";
+import { TeacherBand } from "../components/TeacherBand";
 import { formatDay, formatNumber, openingName, PHASE_LABELS, PHASES } from "../format";
-import { useAsync } from "../hooks";
+import { useDailyExercises } from "../exercises";
 import { useStatus } from "../status";
-import { useSync, useSyncFinished } from "../sync";
-import type { Exercise, Today } from "../types";
+import { useSync } from "../sync";
+import { useTeacher } from "../teacher";
+import type { Today } from "../types";
 
 export function TodayPage() {
   const { status } = useStatus();
@@ -20,50 +20,31 @@ export function TodayPage() {
 }
 
 function PlayerToday({ user, games }: { user: string; games: number }) {
-  const today = useAsync(() => api.today(user), [user]);
-  useSyncFinished(today.reload);
+  const { today, exercise, position, answer, next } = useDailyExercises(user);
   const { running: syncing } = useSync();
-  // Pinned: a sync that changes the list must not swap the board mid-thought.
-  const [exercise, setExercise] = useState<Exercise | null>(null);
-  const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
-
-  const exercises = today.data?.exercises ?? [];
-  const pending = exercises.filter((e) => !answered.has(e.id));
-  const first = pending[0];
-  useEffect(() => {
-    if (!exercise && first) setExercise(first);
-  }, [exercise, first]);
-
+  const { minimized } = useTeacher();
   if (today.error) return <Alert kind="error">{today.error}</Alert>;
   if (!today.data) return <Loading />;
-  const { progress } = today.data;
-  const answeredHere = exercises.length - pending.length;
-  const number =
-    progress.done + answeredHere + (exercise && answered.has(exercise.id) ? 0 : 1);
-  const total = Math.max(number, progress.done + exercises.length);
-  const goNext = () => {
-    const next = pending.find((e) => e.id !== exercise?.id);
-    setExercise(next ?? null);
-    if (!next) today.reload(); // the day is done: fetch how it went
-  };
+  const { progress, focus } = today.data;
 
   return (
     <div className="today">
+      {!minimized && <TeacherBand user={user} focus={focus} pending={exercise !== null} />}
       {exercise ? (
         <ExerciseCard
           key={exercise.id}
           exercise={exercise}
-          position={`Ejercicio ${number} de ${total}`}
-          onAnswered={() => setAnswered((ids) => new Set(ids).add(exercise.id))}
-          onNext={goNext}
+          position={position}
+          onAnswered={answer}
+          onNext={next}
         />
-      ) : progress.done > 0 || answeredHere > 0 ? (
+      ) : progress.done > 0 ? (
         <DayDone progress={progress} />
       ) : (
-        <NoExercises analysed={today.data.focus.games} syncing={syncing} />
+        <NoExercises analysed={focus.games} syncing={syncing} />
       )}
       <div className="today-summary">
-        <Focus focus={today.data.focus} />
+        <Focus focus={focus} />
         <section>
           <h2>Últimas partidas</h2>
           <div>

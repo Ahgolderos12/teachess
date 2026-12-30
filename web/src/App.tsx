@@ -1,29 +1,41 @@
-import { lazy, Suspense } from "react";
-import { Navigate, NavLink, Route, Routes, useParams } from "react-router-dom";
+import type { MouseEvent } from "react";
+import { Navigate, NavLink, Route, Routes, useLocation, useParams } from "react-router-dom";
 
-import { Alert, Loading } from "./components/common";
+import { Alert } from "./components/common";
 import { SyncIndicator } from "./components/SyncIndicator";
+import { CrownIcon, TeacherIcon } from "./components/TeacherIcon";
+import { TeacherDock } from "./components/TeacherPanel";
 import { GamePage } from "./pages/GamePage";
 import { GamesPage } from "./pages/GamesPage";
 import { ImportPage } from "./pages/ImportPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PracticePage } from "./pages/PracticePage";
 import { StatsPage } from "./pages/StatsPage";
+import { TeacherPage } from "./pages/TeacherPage";
 import { TodayPage } from "./pages/TodayPage";
 import { useStatus } from "./status";
-
-// The terminal (xterm.js) is heavy: load the Teacher tab only when it is opened.
-const TeacherPage = lazy(() =>
-  import("./pages/TeacherPage").then((module) => ({ default: module.TeacherPage })),
-);
+import { NARROW, useTeacher } from "./teacher";
 
 export function App() {
   const { status, error } = useStatus();
+  const { panelOpen, open, close } = useTeacher();
+  const { pathname } = useLocation();
+
+  /** On a phone the tab is the Teacher's button: it opens the sheet over any screen. */
+  const onTeacherTab = (event: MouseEvent) => {
+    if (!window.matchMedia(NARROW).matches || pathname === "/teacher") return;
+    event.preventDefault();
+    if (panelOpen) close();
+    else open();
+  };
   return (
-    <div className="app">
+    <div className={`app ${panelOpen ? "teacher-open" : ""} ${/^\/games\/\d+$/.test(pathname) ? "on-game" : ""}`}>
       <header className="sidebar">
         <NavLink to="/" className="brand">
-          Teachess
+          <TeacherIcon />
+          <span>
+            Teach<b>ess</b>
+          </span>
         </NavLink>
         <nav className="nav" aria-label="Principal">
           <NavLink to="/" end>
@@ -31,7 +43,14 @@ export function App() {
           </NavLink>
           <NavLink to="/games">Partidas</NavLink>
           <NavLink to="/stats">Progreso</NavLink>
-          <NavLink to="/teacher">Profesor</NavLink>
+          <NavLink
+            to="/teacher"
+            className={({ isActive }) => (isActive ? "nav-teacher active" : "nav-teacher")}
+            onClick={onTeacherTab}
+          >
+            <CrownIcon />
+            Teacher
+          </NavLink>
         </nav>
         <SyncIndicator />
       </header>
@@ -56,14 +75,7 @@ export function App() {
             <Route path="/import" element={<ImportPage />} />
             <Route path="/games/:id" element={<GamePage />} />
             <Route path="/games/:id/practice" element={<PracticePage />} />
-            <Route
-              path="/teacher"
-              element={
-                <Suspense fallback={<Loading />}>
-                  <TeacherPage />
-                </Suspense>
-              }
-            />
+            <Route path="/teacher" element={<TeacherPage />} />
             <Route path="/stats" element={<StatsPage />} />
             <Route path="/stats/:user" element={<StatsPage />} />
             <Route path="/report" element={<Navigate to="/stats" replace />} />
@@ -72,10 +84,11 @@ export function App() {
           </Routes>
         </main>
         <footer className="footer muted small">
-          Teachess {status?.version ?? ""} · El motor calcula, el coach explica · Tus datos se
+          Teachess {status?.version ?? ""} · El motor calcula, el Teacher explica · Tus datos se
           quedan en este equipo.
         </footer>
       </div>
+      <TeacherDock />
     </div>
   );
 }

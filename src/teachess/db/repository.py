@@ -10,6 +10,7 @@ from typing import Any
 from teachess.db.schema import migrate
 from teachess.engine.models import ANALYSIS_VERSION, ENGINE_LINES, MoveAnalysis, PositionEval
 from teachess.ingest.models import ImportedGame
+from teachess.memory.models import Thought
 from teachess.training.review import Attempt
 
 
@@ -286,6 +287,75 @@ def list_attempts(conn: sqlite3.Connection, username: str) -> list[Attempt]:
         Attempt(r["game_id"], r["ply"], date.fromisoformat(r["day"]), bool(r["solved"]))
         for r in rows
     ]
+
+
+# --- memory of the player ---------------------------------------------------------
+
+
+def set_thought(conn: sqlite3.Connection, game_id: int, ply: int, text: str) -> None:
+    with conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO player_thoughts VALUES (?, ?, ?, ?)",
+            (game_id, ply, text, datetime.now(UTC).isoformat(timespec="seconds")),
+        )
+
+
+def delete_thought(conn: sqlite3.Connection, game_id: int, ply: int) -> None:
+    with conn:
+        conn.execute("DELETE FROM player_thoughts WHERE game_id = ? AND ply = ?", (game_id, ply))
+
+
+def get_thought(conn: sqlite3.Connection, game_id: int, ply: int) -> str | None:
+    row = conn.execute(
+        "SELECT text FROM player_thoughts WHERE game_id = ? AND ply = ?", (game_id, ply)
+    ).fetchone()
+    return row["text"] if row else None
+
+
+def list_thoughts(conn: sqlite3.Connection, username: str) -> list[Thought]:
+    """What the player said about their moves, newest first."""
+    rows = conn.execute(
+        "SELECT t.*, m.san, m.fen_before, g.white, g.black, g.user_color, g.played_at "
+        "FROM player_thoughts t JOIN games g ON g.id = t.game_id "
+        "JOIN move_analysis m ON m.game_id = t.game_id AND m.ply = t.ply "
+        "WHERE g.username = ? ORDER BY t.updated_at DESC, t.game_id DESC, t.ply DESC",
+        (username,),
+    ).fetchall()
+    return [
+        Thought(
+            game_id=r["game_id"],
+            ply=r["ply"],
+            text=r["text"],
+            updated_at=r["updated_at"],
+            san=r["san"],
+            fen_before=r["fen_before"],
+            opponent=r["black"] if r["user_color"] == "white" else r["white"],
+            played_at=r["played_at"],
+        )
+        for r in rows
+    ]
+
+
+def set_verdict(conn: sqlite3.Connection, username: str, kind: str, agrees: bool | None) -> None:
+    """The player's answer to one of the coach's guesses; None forgets it."""
+    with conn:
+        if agrees is None:
+            conn.execute(
+                "DELETE FROM supposition_verdicts WHERE username = ? AND kind = ?",
+                (username, kind),
+            )
+        else:
+            conn.execute(
+                "INSERT OR REPLACE INTO supposition_verdicts VALUES (?, ?, ?, ?)",
+                (username, kind, agrees, datetime.now(UTC).isoformat(timespec="seconds")),
+            )
+
+
+def list_verdicts(conn: sqlite3.Connection, username: str) -> dict[str, bool]:
+    rows = conn.execute(
+        "SELECT kind, agrees FROM supposition_verdicts WHERE username = ?", (username,)
+    ).fetchall()
+    return {r["kind"]: bool(r["agrees"]) for r in rows}
 
 
 # --- persistent engine cache ---------------------------------------------------

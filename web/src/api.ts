@@ -7,15 +7,19 @@ import type {
   GameDetail,
   GameExercises,
   GameRow,
+  GeneralQuestion,
   ImportResult,
   Job,
   MoveEvaluation,
+  MoveQuestions,
   Platform,
+  PlayerMemory,
   PlayerStats,
   PositionEvaluation,
   Status,
   SyncResult,
   SyncStatus,
+  TeacherAnswer,
   TeacherBoard,
   TeacherInfo,
   Today,
@@ -63,6 +67,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const post = <T>(path: string, data: unknown) =>
   request<T>(path, { method: "POST", body: JSON.stringify(data) });
 
+const put = <T>(path: string, data: unknown) =>
+  request<T>(path, { method: "PUT", body: JSON.stringify(data) });
+
 export const api = {
   status: () => request<Status>("/api/status"),
   games: (user?: string) =>
@@ -76,6 +83,22 @@ export const api = {
   diagnosis: (user: string, window = 20) =>
     request<Diagnosis>(`/api/users/${encodeURIComponent(user)}/diagnosis?window=${window}`),
   today: (user: string) => request<Today>(`/api/users/${encodeURIComponent(user)}/today`),
+  memory: (user: string) => request<PlayerMemory>(`/api/users/${encodeURIComponent(user)}/memory`),
+  saveThought: (gameId: number, ply: number, text: string) =>
+    put<{ text: string }>(`/api/games/${gameId}/thoughts/${ply}`, { text }),
+  deleteThought: (gameId: number, ply: number) =>
+    request<{ deleted: boolean }>(`/api/games/${gameId}/thoughts/${ply}`, { method: "DELETE" }),
+  /** `agrees` null: forget what the player answered. */
+  judgeSupposition: (user: string, kind: string, agrees: boolean | null) =>
+    put<unknown>(`/api/users/${encodeURIComponent(user)}/suppositions/${kind}`, { agrees }),
+  generalQuestions: (user: string) =>
+    request<{ questions: GeneralQuestion[] }>(
+      `/api/users/${encodeURIComponent(user)}/questions`,
+    ).then((r) => r.questions),
+  moveQuestions: (gameId: number, ply: number) =>
+    request<MoveQuestions>(`/api/games/${gameId}/moves/${ply}/questions`),
+  answerQuestion: (gameId: number, ply: number, question: string) =>
+    request<TeacherAnswer>(`/api/games/${gameId}/moves/${ply}/questions/${question}`),
   sync: () => request<SyncStatus>("/api/sync"),
   teacher: () => request<TeacherInfo>("/api/teacher"),
   teacherBoard: () =>

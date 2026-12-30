@@ -27,6 +27,7 @@ DEPTH_NOTE = (
 )
 Level = Literal["inaccuracy", "mistake", "blunder"]
 Color = Literal["white", "black"]
+MAX_SAID = 30  # latest things the player said, enough for a lesson
 T = TypeVar("T")
 
 
@@ -104,6 +105,35 @@ def build_server(backend: CoachBackend) -> MCPServer:
     )
     def get_player_diagnosis(window: int = 20, user: str | None = None) -> dict[str, Any]:
         return _call(lambda: backend.diagnosis(user, window))
+
+    @server.tool(
+        description=(
+            "Lo que se recuerda del jugador, en tres niveles que no hay que mezclar: `said` (lo "
+            "que ha dicho él que pensaba en sus jugadas), `measured` (lo que mide el análisis) y "
+            "`supposed` (suposiciones; `agrees` dice si el jugador las ha confirmado). user: "
+            "jugador (por defecto, el de las partidas más recientes)."
+        )
+    )
+    def get_player_memory(user: str | None = None) -> dict[str, Any]:
+        def run() -> dict[str, Any]:
+            memory = backend.memory(user)
+            # A guess the player rejected must not come back in a lesson.
+            kept = [s for s in memory["supposed"] if s["agrees"] is not False]
+            return {**memory, "said": memory["said"][:MAX_SAID], "supposed": kept}
+
+        return _call(run)
+
+    @server.tool(
+        description=(
+            "Apunta en la memoria lo que el jugador dice que pensaba en una jugada suya de una "
+            "partida analizada. Solo sus palabras, sin tu interpretación. El jugador lo ve en la "
+            "página Teacher y puede cambiarlo o borrarlo."
+        )
+    )
+    def save_player_thought(
+        game_id: int, move_number: int, color: Color, text: str
+    ) -> dict[str, Any]:
+        return _call(lambda: backend.add_thought(game_id, move_number, color, text))
 
     @server.prompt(
         name="teacher",

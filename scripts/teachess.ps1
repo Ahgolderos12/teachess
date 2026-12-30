@@ -1,11 +1,35 @@
 # Opens Teachess (used by the Windows shortcuts): starts the server, or just the browser if it
-# is already running. A server started before the last code change is restarted first.
+# is already running. It first updates itself: downloads the current branch (only if that needs no
+# merge) and rebuilds the web when its source changed. A server started before the last code
+# change is restarted.
 param([int]$Port = 8000, [switch]$NoBrowser)
 
 $project = Split-Path $PSScriptRoot -Parent
 Set-Location $project
 
 function Get-Process32([int]$Id) { Get-CimInstance Win32_Process -Filter "ProcessId=$Id" }
+
+# --- update: without a connection or with local changes in the way, it opens what is there ---
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    $env:GIT_TERMINAL_PROMPT = '0'
+    git pull --ff-only --quiet
+    if ($LASTEXITCODE) { Write-Host 'No se ha podido buscar una version nueva; abro la que hay.' }
+}
+$sources = @(Get-ChildItem "$project\web\src", "$project\web\public" -Recurse -File) + @(Get-Item "$project\web\index.html", "$project\web\package-lock.json")
+$newest = ($sources | Measure-Object LastWriteTime -Maximum).Maximum
+$built = Get-Item "$project\web\dist\index.html" -ErrorAction SilentlyContinue
+if ((-not $built -or $built.LastWriteTime -lt $newest) -and (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
+    Write-Host 'Preparando la version nueva de la web...'
+    Push-Location "$project\web"
+    $modules = Get-Item 'node_modules\.package-lock.json' -Force -ErrorAction SilentlyContinue
+    if (-not $modules -or $modules.LastWriteTime -lt (Get-Item 'package-lock.json').LastWriteTime) { npm.cmd ci }
+    npm.cmd run build
+    if ($LASTEXITCODE) { Write-Host 'La web no se ha podido preparar; abro la anterior.' }
+    Pop-Location
+}
+
+# The desktop shortcut takes its icon from data\teachess.ico.
+Copy-Item "$project\scripts\teachess.ico" "$project\data\teachess.ico" -ErrorAction SilentlyContinue
 
 $listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($listener) {
