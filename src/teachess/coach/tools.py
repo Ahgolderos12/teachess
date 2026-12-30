@@ -222,7 +222,7 @@ class GameTools:
             "win_loss_pct": round(m.win_loss, 1),
             "cp_loss": m.cp_loss,
             "classification": m.classification,
-            "explanation": explanation.to_dict() if explanation else None,
+            "explanation": explanation.to_dict(marks=False) if explanation else None,
             "phase": m.phase,
             "engine_line": best_line_san(m, MAX_LINE_PLIES),
             "clock_seconds": m.clock_seconds,
@@ -254,7 +254,8 @@ class EngineTools:
             "depth": evaluation.depth,
         }
 
-    def evaluate_move(self, fen: str, move_text: str) -> dict[str, Any]:
+    def evaluate_move(self, fen: str, move_text: str, *, marks: bool = False) -> dict[str, Any]:
+        """`marks` adds what the web draws on the board, which is only noise for the LLM."""
         board = _parse_fen(fen)
         if board.is_game_over():
             raise ToolInputError("La partida ya ha terminado en esa posición.")
@@ -280,7 +281,7 @@ class EngineTools:
             "cp_loss": 0 if played_best else cp_loss(before, after, mover_color),
             "classification": classify(drop),
             "badge": move_badge(board_before, move, before, after, drop),
-            "explanation": explanation.to_dict() if explanation else None,
+            "explanation": explanation.to_dict(marks=marks) if explanation else None,
             "fen_after": board.fen(),
             "best_reply_line": line_san(board.fen(), after.pv, MAX_LINE_PLIES),
             "depth": after.depth,

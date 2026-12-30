@@ -77,6 +77,7 @@ def test_evaluate_move_answers_what_if(toolbox: CoachToolbox) -> None:
     assert bad["classification"] == "blunder"
     assert bad["eval_after"] == "#1"
     assert bad["best_reply_line"] == "4. Qxf7#"
+    assert "marks" not in bad["explanation"]  # drawing data is only for the web
     best = call(toolbox, "evaluate_move", fen=FEN_BEFORE_NF6, move="g7g6")  # UCI also works
     assert (best["move"], best["is_best"], best["win_loss_pct"]) == ("g6", True, 0.0)
 

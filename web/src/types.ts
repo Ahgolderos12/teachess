@@ -76,6 +76,36 @@ export interface Explanation {
   line: string;
   moves: number | null;
   reveals_best: boolean; // the text names the best move
+  marks: ExplanationMarks | null; // what to draw to show it
+}
+
+/** Arrows and squares that show an explanation on the board (src/teachess/engine/lines.py). */
+export interface ExplanationMarks {
+  /** Board they belong to: before the move, right after it, or further along the line. */
+  position: "before" | "after" | "line";
+  fen: string; // that board
+  arrows: MarkArrow[];
+  squares: MarkSquare[];
+}
+
+export interface MarkArrow {
+  from: string;
+  to: string;
+  /** `attack` starts where the piece stands after the `reply` or `best` arrow, if there is one. */
+  role: "reply" | "best" | "attack" | "pin";
+}
+
+export interface MarkSquare {
+  square: string;
+  role:
+    | "attacker"
+    | "target"
+    | "pinned"
+    | "defender"
+    | "king"
+    | "weak_pawn"
+    | "passed_pawn"
+    | "outpost";
 }
 
 export interface MoveAnalysis {

@@ -123,7 +123,7 @@ class CoachBackend:
         evaluation = None
         if move is not None:
             with self.engine_tools(game_id) as tools:
-                evaluation = tools.evaluate_move(target.fen_before, move)
+                evaluation = tools.evaluate_move(target.fen_before, move, marks=True)
         solved = evaluation is not None and evaluation["classification"] == "ok"
         attempt = Attempt(game_id, ply, date.today(), solved)
         with self.connection() as conn:

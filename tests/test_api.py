@@ -245,7 +245,11 @@ def test_exercise_answers_are_remembered(client: TestClient) -> None:
 
     wrong = ok(client.post("/api/exercises/answers", json={**target, "move": "Nf6"}))
     assert wrong["solved"] is False and wrong["counted"] is True and wrong["next_review"]
-    assert wrong["evaluation"]["explanation"]["reason"] == "allows_mate"
+    explanation = wrong["evaluation"]["explanation"]
+    assert explanation["reason"] == "allows_mate"
+    assert explanation["marks"]["position"] == "after"
+    assert explanation["marks"]["arrows"] == [{"from": "h5", "to": "f7", "role": "reply"}]
+    assert explanation["marks"]["squares"] == [{"square": "e8", "role": "king"}]
     # Trying again the same day is allowed, but the failure stays.
     right = ok(client.post("/api/exercises/answers", json={**target, "move": "g6"}))
     assert right["solved"] is True and right["counted"] is False

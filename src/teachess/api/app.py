@@ -423,7 +423,7 @@ def create_app(config: ApiConfig) -> FastAPI:
     def evaluate_move(request: MoveRequest) -> dict[str, Any]:
         return _engine_call(
             lambda: _with_engine(
-                request.game_id, lambda t: t.evaluate_move(request.fen, request.move)
+                request.game_id, lambda t: t.evaluate_move(request.fen, request.move, marks=True)
             )
         )
 
