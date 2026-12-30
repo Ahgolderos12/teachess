@@ -4,7 +4,7 @@ import hashlib
 import io
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import chess.pgn
@@ -62,6 +62,25 @@ def pgn_date(game: chess.pgn.Game) -> str | None:
     return date.replace(".", "-")
 
 
+def pgn_played_at(game: chess.pgn.Game) -> str | None:
+    """When the game was played: with its time if the PGN gives it in UTC, else only the day.
+
+    The end is preferred to the start, like the date Chess.com gives for downloaded games.
+    """
+    headers = game.headers
+    end_time = headers.get("EndTime", "").removesuffix(" GMT+0000")
+    for day, time in (
+        (headers.get("EndDate") or headers.get("UTCDate") or headers.get("Date", ""), end_time),
+        (headers.get("UTCDate", ""), headers.get("UTCTime", "")),
+    ):
+        try:
+            moment = datetime.strptime(f"{day} {time}", "%Y.%m.%d %H:%M:%S")
+        except ValueError:  # missing, partial or in another time zone
+            continue
+        return moment.replace(tzinfo=UTC).isoformat(timespec="seconds")
+    return pgn_date(game)
+
+
 def same_game(a: ImportedGame, b: ImportedGame) -> bool:
     """Whether two imports are the same game: players, moves and (if both known) date."""
     names = [(g.white.casefold(), g.black.casefold()) for g in (a, b)]
@@ -113,7 +132,7 @@ def load_pgn_text(
                 black=game.headers.get("Black", "?"),
                 result=game.headers.get("Result", "*"),
                 time_control=game.headers.get("TimeControl"),
-                played_at=pgn_date(game),
+                played_at=pgn_played_at(game),
                 url=None,
                 pgn=pgn,
             )

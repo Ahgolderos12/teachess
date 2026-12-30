@@ -171,7 +171,7 @@ def estimate_pre_game_ratings(facts: list[GameFacts]) -> list[GameFacts]:
     for time_class in {f.time_class for f in chesscom}:
         games = sorted(
             (f for f in chesscom if f.time_class == time_class),
-            key=lambda f: (f.stored.game.played_at or "", f.game_id),
+            key=lambda f: (f.stored.sort_date, f.game_id),
         )
         k = _k_factor(games)
         previous: int | None = None
