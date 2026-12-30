@@ -1940,6 +1940,10 @@ textarea {
   }
 }
 
+.board-reason {
+  margin: 8px 0 0;
+}
+
 .board-views {
   display: flex;
   flex-wrap: wrap;

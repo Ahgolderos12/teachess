@@ -5,11 +5,11 @@ import { MoveBadge } from "./MoveBadge";
 export function BoardViews({
   shown,
   onChange,
-  hideBest = false,
+  bestTitle = "Señala en el tablero la mejor jugada",
 }: {
   shown: Shown | null; // null: no judged move on the board
   onChange: (view: View) => void;
-  hideBest?: boolean; // it would give an exercise away
+  bestTitle?: string;
 }) {
   const toggle = (view: View) => () => onChange(shown?.view === view ? "game" : view);
   return (
@@ -28,25 +28,23 @@ export function BoardViews({
       >
         ¿Por qué?
       </button>
-      {!hideBest && (
-        <button
-          type="button"
-          className="button button-small button-secondary view-button"
-          aria-pressed={shown?.view === "best"}
-          disabled={!shown?.canBest}
-          onClick={toggle("best")}
-          title={
-            shown?.canBest
-              ? "Señala en el tablero la mejor jugada"
-              : shown
-                ? "Esta jugada ya es la mejor"
-                : "Elige una jugada para ver cuál era la mejor"
-          }
-        >
-          <MoveBadge badge="best" size={18} />
-          Mejor
-        </button>
-      )}
+      <button
+        type="button"
+        className="button button-small button-secondary view-button"
+        aria-pressed={shown?.view === "best"}
+        disabled={!shown?.canBest}
+        onClick={toggle("best")}
+        title={
+          shown?.canBest
+            ? bestTitle
+            : shown
+              ? "Esta jugada ya es la mejor"
+              : "Elige una jugada para ver cuál era la mejor"
+        }
+      >
+        <MoveBadge badge="best" size={18} />
+        Mejor
+      </button>
     </>
   );
 }

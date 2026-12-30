@@ -57,8 +57,22 @@ export function ExerciseCard({
   const result = attempt?.result ?? null;
   const solved = result !== null && (result.is_best || result.classification === "ok");
   const finished = solved || solutionShown;
-  const canMove = Boolean(status?.stockfish) && !thinking && !attempt && !solutionShown;
   const turn = sideToMove(exercise.fen);
+
+  // The board explains the answer just given or, before and after it, the mistake of the game.
+  const shown = useMemo(() => {
+    if (attempt && !solved) {
+      if (!attempt.result) return null;
+      const tried = triedMove(exercise.fen, attempt.san, attempt.result);
+      // A reason that names the best move waits for the solution, like in the text.
+      const explanation = tried.explanation?.reveals_best ? null : tried.explanation;
+      return showMove({ ...tried, explanation }, view ?? firstView(explanation));
+    }
+    return showMove(gameMistake(exercise), view ?? (solutionShown ? "best" : "game"));
+  }, [exercise, attempt, solved, solutionShown, view]);
+  const explaining = shown !== null && shown.view !== "game";
+  const canMove =
+    Boolean(status?.stockfish) && !thinking && !attempt && !solutionShown && !explaining;
 
   const reset = () => {
     request.current += 1;
@@ -69,18 +83,35 @@ export function ExerciseCard({
     setError(null);
   };
 
+  const startSolving = () => {
+    setView(null); // back to the position to solve
+    setThinking(false);
+  };
+
   const remember = (answer: ExerciseAnswer) => {
     setNextReview(answer.next_review);
     onAnswered(answer);
   };
 
-  const showSolution = () => {
+  const showSolution = (first: View = "best") => {
     reset();
+    setView(first);
+    setThinking(false);
     setSolutionShown(true);
     api
       .answerExercise(exercise.game_id, exercise.ply, null)
       .then(remember)
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+  };
+
+  /** Before solving, a view that gives the best move away counts as seeing the solution. */
+  const changeView = (next: View) => {
+    const reveals = next === "best" || (next === "why" && !attempt && exercise.explanation?.reveals_best);
+    if (!finished && reveals) showSolution(next);
+    else {
+      setSelected(null);
+      setView(next);
+    }
   };
 
   /** Plays the move and asks Stockfish; false if it is illegal. */
@@ -119,29 +150,18 @@ export function ExerciseCard({
     else if (selected && !play(selected, square)) setSelected(null);
   };
 
-  // Once finished the board explains the mistake of the game; before, only the answer just given.
-  const shown = useMemo(() => {
-    if (finished) return showMove(gameMistake(exercise), view ?? (solutionShown ? "best" : "game"));
-    if (!attempt?.result) return null;
-    const tried = triedMove(exercise.fen, attempt.san, attempt.result);
-    // The best move stays secret while there is something to solve.
-    const explanation = tried.explanation?.reveals_best ? null : tried.explanation;
-    return showMove({ ...tried, explanation }, view ?? firstView(explanation));
-  }, [exercise, attempt, finished, solutionShown, view]);
-  const explaining = shown !== null && shown.view !== "game";
-
   const squareStyles = useMemo(() => {
-    if (shown) return shown.squareStyles;
+    if (explaining) return shown.squareStyles;
     if (!selected) return {};
     const moves = new Chess(exercise.fen).moves({ verbose: true }).filter((m) => m.from === selected);
     return { [selected]: SELECTED, ...Object.fromEntries(moves.map((m) => [m.to, TARGET])) };
-  }, [exercise.fen, selected, shown]);
+  }, [exercise.fen, selected, explaining, shown]);
 
   const arrows = useMemo<Arrow[]>(() => {
-    if (!thinking) return shown?.arrows ?? [];
+    if (!thinking || explaining) return shown?.arrows ?? [];
     const played = uciSquares(exercise.played_uci);
     return played ? [{ startSquare: played[0], endSquare: played[1], color: PLAYED_ARROW }] : [];
-  }, [exercise.played_uci, thinking, shown]);
+  }, [exercise.played_uci, thinking, explaining, shown]);
 
   // The badge judges the answer, so it leaves with the board of the answer.
   const badgeFits = finished ? !explaining : shown?.position !== "line";
@@ -165,16 +185,23 @@ export function ExerciseCard({
             animationDurationInMs: 180,
           }}
         />
-        {shown && (finished || shown.canWhy) && (
-          <div className="board-views">
-            <BoardViews shown={shown} onChange={setView} hideBest={!finished} />
-            {shown.view === "why" && shown.position !== "before" && (finished || shown.path) && (
-              <span className="muted">
-                En el tablero, tras{" "}
-                <Moves text={shown.path || exercise.played_san} color={exercise.color} />
-              </span>
-            )}
-          </div>
+        <div className="board-views">
+          <BoardViews
+            shown={shown}
+            onChange={changeView}
+            bestTitle={finished ? undefined : "Enseña la mejor jugada y da el ejercicio por visto"}
+          />
+          {shown?.view === "why" && shown.position !== "before" && (!attempt || solved || shown.path) && (
+            <span className="muted">
+              En el tablero, tras{" "}
+              <Moves text={shown.path || exercise.played_san} color={exercise.color} />
+            </span>
+          )}
+        </div>
+        {!finished && !attempt && shown?.view === "why" && exercise.explanation && (
+          <p className="board-reason">
+            <ExplanationText explanation={exercise.explanation} mover={exercise.color} />
+          </p>
         )}
       </div>
       <div className="exercise-text">
@@ -195,11 +222,11 @@ export function ExerciseCard({
               label="Guardar y buscar la jugada"
               onSaved={(text) => {
                 setThought(text);
-                setThinking(false);
+                startSolving();
                 onThought?.(text);
               }}
             >
-              <button type="button" className="link-button" onClick={() => setThinking(false)}>
+              <button type="button" className="link-button" onClick={startSolving}>
                 Pasar a la jugada
               </button>
             </ThoughtForm>
@@ -253,7 +280,7 @@ export function ExerciseCard({
                   <button
                     type="button"
                     className={`button ${result ? "button-secondary" : ""}`}
-                    onClick={showSolution}
+                    onClick={() => showSolution()}
                   >
                     Ver la solución
                   </button>
