@@ -135,6 +135,10 @@ code,
   width: auto;
 }
 
+.brand .teacher-icon {
+  height: 1.3em;
+}
+
 .icon-light {
   fill: #fff;
 }
@@ -712,6 +716,35 @@ textarea {
   letter-spacing: 0.03em;
   color: var(--muted);
   font-weight: 600;
+}
+
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.sort-button path {
+  fill: currentColor;
+  opacity: 0.3;
+}
+
+.sort-button path.sort-on {
+  opacity: 1;
+}
+
+.table th[aria-sort],
+.sort-button:hover {
+  color: var(--accent);
 }
 
 .table tbody tr:last-child td {
@@ -1964,56 +1997,435 @@ textarea {
   min-width: 0;
 }
 
-.game-rows {
-  margin-top: 20px;
+.choice-count {
+  margin-left: 4px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
-.game-row {
+.games-page {
+  container: games / inline-size;
+}
+
+.badged-board {
+  position: relative;
+  align-self: start;
+}
+
+.badged-board > span {
+  position: absolute;
   display: flex;
-  flex-wrap: wrap;
+}
+
+.badged-board .move-badge {
+  width: 100%;
+  height: auto;
+}
+
+/* A game to review, in the green of the story of a game, next to the recent form. */
+.games-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin-bottom: 24px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.games-form-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.featured-game {
+  display: grid;
+  grid-template-columns: minmax(0, 190px) minmax(0, 1fr);
+  gap: 20px;
   align-items: center;
-  gap: 6px 24px;
-  padding: 12px 0;
-  border-top: 1px solid var(--border);
+  padding: 20px;
+  background: var(--accent);
+  color: #fff;
+  text-decoration: none;
+}
+
+.featured-game:hover {
+  background: var(--accent-strong);
+}
+
+.featured-game:focus-visible {
+  outline-color: var(--highlight);
+  outline-offset: -4px;
+}
+
+.featured-game .badged-board {
+  align-self: center;
+}
+
+.featured-game-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.featured-game-text strong {
+  font-size: 1.45rem;
+  line-height: 1.15;
+}
+
+.featured-game-why {
+  text-wrap: pretty;
+}
+
+.form-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 22px;
+}
+
+.form-chart h2 {
+  margin: 0;
+  font-size: 1.45rem;
+}
+
+.form-bars {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 150px;
+}
+
+.form-average {
+  position: absolute;
+  inset: calc((100% - 22px) / 2 - 1px) 0 auto;
+  height: 3px;
+  background: var(--highlight);
+}
+
+.form-game {
+  position: relative; /* over the line of the average */
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 4px;
   color: var(--text);
   text-decoration: none;
 }
 
-.game-row:hover {
+.form-game-pointed {
+  background: #d3e2d0;
+}
+
+.form-plot {
+  position: relative;
+  flex: 1;
+  width: 100%;
+}
+
+.form-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(50% + 2px);
+  width: min(60%, 16px);
+  min-height: 3px;
+  transform: translateX(-50%);
+  border-radius: 4px 4px 0 0;
+}
+
+.form-bar-down {
+  top: calc(50% + 2px);
+  bottom: auto;
+  border-radius: 0 0 4px 4px;
+}
+
+.form-letter {
+  height: 22px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.form-caption {
+  min-height: 2.9em; /* two lines: the chart does not move when pointing at it */
+  margin: 0;
+  font-size: 0.94rem;
+}
+
+.game-group {
+  margin-top: 28px;
+}
+
+.game-group > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 10px;
+}
+
+.game-group h2 {
+  margin: 0;
+}
+
+.game-group .record-bar {
+  width: min(100%, 300px);
+}
+
+.game-card {
+  position: relative;
+  display: grid;
+  grid-template:
+    "board head curve figures" auto
+    "board moment curve figures" 1fr
+    "board moment curve badges" auto / 132px minmax(0, 1fr) minmax(0, 210px) 190px;
+  gap: 4px 22px;
+  margin-bottom: 10px;
+  padding: 12px 18px 12px 12px;
+  border-radius: 12px;
   background: var(--surface-2);
 }
 
-.game-row .result {
-  flex: 0 0 76px;
-  font-size: 1rem;
-  font-weight: 700;
+.game-card:hover {
+  background: var(--accent-soft);
 }
 
-.game-row-name {
-  flex: 3 1 190px;
-  min-width: 0;
+.game-card:hover h3 a {
+  text-decoration: underline;
+}
+
+.game-card .badged-board {
+  grid-area: board;
+}
+
+.game-card-head {
+  grid-area: head;
+}
+
+.game-card h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 2px 0;
+  font-size: 1.25rem;
   overflow-wrap: anywhere;
 }
 
-.game-row-name strong {
+.game-card h3 a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* The whole card opens the game. */
+.game-card h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+
+.game-card h3 a:focus-visible {
+  outline: 0;
+}
+
+.game-card h3 a:focus-visible::after {
+  outline: 2px solid var(--accent);
+}
+
+.game-card p {
+  margin: 0;
+}
+
+.outcome {
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: var(--draw);
+  color: #fff;
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.outcome-win {
+  background: var(--win);
+}
+
+.outcome-loss {
+  background: var(--loss);
+}
+
+.game-card-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+
+.game-card-moment {
+  grid-area: moment;
+  margin-top: 4px;
+  text-wrap: pretty;
+}
+
+.game-card-curve {
+  grid-area: curve;
+  position: relative;
+  align-self: center;
+  height: 96px;
+  background: var(--surface);
+}
+
+.game-card-curve svg {
   display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.game-card-curve path {
+  fill: none;
+}
+
+.game-card-curve .win-chart-area {
+  fill: #bfd8c5;
+}
+
+.game-card-curve .win-chart-line {
+  stroke-width: 2;
+}
+
+.game-card-curve > span {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+
+.game-card-figures {
+  grid-area: figures;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-card-figures dt {
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.game-card-figures dd {
+  margin: 0;
+}
+
+.game-card-figures strong {
   font-size: 1.12rem;
 }
 
-.game-row .sparkline {
-  flex: 1 1 100px;
-  min-width: 0;
-  height: 40px;
+.game-card-figures :is(.duel-own, .duel-rival) {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 6px 0 0 6px;
+  font-size: 1.12rem;
+  font-weight: 700;
 }
 
-.game-row-pair {
-  flex: 0 0 104px;
+.game-card-figures .duel-rival {
+  border-radius: 0 6px 6px 0;
+}
+
+.game-card-badges {
+  grid-area: badges;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 700;
 }
 
-.game-row-elo {
-  flex-basis: 132px;
+.game-card-badges li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+@container games (max-width: 920px) {
+  .games-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-bars {
+    min-height: 130px;
+  }
+
+  .game-card {
+    grid-template:
+      "board head figures" auto
+      "board moment curve" 1fr
+      "board badges curve" auto / 132px minmax(0, 1fr) 190px;
+  }
+
+  .game-card-curve {
+    align-self: end;
+    height: 64px;
+  }
+}
+
+@container games (max-width: 600px) {
+  .featured-game {
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+    padding: 14px;
+  }
+
+  .featured-game .badged-board {
+    align-self: start;
+  }
+
+  .featured-game-text strong,
+  .form-chart h2 {
+    font-size: 1.25rem;
+  }
+
+  .form-chart {
+    padding: 14px;
+  }
+
+  .game-card {
+    grid-template:
+      "board head" auto
+      "board figures" 1fr
+      "moment moment" auto
+      "curve curve" auto
+      "badges badges" auto / 116px minmax(0, 1fr);
+    gap: 8px 14px;
+    padding: 12px;
+  }
+
+  .game-card-figures {
+    justify-content: flex-start;
+    gap: 20px;
+  }
+
+  .game-card-curve {
+    height: 44px;
+  }
+
+  .game-card-badges {
+    align-items: center;
+  }
+}
+
+.games-more {
+  display: flex;
+  margin: 20px auto 0;
 }
 
 .rating-change {
@@ -2034,12 +2446,6 @@ textarea {
 
 .rating-down {
   color: var(--loss);
-}
-
-.game-row-end {
-  flex: 0 1 160px;
-  display: flex;
-  flex-direction: column;
 }
 
 /* --- game page ------------------------------------------------------------------------ */
@@ -2818,8 +3224,33 @@ textarea {
     max-width: none;
   }
 
+  .opening-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .opening-tools input {
+    grid-column: 1 / -1;
+  }
+
+  .sort-button {
+    min-height: 44px;
+  }
+
   .list-tools-label {
     display: none; /* the select keeps its name for screen readers */
+  }
+
+  .game-filters {
+    flex-wrap: nowrap;
+    margin: 0 -1rem;
+    padding: 0 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .game-filters .choice {
+    flex: none;
   }
 
   .main {
@@ -3635,23 +4066,83 @@ button.story-moment:focus-visible {
 }
 
 .openings {
+  container: games / inline-size; /* same steps as the games list */
+}
+
+.opening-tools {
+  align-items: flex-end;
+}
+
+.opening-choose {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 2px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.opening-choose select {
+  width: 100%;
+  font-size: 1rem;
+}
+
+.openings-table {
+  margin-top: 24px;
+}
+
+.repertoire {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repertoire button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.repertoire button:hover .repertoire-name {
+  text-decoration: underline;
+}
+
+.repertoire-name {
+  font-weight: 600;
+}
+
+.repertoire-figure {
+  font-variant-numeric: tabular-nums;
+}
+
+.repertoire-bar {
+  grid-area: 2 / 1 / auto / -1;
 }
 
 .opening-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  gap: 12px;
 }
 
 .opening-card {
   display: grid;
-  grid-template-columns: minmax(110px, 190px) minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 10px 16px;
   align-items: start;
-  padding: 14px;
+  padding: 12px;
   border-radius: 12px;
   background: var(--surface-2);
 }
@@ -3672,33 +4163,93 @@ button.story-moment:focus-visible {
 
 .opening-card h3 {
   font-size: 1.2rem;
+  line-height: 1.2;
+}
+
+.opening-card h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.opening-card h3 a:hover {
+  text-decoration: underline;
+}
+
+.opening-figures {
+  display: flex;
+  gap: 24px;
+  margin: 0;
+}
+
+.opening-figures dt {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.opening-figures dd {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.15;
 }
 
 .opening-games {
+  grid-column: 1 / -1;
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  margin: 4px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .opening-games a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 0 10px;
-  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
   background: var(--surface);
-  color: var(--text);
-  font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
 }
 
 .opening-games a:hover {
   background: var(--accent-soft);
+}
+
+.last-win {
+  color: var(--win);
+}
+
+.last-draw {
+  color: var(--draw);
+}
+
+.last-loss {
+  color: var(--loss);
+}
+
+.openings-table :is(th, td):first-child {
+  position: sticky; /* the name stays in sight when the figures scroll on a phone */
+  left: 0;
+  background: var(--surface);
+}
+
+.openings-table td a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.openings-table td a:hover {
+  text-decoration: underline;
+}
+
+@container games (max-width: 600px) {
+  .opening-card {
+    grid-template-columns: 116px minmax(0, 1fr);
+  }
 }
 
 .outcome-dot {
@@ -3725,7 +4276,8 @@ button.story-moment:focus-visible {
   .critical-chip,
   .badge-count,
   .opening-games a {
-    min-height: 44px;
+    width: 44px;
+    height: 44px;
   }
 }
 

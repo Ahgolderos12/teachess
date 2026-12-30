@@ -124,6 +124,7 @@ def test_parsing_helpers() -> None:
     )
     assert parse_termination("bob won by resignation", board) == "resignation"
     assert opening_family("Sicilian Defense Alapin Variation 2...d5") == "Sicilian Defense"
+    assert opening_family("Sicilian Defense: Alapin Variation") == "Sicilian Defense"
     assert opening_family("Kings Pawn Opening 2.Nf3") == "Kings Pawn Opening"
     assert opening_family("Ruy Lopez 3...a6") == "Ruy Lopez"
     assert opening_family(None) is None

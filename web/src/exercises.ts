@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 
-import { api } from "./api";
-import { useAsync } from "./hooks";
+import { useSection } from "./sections";
 import { useSyncFinished } from "./sync";
 import type { Exercise } from "./types";
 
 /** The exercises of the day, one at a time. Shared by Hoy and the Teacher's lesson. */
 export function useDailyExercises(user: string) {
-  const today = useAsync(() => api.today(user), [user]);
+  const today = useSection("today", user);
   useSyncFinished(today.reload);
   // Pinned: a sync that changes the list must not swap the board mid-thought.
   const [exercise, setExercise] = useState<Exercise | null>(null);

@@ -65,6 +65,7 @@ class GameFacts:
     # Ratings before the game (Chess.com ones are estimated, see estimate_pre_game_ratings).
     user_elo_before: int | None = None
     opponent_elo_before: int | None = None
+    final_fen: str = chess.STARTING_FEN
 
     @property
     def game_id(self) -> int:
@@ -142,6 +143,7 @@ def build_game_facts(stored: StoredGame, moves: list[MoveAnalysis] | None) -> Ga
         win_curve=curve,
         user_elo_before=user_elo if pre_game_in_pgn else None,
         opponent_elo_before=opponent_elo if pre_game_in_pgn else None,
+        final_fen=final_board.fen(),
     )
 
 
@@ -269,10 +271,13 @@ def parse_termination(text: str, final_board: chess.Board) -> Termination:
 
 
 def opening_family(name: str | None) -> str | None:
-    """'Sicilian Defense Alapin Variation 2...d5' -> 'Sicilian Defense'."""
+    """'Sicilian Defense Alapin Variation 2...d5' -> 'Sicilian Defense'.
+
+    Lichess writes the variation after a colon: 'Sicilian Defense: Alapin Variation'.
+    """
     if not name:
         return None
-    words = name.split()
+    words = name.split(":")[0].split()
     for index, word in enumerate(words):
         if word in _OPENING_KEYWORDS:
             return " ".join(words[: index + 1])
@@ -296,7 +301,7 @@ def _user_moves(
         result.append(
             UserMove(
                 move=m,
-                move_number=chess.Board(m.fen_before).fullmove_number,
+                move_number=int(m.fen_before.rsplit(" ", 1)[1]),
                 win_after=_user_win(m, user_color),
                 seconds_spent=spent,
             )

@@ -28,7 +28,7 @@ def game_story(
 
     `before` and `after` tell how the game got to its moment and what came of it.
     """
-    moment = _key_moment(facts, moves)
+    moment = key_moment(facts, moves)
     return {
         "text": f"{_moment_text(facts, moment) if moment else _no_moment_text(facts)}.",
         "ply": moment.ply if moment else None,
@@ -112,7 +112,8 @@ def clock_text(seconds: float) -> str:
     return f"{int(seconds) // 60}:{int(seconds) % 60:02}"
 
 
-def _key_moment(facts: GameFacts, moves: Sequence[MoveAnalysis]) -> MoveAnalysis | None:
+def key_moment(facts: GameFacts, moves: Sequence[MoveAnalysis]) -> MoveAnalysis | None:
+    """The move that decided the game or, if nothing did, its biggest swing (None: no swing)."""
     if facts.outcome == "loss":
         error = facts.decisive_error()
         return error.move if error else None

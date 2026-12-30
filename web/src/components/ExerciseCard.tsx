@@ -4,6 +4,7 @@ import type { Arrow } from "react-chessboard";
 import { Link } from "react-router-dom";
 
 import { api } from "../api";
+import { refreshCached } from "../cache";
 import { formatDay, standing, uciSquares } from "../format";
 import { firstView, type JudgedMove, PLAYED_ARROW, showMove, triedMove, type View } from "../marks";
 import { useStatus } from "../status";
@@ -91,6 +92,7 @@ export function ExerciseCard({
 
   const remember = (answer: ExerciseAnswer) => {
     setNextReview(answer.next_review);
+    refreshCached("today:"); // coming back to Hoy must not offer it again
     onAnswered(answer);
   };
 

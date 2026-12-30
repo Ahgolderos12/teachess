@@ -2,6 +2,7 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState }
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
+import { refreshCached } from "../cache";
 import { BADGES } from "../badges";
 import { clocksAt, formatClock, formatThinking, secondsSpent } from "../clock";
 import { EvalBar, MoveList, WinChart } from "../components/analysis";
@@ -463,7 +464,10 @@ function ImportedGameActions({ game, reload }: { game: GameDetail; reload: () =>
             className="link-button error-text"
             disabled={busy}
             onClick={() =>
-              run(api.deleteGame(game.id), () => navigate(`/games${state?.list ?? ""}`, { replace: true }))
+              run(api.deleteGame(game.id), () => {
+                refreshCached("games:");
+                navigate(`/games${state?.list ?? ""}`, { replace: true });
+              })
             }
           >
             Sí, eliminar

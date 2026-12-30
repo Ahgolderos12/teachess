@@ -173,10 +173,16 @@ class CoachBackend:
         every = [build_game_facts(g, None) for g in games]
         return game_insights(build_game_facts(stored, moves), moves, every)
 
-    def openings(self, username: str | None) -> dict[str, Any]:
+    def openings(self, username: str | None, games: GameFilter | None = None) -> dict[str, Any]:
+        """The player's openings in the chosen games, and the time controls to choose from."""
         user = self.resolve_user(username)
         with self.connection() as conn:
-            return {"user": user, "openings": player_openings(load_facts(conn, user))}
+            facts = load_facts(conn, user)
+        return {
+            "user": user,
+            "time_classes": filter_options(facts)["time_classes"],
+            "openings": player_openings((games or GameFilter()).apply(facts)),
+        }
 
     def answer_exercise(self, game_id: int, ply: int, move: str | None) -> dict[str, Any]:
         """Judge an answer with Stockfish and remember it. `move` None: asked for the solution.

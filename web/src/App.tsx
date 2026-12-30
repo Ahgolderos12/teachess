@@ -5,7 +5,7 @@ import { useAuth } from "./auth";
 import { Alert } from "./components/common";
 import { NavIcon } from "./components/NavIcon";
 import { SyncIndicator } from "./components/SyncIndicator";
-import { CrownIcon, TeacherIcon } from "./components/TeacherIcon";
+import { CrownIcon } from "./components/TeacherIcon";
 import { TeacherDock } from "./components/TeacherPanel";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { IN_BROWSER } from "./local/client";
@@ -19,12 +19,14 @@ import { PracticePage } from "./pages/PracticePage";
 import { StatsPage } from "./pages/StatsPage";
 import { TeacherPage } from "./pages/TeacherPage";
 import { TodayPage } from "./pages/TodayPage";
+import { usePreload } from "./sections";
 import { useStatus } from "./status";
 import { NARROW, useTeacher } from "./teacher";
 
 const RAIL_KEY = "teachess.rail.collapsed";
 
 export function App() {
+  usePreload();
   const { status, error } = useStatus();
   const { user: account } = useAuth().session;
   const { panelOpen, open, close } = useTeacher();
@@ -52,7 +54,7 @@ export function App() {
     <div className={`app ${panelOpen ? "teacher-open" : ""} ${collapsed ? "rail-collapsed" : ""} ${/^\/games\/\d+$/.test(pathname) ? "on-game" : ""}`}>
       <header className="sidebar">
         <NavLink to="/" className="brand">
-          <TeacherIcon />
+          <CrownIcon />
           <span className="nav-text">
             Teach<b>ess</b>
           </span>

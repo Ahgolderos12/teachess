@@ -2,18 +2,20 @@
 
 import io
 from collections.abc import Iterable
+from functools import lru_cache
 from typing import Any
 
 import chess.pgn
 
 from teachess.engine.book import in_book, named_opening
-from teachess.patterns.diagnosis import record
+from teachess.patterns.diagnosis import EARLY_MOVE, record
 from teachess.patterns.facts import GameFacts
 from teachess.patterns.stats import game_accuracy
 
 RECENT_GAMES = 5
 
 
+@lru_cache(maxsize=1024)  # the page asks again on every visit and with every filter
 def opening_line(pgn: str, family: str | None) -> list[dict[str, str]]:
     """First moves of a game, up to the position that gives its opening family the name.
 
@@ -64,6 +66,11 @@ def player_openings(facts: list[GameFacts]) -> list[dict[str, Any]]:
                 "color": color,
                 **record(games),
                 "accuracy": round(sum(accuracies) / len(accuracies), 1) if accuracies else None,
+                "decided_early": sum(
+                    (error := f.decisive_error()) is not None and error.move_number <= EARLY_MOVE
+                    for f in games
+                    if f.analysed
+                ),
                 "line": opening_line(games[0].stored.game.pgn, family),
                 "recent": [
                     {
