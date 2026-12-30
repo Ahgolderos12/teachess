@@ -58,6 +58,11 @@ const PIECES = Object.fromEntries(
   ]),
 );
 
+/** One piece on its own, e.g. "wP", for text and lists. */
+export function PieceIcon({ code }: { code: string }) {
+  return <span className="piece-icon">{PIECES[code]?.()}</span>;
+}
+
 const LOOK: BoardOptions = {
   pieces: PIECES,
   lightSquareStyle: { backgroundColor: LIGHT },

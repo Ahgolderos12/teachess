@@ -6,7 +6,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { BADGES } from "../badges";
 import { BadgeSummary, EvalBar, MoveList, WinChart } from "../components/analysis";
-import { BEST_ARROW, Board, PLAYED_ARROW } from "../components/Board";
+import { BEST_ARROW, Board, PieceIcon, PLAYED_ARROW } from "../components/Board";
 import { CoachPanel } from "../components/CoachPanel";
 import { Alert, JobProgress, Loading } from "../components/common";
 import { MoveBadge } from "../components/MoveBadge";
@@ -14,6 +14,7 @@ import {
   formatAcpl,
   formatClock,
   formatDay,
+  formatNumber,
   formatPct,
   formatTimeControl,
   openingName,
@@ -23,6 +24,7 @@ import {
   uciSquares,
 } from "../format";
 import { useAsync } from "../hooks";
+import { material } from "../material";
 import { useStatus } from "../status";
 import { useSyncProgress } from "../sync";
 import type {
@@ -108,6 +110,8 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
       const next: Record<string, number> = {
         ArrowLeft: current - 1,
         ArrowRight: current + 1,
+        ArrowUp: 0,
+        ArrowDown: moves.length,
         Home: 0,
         End: moves.length,
       };
@@ -308,6 +312,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
 
       <div className="game-layout">
         <div className="board-column">
+          <PlayerBar game={game} color={orientation === "white" ? "black" : "white"} fen={boardFen} />
           <div className="board-wrap">
             <EvalBar evaluation={explorer ? null : evaluation} orientation={orientation} />
             <div className="board">
@@ -328,6 +333,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
               />
             </div>
           </div>
+          <PlayerBar game={game} color={orientation} fen={boardFen} />
 
           {!explorer ? (
             <div className="board-controls">
@@ -530,6 +536,37 @@ function GameHeader({ game }: { game: GameDetail }) {
   );
 }
 
+/** A player next to the board: rating, accuracy, and material in the position shown. */
+function PlayerBar({ game, color, fen }: { game: GameDetail; color: Color; fen: string }) {
+  const isUser = color === game.user_color;
+  const elo = isUser ? game.user_elo : game.opponent_elo;
+  const accuracy = isUser ? game.summary?.accuracy : game.summary?.opponent_accuracy;
+  const { points, captured } = material(fen);
+  const rival: Color = color === "white" ? "black" : "white";
+  const ahead = points[color] - points[rival];
+  return (
+    <div className="player-bar">
+      <span className="player-name">
+        <strong>{color === "white" ? game.white : game.black}</strong>
+        {elo !== null && <span className="muted"> {elo}</span>}
+      </span>
+      <span className="player-material" title="Piezas capturadas y ventaja de material">
+        <span className="player-captured" aria-hidden="true">
+          {captured[color].map((piece, i) => (
+            <PieceIcon key={i} code={`${rival[0]}${piece.toUpperCase()}`} />
+          ))}
+        </span>
+        {ahead > 0 && <strong>+{ahead}</strong>}
+      </span>
+      {accuracy != null && (
+        <span>
+          Precisión <strong>{formatNumber(accuracy)}</strong>
+        </span>
+      )}
+    </div>
+  );
+}
+
 function MoveDetail({
   move,
   game,
@@ -548,7 +585,7 @@ function MoveDetail({
       <section className="move-detail">
         <h2>Posición inicial</h2>
         <p>
-          Avanza con las flechas del teclado, o ve directo a tus errores con «Siguiente momento».
+          Avanza con las flechas ← y → del teclado (↑ vuelve al inicio y ↓ va al final), o ve directo a tus errores con «Siguiente momento».
         </p>
       </section>
     );

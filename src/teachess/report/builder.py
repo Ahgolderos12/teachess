@@ -11,7 +11,7 @@ import chess.pgn
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.models import CHECKMATE_CP, Classification, MoveAnalysis, Phase, PositionEval
-from teachess.engine.scoring import win_percent
+from teachess.engine.scoring import accuracy, win_percent
 
 ERROR_CLASSES: tuple[Classification, ...] = ("inaccuracy", "mistake", "blunder")
 PHASES: tuple[Phase, ...] = ("opening", "middlegame", "endgame")
@@ -21,6 +21,7 @@ PHASES: tuple[Phase, ...] = ("opening", "middlegame", "endgame")
 class GameReport:
     stored: StoredGame
     user_moves: list[MoveAnalysis]
+    opponent_moves: list[MoveAnalysis]
     mistakes: list[MoveAnalysis]  # user's moves classified as an inaccuracy or worse
 
     @property
@@ -29,6 +30,14 @@ class GameReport:
         if not self.user_moves:
             return None
         return sum(m.cp_loss for m in self.user_moves) / len(self.user_moves)
+
+    @property
+    def accuracy(self) -> float | None:
+        return accuracy(m.win_loss for m in self.user_moves)
+
+    @property
+    def opponent_accuracy(self) -> float | None:
+        return accuracy(m.win_loss for m in self.opponent_moves)
 
     @property
     def counts(self) -> Counter[Classification]:
@@ -80,6 +89,7 @@ def build_game_report(stored: StoredGame, moves: list[MoveAnalysis]) -> GameRepo
     return GameReport(
         stored=stored,
         user_moves=user_moves,
+        opponent_moves=[m for m in moves if mover(m) != user_turn],
         mistakes=[m for m in user_moves if m.classification != "ok"],
     )
 
@@ -146,6 +156,13 @@ def format_eval(evaluation: PositionEval) -> str:
     if abs(cp) >= CHECKMATE_CP:  # checkmate already on the board
         return "1-0" if cp > 0 else "0-1"
     return f"{cp / 100:+.2f}"
+
+
+def ratings(pgn: str) -> tuple[int | None, int | None]:
+    """White's and Black's rating in the PGN headers (post-game on Chess.com)."""
+    headers = chess.pgn.read_headers(io.StringIO(pgn)) or chess.pgn.Headers()
+    white, black = (headers.get(key, "") for key in ("WhiteElo", "BlackElo"))
+    return (int(white) if white.isdigit() else None, int(black) if black.isdigit() else None)
 
 
 def opening_name(pgn: str) -> str | None:

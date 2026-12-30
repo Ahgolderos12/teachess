@@ -4,6 +4,8 @@ No database or engine dependencies, so schema migrations can reuse it to rescore
 """
 
 import math
+from collections.abc import Iterable
+from statistics import mean
 
 import chess
 
@@ -20,6 +22,11 @@ BLUNDER_WIN = 30.0
 
 # Lichess win-probability model: https://lichess.org/page/accuracy
 _WIN_K = 0.00368208
+
+# How fast accuracy falls with the win probability lost. Lichess's curve uses 0.0435, but its
+# plain mean is about 15 points above what Chess.com shows; this value was fitted to Chess.com's
+# accuracies for 31 real games (62 sides): mean error 5 points, validated leaving games out.
+_ACCURACY_K = 0.165
 
 
 def white_cp(evaluation: PositionEval) -> int:
@@ -53,8 +60,14 @@ def win_loss(before: PositionEval, after: PositionEval, mover: chess.Color) -> f
 
 
 def move_accuracy(loss: float) -> float:
-    """Accuracy of one move (0-100) from its win-probability drop, as Lichess computes it."""
-    return max(0.0, min(100.0, 103.1668 * math.exp(-0.04354 * loss) - 3.1669))
+    """Accuracy of one move (0-100) from its win-probability drop."""
+    return max(0.0, min(100.0, 103.1668 * math.exp(-_ACCURACY_K * loss) - 3.1669))
+
+
+def accuracy(losses: Iterable[float]) -> float | None:
+    """Accuracy of a set of moves: the mean of each one's; None without moves."""
+    values = [move_accuracy(loss) for loss in losses]
+    return mean(values) if values else None
 
 
 def classify(loss: float) -> Classification:

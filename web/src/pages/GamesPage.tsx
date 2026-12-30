@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { Sparkline } from "../components/charts";
 import { Alert, JobProgress, Loading, ResultBadge } from "../components/common";
-import { formatDate, formatTimeControl, openingName, PLATFORM_LABELS } from "../format";
+import { formatDate, formatNumber, formatTimeControl, openingName, PLATFORM_LABELS } from "../format";
 import { useAsync } from "../hooks";
 import { useStatus } from "../status";
 import { useSync, useSyncProgress } from "../sync";
@@ -164,16 +164,33 @@ function GameLink({ game }: { game: GameRow }) {
         </span>
       </span>
       <Sparkline values={game.win_curve} />
-      <span className={`game-row-errors ${blunders ? "error-text" : "muted"}`}>
-        {!game.summary
+      <Pair label="Precisión" own={game.summary?.accuracy} rival={game.summary?.opponent_accuracy} />
+      <Pair label="ELO" own={game.user_elo} rival={game.opponent_elo} />
+      <span className="game-row-end">
+        <span className={blunders ? "error-text" : ""}>
+          {!game.summary
           ? ""
           : blunders
             ? `${blunders} ${blunders === 1 ? "error grave" : "errores graves"}`
             : "Sin errores graves"}
-      </span>
-      <span className="game-row-when muted">
-        {formatDate(game.played_at)} · {formatTimeControl(game.time_control)}
+        </span>
+        <span className="muted">
+          {formatDate(game.played_at)} · {formatTimeControl(game.time_control)}
+        </span>
       </span>
     </Link>
+  );
+}
+
+/** A figure of the player with the rival's underneath. */
+function Pair({ label, own, rival }: { label: string; own?: number | null; rival?: number | null }) {
+  const text = (value?: number | null) => (value == null ? "—" : formatNumber(value, 0));
+  return (
+    <span className="game-row-pair">
+      <span>
+        {label} <strong>{text(own)}</strong>
+      </span>
+      <span className="muted">rival {text(rival)}</span>
+    </span>
   );
 }

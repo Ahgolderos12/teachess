@@ -1,17 +1,17 @@
 # Próximos pasos
 
-Última actualización: 2026-12-29 (PR #1-#4 fusionados en `main`; análisis en paralelo y rediseño, sin commit todavía).
+Última actualización: 2026-12-30 (PR #1-#5 fusionados en `main`; análisis en paralelo, rediseño y entrenamiento en la PR #6).
 
 ## Dónde estamos
 
 - **Todo está en `main`**: Fase 1, Fase 2 (coach por MCP y por API), aplicación web (`uv run teachess serve`, ver `docs/WEB_PLAN.md`) y Teacher.
-- 184 tests de backend pasan (8 se saltan en Windows) y 19 de frontend, igual que `ruff` y la compilación web (2026-12-29). En Windows `mypy` da 9 errores en `api/terminal.py`, que usa funciones solo de macOS/Linux.
+- 187 tests de backend pasan (8 se saltan en Windows) y 22 de frontend, igual que `ruff` y la compilación web (2026-12-30). En Windows `mypy` da 9 errores en `api/terminal.py`, que usa funciones solo de macOS/Linux.
 - **Clasificación por probabilidad de victoria implementada** (2026-11-25). La base local se migró a la versión 2 del esquema: con tus 10 partidas, errores graves 19 → 7, errores 56 → 9, imprecisiones 33 → 27 (igual que la simulación). Un `analyze --reanalyze --depth 14` desde caché da exactamente lo mismo que la migración.
 - Probado de punta a punta con Stockfish real usando un archivo PGN local.
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
-## Rediseño «Verde torneo» (terminado, sin commit)
+## Rediseño «Verde torneo» (terminado, en la PR #6)
 
 - [x] Análisis en paralelo (`TEACHESS_WORKERS`): unas 5 veces más rápido en el equipo Windows.
 - [x] Base: colores, fuente, menú, tablero y piezas propias en toda la web.
@@ -20,7 +20,18 @@
 - [x] Partidas, Una partida, Progreso y Profesor con el diseño de la maqueta.
 - [x] **Explicación de cada fallo** (`engine/explain.py`): qué permite la jugada o qué dejaba pasar.
 - [x] **Repetición espaciada**: los ejercicios fallados vuelven a los 2, 7 y 21 días.
-- [ ] Elegir lo siguiente en la página «Teachess» de Notion.
+- [x] Precisión y ELO de los dos jugadores en Partidas y en el análisis, material (piezas capturadas y ventaja) en cada posición, y ↑/↓ para ir al inicio y al final. Precisión recalibrada con la de Chess.com (antes salía unos 15 puntos alta).
+
+## Plan acordado con el usuario (2026-12-30)
+
+Cuatro hilos, cada uno con su rama y su PR. La lista viva está en la página «Teachess» de Notion.
+
+1. **Pantalla de análisis y Partidas** (`web/src/pages/GamePage.tsx`, `GamesPage.tsx`): quitar el bloque de texto de la jugada (quita sitio a la lista de jugadas y explica poco); llevar la probabilidad de ganar a otro sitio; botón «Mejor» que señale la mejor jugada en el tablero, como en Chess.com; frase resumen de la partida (error decisivo y precisión frente a la media del jugador); «Practicar esta partida»; buscar y ordenar por rival, apertura, precisión o ELO.
+2. **Analizador** (`engine/`): más motivos (clavadas, descubiertas, peones débiles, cambios malos) y datos para dibujarlos en el tablero, como en Chessigma; libro de aperturas con la jugada en que se sale; doble comprobación de las jugadas dudosas; errores al nivel del jugador (método por aprobar).
+3. **Teacher**: presente desde Hoy, con icono propio y minimizable a un botón en todas las pantallas; integrado por API para cualquiera que abra la web (sustituye a la terminal); «¿Qué estabas pensando?» con memoria.
+4. **Nube y amigos**: publicar la web, una cuenta por persona con los datos separados, y un botón de opiniones.
+
+El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos archivos), y abrir el Teacher a los amigos necesita antes las cuentas del hilo 4 para limitar el gasto. Por decidir: cómo se paga la IA y dónde se publica.
 
 ## Puesta en marcha en otro equipo
 

@@ -34,6 +34,8 @@ export interface Status {
 
 export interface GameSummary {
   acpl: number | null;
+  accuracy: number | null; // 0-100
+  opponent_accuracy: number | null;
   counts: ErrorCounts;
   user_moves: number;
 }
@@ -46,6 +48,8 @@ export interface GameRow {
   black: string;
   opponent: string;
   user_color: Color;
+  user_elo: number | null; // as in the PGN: after the game on Chess.com
+  opponent_elo: number | null;
   result: string;
   user_result: UserResult;
   played_at: string | null;

@@ -20,6 +20,7 @@ from teachess.report.builder import (
     format_eval,
     move_label,
     opening_name,
+    ratings,
 )
 
 UserResult = Literal["win", "loss", "draw", "unknown"]
@@ -38,6 +39,8 @@ def user_result(stored: StoredGame) -> UserResult:
 
 def game_row(stored: StoredGame, report: GameReport | None) -> dict[str, Any]:
     game = stored.game
+    white_elo, black_elo = ratings(game.pgn)
+    as_white = game.user_color == "white"
     return {
         "id": stored.id,
         "platform": game.platform,
@@ -46,6 +49,8 @@ def game_row(stored: StoredGame, report: GameReport | None) -> dict[str, Any]:
         "black": game.black,
         "opponent": game.black if game.user_color == "white" else game.white,
         "user_color": game.user_color,
+        "user_elo": white_elo if as_white else black_elo,
+        "opponent_elo": black_elo if as_white else white_elo,
         "result": game.result,
         "user_result": user_result(stored),
         "played_at": game.played_at,
@@ -62,10 +67,16 @@ def _summary(report: GameReport | None) -> dict[str, Any] | None:
     if report is None:
         return None
     return {
-        "acpl": None if report.acpl is None else round(report.acpl, 1),
+        "acpl": _rounded(report.acpl),
+        "accuracy": _rounded(report.accuracy),
+        "opponent_accuracy": _rounded(report.opponent_accuracy),
         "counts": {cls: report.counts[cls] for cls in ERROR_CLASSES},
         "user_moves": len(report.user_moves),
     }
+
+
+def _rounded(value: float | None) -> float | None:
+    return None if value is None else round(value, 1)
 
 
 def game_detail(

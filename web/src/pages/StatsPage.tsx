@@ -397,7 +397,7 @@ function Summary({ stats }: { stats: PlayerStats }) {
       <StatTile
         value={formatNumber(summary.accuracy)}
         label="precisión media"
-        hint="Media de la precisión por jugada (fórmula de Lichess) en las partidas analizadas"
+        hint="Media de la precisión por jugada en las partidas analizadas, con una escala ajustada a la de Chess.com"
       />
       <StatTile
         value={formatNumber(summary.acpl, 0)}

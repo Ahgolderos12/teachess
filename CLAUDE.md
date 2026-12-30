@@ -60,6 +60,7 @@ teachess/
 │   ├── config.py      # configuración desde variables de entorno / .env
 │   └── cli.py         # punto de entrada de línea de comandos
 ├── tests/
+├── scripts/           # arranque desde los accesos directos de Windows
 ├── web/               # aplicación web (React + Vite); `npm run build` genera web/dist
 ├── data/              # (gitignored) partidas y bases locales
 └── docs/
@@ -88,7 +89,7 @@ Decisiones de la Fase 2 (plan completo en `docs/PHASE_2_PLAN.md`):
 - Los tests sustituyen `cli._anthropic_client` por `FakeAnthropic` (`tests/fakes.py`); nunca llaman a la API.
 - **Dos formas de usar el coach** (2026-11-25): el usuario no quiere pagar por uso del LLM, y su suscripción de Claude no cubre la API. Vía por defecto: `teachess mcp`, un servidor MCP (SDK oficial `mcp` 2.x, `MCPServer`) que se usa desde Claude Code con la suscripción del usuario (coste 0); se registra en `.mcp.json` y se arranca con el prompt MCP `coach` (`/mcp__teachess__coach <id>`). La vía `teachess coach` (Messages API, de pago por tokens) se mantiene para cuando haya más usuarios. No conectar el login de la suscripción a la app ni al Agent SDK (la documentación de Anthropic lo prohíbe en productos de terceros).
 - En MCP las herramientas de partida reciben `game_id`, hay una herramienta `list_games`, y las del motor aceptan un `game_id` opcional para analizar a la misma profundidad que el análisis guardado (si no, contradirían el informe). El prompt de sistema es el mismo en las dos vías (`coach/prompts.py`).
-- No gastar créditos de la API sin permiso explícito del usuario.
+- No gastar créditos de la API sin permiso explícito del usuario. (Comprobado el 2026-12-30: los planes Max, Ultra y Team de Claude incluyen créditos mensuales de API que hay que reclamar; Pro no. Falta saber qué plan tiene el usuario.)
 
 Decisiones del Teacher (plan en `docs/TEACHER_PLAN.md`):
 - El diagnóstico es determinista (`patterns/`): `facts.py` saca hechos por partida (resultado, motivo de fin, reloj y tiempo por jugada, ELO, familia de apertura, curva de probabilidad de victoria) y `diagnosis.py` tiene un detector por patrón (derrotas en la apertura, apuros de tiempo, errores rápidos con tiempo de sobra, ventajas ganadoras que se escapan, fase más débil, aperturas con mal resultado). El LLM elige y explica; no saca conclusiones estadísticas.
@@ -106,6 +107,7 @@ Decisiones del Teacher (plan en `docs/TEACHER_PLAN.md`):
 
 Decisiones de la aplicación web (plan en `docs/WEB_PLAN.md`):
 - `uv run teachess serve` levanta la API y la web compilada (`web/dist`) en `http://127.0.0.1:8000`. Solo escucha en local y rechaza cabeceras `Host` ajenas.
+- En Windows, los accesos directos del usuario ejecutan `scripts/teachess.ps1`: arranca el servidor, abre solo el navegador si ya está en marcha y lo reinicia si el código es más nuevo que el proceso.
 - Importar y analizar son tareas en segundo plano (`api/jobs.py`) cuyo progreso consulta la web; cada tarea abre su propia conexión SQLite y su propio Stockfish. Las consultas interactivas al motor comparten un Stockfish con cerrojo (`coach/backend.py`).
 - **Análisis en paralelo** (2026-12-29): `analyse_games` (`api/services.py`, también la usa `teachess analyze`) reparte las partidas entre hilos, cada uno con su conexión SQLite y su Stockfish de un hilo, y guarda cada partida al terminarla. `TEACHESS_WORKERS`; por defecto, la mitad de los procesadores lógicos, 8 como máximo. La web consulta la sincronización una sola vez para toda la app (`web/src/sync.tsx`) y refresca las partidas según avanza.
 - Las evaluaciones del explorador usan la profundidad del análisis guardado de la partida, para no contradecir el informe.
@@ -117,7 +119,9 @@ Decisiones del rediseño (2026-12-29, elegido por el usuario entre dos maquetas:
 - Solo tema claro. Colores en las variables de `web/src/styles.css`; el rojo se reserva para errores y derrotas y el amarillo para lo activo. Fuente Rethink Sans incluida en la web (`@fontsource-variable/rethink-sans`), sin pedirla a Google.
 - Todos los tableros usan `components/Board.tsx` (colores y piezas propias).
 - **Hoy** (`training/today.py`, `GET /api/users/{usuario}/today`): hasta 10 ejercicios sacados de errores propios (≥ 20 puntos de pérdida) de las 20 últimas partidas analizadas, primero los de la fase más débil. El orden depende de la fecha: cambia cada día y no durante el día. No llama al motor; la respuesta del jugador la valora Stockfish con `/api/engine/move`, y una jugada que pierde menos de 10 puntos también se da por buena.
-- `/games/{id}?ply=N` abre la partida en esa jugada.
+- `/games/{id}?ply=N` abre la partida en esa jugada. En el análisis, ← y → pasan jugada y ↑ y ↓ van al inicio y al final, como en Chess.com.
+- **Material** (`web/src/material.ts`): piezas capturadas y ventaja, sin total; la web cuenta las piezas del FEN mostrado (también en el explorador). Es la única excepción a «la web no calcula nada de ajedrez»: es contar, no valorar.
+- **Precisión** (2026-12-30, `scoring.accuracy`): media de la precisión de cada jugada con la curva de Lichess, pero cayendo más deprisa (`_ACCURACY_K` 0,165 en vez de 0,0435). Con la original salía unos 15 puntos por encima de Chess.com; ajustada con sus precisiones publicadas de 31 partidas del usuario (62 bandos), el error medio es de unos 5 puntos. La fórmula de partida completa de Lichess acertaba de media, pero fallaba más en partidas sueltas (7,6). Se calcula al servir, no se guarda.
 - **Progreso** abre con el hallazgo más costoso del diagnóstico y lo esencial (cifras, ELO, hora, tiempo pensado, aperturas); el resto está tras «Ver todos los datos» y los filtros y la comparación tras «Más filtros y comparar». Una barra solo se marca en rojo con datos suficientes (≥ 5 partidas o ≥ 50 jugadas).
 - **Profesor** en Windows: el tablero de la clase funciona igual y, al responder, la jugada se copia al portapapeles para pegarla en Claude Code.
 
