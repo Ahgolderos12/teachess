@@ -53,6 +53,7 @@ jobs:
           mkdir -p build/program/app/web
           cp -r src build/program/app/src
           cp -r web/dist build/program/app/web/dist
+          cp LICENSE build/program/LICENSE.txt
           find build/program -name __pycache__ -type d -prune -exec rm -rf {} +
       - name: Stockfish
         env:

@@ -39,6 +39,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [x] Primera pasada en segundos y afinado a profundidad completa en segundo plano (cifras en `CLAUDE.md`).
 - [ ] Que el usuario lo pruebe en su PC con sus partidas.
 - [x] Cómo lo prueban los amigos: cada uno se lo descarga (instalador de Windows, `packaging/`). Oracle falló al registrarse y el usuario no quiere que su PC sea un servidor (2026-12-30).
+- [x] Licencia GPL v3 o posterior y permiso del usuario para publicar la descarga cuando el instalador pase la prueba en GitHub (2026-12-30). Falta la prueba: después, etiqueta `v0.1.0`.
 - [ ] Publicar la descarga (etiqueta `v…`), con el visto bueno del usuario. Después: avisar dentro del programa cuando haya versión nueva.
 - [x] Cuentas con contraseña, invitaciones y datos separados (decisiones en `CLAUDE.md`).
 - [ ] Si se retoma Oracle, publicarlo allí, con el visto bueno del usuario: servidor, dominio con https, Stockfish para ARM, copias de seguridad automáticas y `TEACHESS_WORKERS=2`.
@@ -60,7 +61,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 ## Partidas importadas a mano
 
 - [x] Una partida en la que juega tu cuenta es siempre tuya; si aun así sale mal, en la propia partida se cambia de jugador o se elimina. No se duplica cuando Chess.com la publica (decisiones en `CLAUDE.md`).
-- Si una partida recién jugada no aparece al sincronizar, suele ser Chess.com: el 2026-12-30 su lista pública tardaba más de 20 minutos en incluirla.
+- [x] Las partidas recién jugadas se buscan también en las otras listas oficiales de Chess.com, porque el archivo mensual tarda en incluirlas (2026-12-30, detalle en `CLAUDE.md`, «Fuentes de datos»). Si aun así falta alguna, es que ninguna lista la tiene todavía.
 
 ## ELO ganado o perdido
 

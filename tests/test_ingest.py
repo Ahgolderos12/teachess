@@ -1,10 +1,13 @@
+from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 import pytest
 
+from teachess.db import repository as repo
 from teachess.ingest import chesscom, http, lichess
-from teachess.ingest.pgn_file import load_pgn_file
+from teachess.ingest.pgn_file import FetchResult, load_pgn_file
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LICHESS_PGN = (FIXTURES / "lichess_alice.pgn").read_text(encoding="utf-8")
@@ -111,7 +114,8 @@ def test_chesscom_walks_archives_newest_first_until_max() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         requested.append(request.url.path)
-        return httpx.Response(200, json=pages[request.url.path])
+        page = pages.get(request.url.path)
+        return httpx.Response(200, json=page) if page else httpx.Response(404)
 
     client = http.make_client(transport=httpx.MockTransport(handler))
     result = chesscom.fetch_games(client, "Alice", max_games=3)
@@ -122,6 +126,92 @@ def test_chesscom_walks_archives_newest_first_until_max() -> None:
     assert result.games[0].played_at == "2026-09-21T14:13:25+00:00"
     assert result.games[0].time_control == "600"
     assert requested[0].endswith("/archives")
+
+
+NOW = datetime(2026, 10, 30, tzinfo=UTC)
+MONTH = "/pub/player/alice/games/2026/10"
+LIVE = "/pub/player/alice/games/live/600/0"
+
+
+def chesscom_pgn(game_id: int, pgn: str) -> str:
+    """The game as the month's PGN has it: with its end time, without its id."""
+    end = datetime.fromtimestamp(1_790_000_000 + game_id, UTC)
+    return f'[EndDate "{end:%Y.%m.%d}"]\n[EndTime "{end:%H:%M:%S}"]\n[TimeControl "600"]\n{pgn}'
+
+
+def fetch_from(pages: dict[str, object], max_games: int = 10) -> tuple[FetchResult, list[str]]:
+    requested: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requested.append(request.url.path)
+        page = pages.get(request.url.path)
+        if page is None:
+            return httpx.Response(404)
+        if isinstance(page, str):
+            return httpx.Response(200, text=page)
+        return httpx.Response(200, json=page)
+
+    client = http.make_client(transport=httpx.MockTransport(handler))
+    return chesscom.fetch_games(client, "Alice", max_games, now=NOW), requested
+
+
+def late_archive() -> dict[str, object]:
+    """Game 1 is in the monthly archive; game 2, just played, is not."""
+    archived = {**chesscom_game(1, SCHOLAR_PGN), "time_class": "rapid"}
+    return {
+        "/pub/player/alice/games/archives": {"archives": [f"https://api.chess.com{MONTH}"]},
+        MONTH: {"games": [archived]},
+        LIVE: {"games": [chesscom_game(1, SCHOLAR_PGN), chesscom_game(2, FOOLS_PGN)]},
+    }
+
+
+def test_chesscom_finds_a_game_the_month_lacks_through_its_pgn() -> None:
+    pages = late_archive()
+    pages[f"{MONTH}/pgn"] = chesscom_pgn(2, FOOLS_PGN) + "\n" + chesscom_pgn(1, SCHOLAR_PGN)
+    result, _ = fetch_from(pages)
+    assert [(g.platform, g.external_id) for g in result.games] == [
+        ("chesscom", "live/2"),
+        ("chesscom", "live/1"),
+    ]
+
+
+def test_chesscom_finds_a_game_the_month_lacks_through_the_rating() -> None:
+    pages = late_archive()
+    pages["/pub/player/alice/stats"] = {"chess_rapid": {"last": {"date": 1_790_000_002}}}
+    result, _ = fetch_from(pages)
+    assert [g.external_id for g in result.games] == ["live/2", "live/1"]
+
+
+def test_chesscom_game_only_in_the_pgn_becomes_one_when_published() -> None:
+    pages = late_archive()
+    pages[f"{MONTH}/pgn"] = chesscom_pgn(2, FOOLS_PGN) + "\n" + chesscom_pgn(1, SCHOLAR_PGN)
+    del pages[LIVE]
+    early, _ = fetch_from(pages)
+    assert [g.platform for g in early.games] == ["pgn", "chesscom"]
+    assert early.games[0].played_at == "2026-09-21T14:13:22+00:00"
+
+    pages[MONTH] = {"games": [chesscom_game(1, SCHOLAR_PGN), chesscom_game(2, FOOLS_PGN)]}
+    published, _ = fetch_from(pages)
+    with closing(repo.connect(":memory:")) as conn:
+        assert [repo.insert_game(conn, g) for g in early.games] == [True, True]
+        assert [repo.insert_game(conn, g) for g in published.games] == [False, False]
+        assert {g.game.external_id for g in repo.list_games(conn)} == {"live/1", "live/2"}
+
+
+def test_chesscom_up_to_date_month_does_not_download_the_long_list() -> None:
+    pages = late_archive()
+    pages[f"{MONTH}/pgn"] = chesscom_pgn(1, SCHOLAR_PGN)
+    pages["/pub/player/alice/stats"] = {"chess_rapid": {"last": {"date": 1_790_000_001}}}
+    result, requested = fetch_from(pages)
+    assert [g.external_id for g in result.games] == ["live/1"]
+    assert LIVE not in requested
+
+
+def test_chesscom_reads_the_current_month_before_it_is_listed() -> None:
+    pages = late_archive()
+    pages["/pub/player/alice/games/archives"] = {"archives": []}
+    result, _ = fetch_from(pages)
+    assert [g.external_id for g in result.games] == ["live/1"]
 
 
 def test_chesscom_unknown_user() -> None:

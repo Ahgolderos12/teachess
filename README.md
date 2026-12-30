@@ -70,3 +70,7 @@ uv run mypy src
 cd web && npm test && npm run typecheck   # frontend
 cd web && npm run dev                     # web en modo desarrollo (con `teachess serve` en marcha)
 ```
+
+## Licencia
+
+Teachess es software libre con licencia [GPL v3 o posterior](LICENSE). Incluye `python-chess` (GPL v3 o posterior) y, en el instalador de Windows, [Stockfish](https://github.com/official-stockfish/Stockfish) (GPL v3).
