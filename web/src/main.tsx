@@ -7,6 +7,7 @@ import { AuthProvider } from "./auth";
 import { StatusProvider } from "./status";
 import { SyncProvider } from "./sync";
 import { TeacherProvider } from "./teacher";
+import { TeacherChatProvider } from "./teacherChat";
 import "@fontsource-variable/rethink-sans";
 import "./styles.css";
 
@@ -20,7 +21,9 @@ createRoot(root).render(
         <StatusProvider>
           <SyncProvider>
             <TeacherProvider>
-              <App />
+              <TeacherChatProvider>
+                <App />
+              </TeacherChatProvider>
             </TeacherProvider>
           </SyncProvider>
         </StatusProvider>

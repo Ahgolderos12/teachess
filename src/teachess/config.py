@@ -21,7 +21,7 @@ class Settings:
     model: str  # Claude model used by the coach
     effort: Effort  # reasoning effort for the coach
     sync_hours: float = 6.0  # `serve` imports and analyses new games every N hours (0: off)
-    teacher_model: str | None = None  # Claude Code model for the web's Teacher tab
+    teacher_model: str | None = None  # Claude model of the Teacher in the web (None: Sonnet)
     accounts_dir: Path = Path("data/accounts")  # published Teachess: accounts and their data
     backup_dir: Path = Path("data/backups")  # daily copies while Teachess is shared
     share_url: str | None = None  # `teachess share` turned on: public address of this computer

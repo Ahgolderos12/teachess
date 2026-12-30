@@ -5,7 +5,7 @@
 ## Dónde estamos
 
 - **Todo está en `main`**: Fase 1, Fase 2 (coach por MCP y por API), aplicación web (`uv run teachess serve`, ver `docs/WEB_PLAN.md`) y Teacher.
-- 308 tests de backend pasan (en Linux, 4 omitidos) y 32 de frontend, igual que `ruff` y la compilación web (2026-12-30). En Windows `mypy` da 9 errores en `api/terminal.py`, que usa funciones solo de macOS/Linux.
+- 308 tests de backend pasan (en Linux, 4 omitidos) y 32 de frontend, igual que `ruff` y la compilación web (2026-12-30).
 - **Clasificación por probabilidad de victoria implementada** (2026-11-25). La base local se migró a la versión 2 del esquema: con tus 10 partidas, errores graves 19 → 7, errores 56 → 9, imprecisiones 33 → 27 (igual que la simulación). Un `analyze --reanalyze --depth 14` desde caché da exactamente lo mismo que la migración.
 - Probado de punta a punta con Stockfish real usando un archivo PGN local.
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
@@ -43,7 +43,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [x] Cuentas con contraseña, invitaciones y datos separados (decisiones en `CLAUDE.md`).
 - [ ] Si se retoma Oracle, publicarlo allí, con el visto bueno del usuario: servidor, dominio con https, Stockfish para ARM, copias de seguridad automáticas y `TEACHESS_WORKERS=2`.
 - [ ] Botón de opiniones.
-- [ ] Teacher de los amigos: conector de Teachess en su propia cuenta gratuita de Claude (sin probar).
+- [ ] Teacher con IA para los amigos: por decidir. Recomendado, una extensión de Claude Desktop con las herramientas de Teachess, cada uno con su cuenta gratuita de Claude (sin probar).
 
 ## Analizador (hilo 2)
 
@@ -52,7 +52,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [x] Libro de aperturas, insignia «De libro» y jugada en que se sale (`book` en `GET /api/games/{id}`).
 - [x] Repaso de jugadas dudosas: medido y descartado (cifras en `CLAUDE.md`).
 - [x] Teacher en toda la web, «¿Qué estabas pensando?» y memoria editable (decisiones en `CLAUDE.md`). Falta que el usuario lo pruebe con sus partidas.
-- [ ] Teacher: decidir cómo se paga (o quién paga) escribirle libremente sin Claude Code, para los amigos.
+- [x] Escribirle libremente al Teacher en la web, también en Windows, con el Claude Code del usuario y su plan (decisiones en `CLAUDE.md`).
 - [x] Pintar en el tablero los `marks` (botón «¿Por qué?») y enseñar la salida del libro en la lista de jugadas. En los ejercicios, desde la primera pantalla. Falta que el usuario lo pruebe con sus partidas.
 - [x] «Errores a tu nivel» (`engine/level.py`, decisiones en `CLAUDE.md`): etiquetas en la partida y en los ejercicios, y Hoy empieza por los que podías ver.
 - [ ] Ajustar los límites de «Errores a tu nivel» cuando el usuario lo pruebe con sus partidas (en el repositorio solo hay 47 fallos suyos de muestra).
@@ -157,7 +157,7 @@ Hecho y fusionado en `main` (PR #4): pasos 1-5 del plan.
 - Pestaña **Estadísticas** (sustituye al Informe) con `patterns/stats.py`.
 - **Sincronización automática** (`TEACHESS_SYNC_HOURS`, 6 h por defecto) con indicador en la
   cabecera. Probada contra Chess.com real.
-- Pestaña **Teacher**: Claude Code en una terminal en la web + tablero de la clase. Probada
+- (Sustituido el 2026-12-30 por el chat) Pestaña **Teacher**: Claude Code en una terminal en la web + tablero de la clase. Probada
   de punta a punta con Claude Code real en Chrome headless.
 - 137 tests de backend y 8 de frontend; `ruff`, `mypy` y `tsc` sin errores.
 
@@ -177,7 +177,6 @@ Siguiente:
 - [ ] Paso 6: **memoria de lecciones** (Fase 3): guardar al final de cada clase un resumen
       estructurado (tema, lo que dijo el jugador, deberes) y empezar la siguiente por ahí.
 - [ ] Paso 7: ejercicios desde tus partidas y plan semanal (Fase 4).
-- [ ] Windows: la terminal integrada no funciona (no hay `pty`); valorar `pywinpty`.
 
 ## Mejoras abiertas (sin decidir)
 

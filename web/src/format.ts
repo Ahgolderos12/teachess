@@ -41,6 +41,11 @@ export const TOOL_LABELS: Record<string, string> = {
   get_move: "jugada de la partida",
   evaluate_position: "Stockfish: posición",
   evaluate_move: "Stockfish: jugada",
+  list_games: "tus partidas",
+  get_player_diagnosis: "cómo juegas últimamente",
+  get_player_memory: "lo que recuerdo de ti",
+  save_player_thought: "mis notas",
+  show_position: "la posición",
 };
 
 /** "2026-10-14T13:30:31+00:00" -> "14/10/2026". */

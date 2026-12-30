@@ -28,7 +28,6 @@ from teachess.api.hosted import create_hosted_app, invitation_url, public_origin
 from teachess.api.jobs import JobError
 from teachess.api.refine import Processor
 from teachess.api.services import analyse_games
-from teachess.api.terminal import SESSION_ENV as TERMINAL_SESSION_ENV
 from teachess.coach.agent import Coach, CoachConfig, CoachReply
 from teachess.coach.backend import CoachBackend
 from teachess.coach.mcp_server import build_server
@@ -325,8 +324,6 @@ def mcp_server() -> None:
     # stdout belongs to the MCP protocol: nothing else may be printed there.
     backend = CoachBackend(settings.db_path, settings.engine_depth, lambda: _open_engine(settings))
     server = build_server(backend)
-    if session := os.environ.get(TERMINAL_SESSION_ENV):  # started from the web's Teacher tab
-        backend.announce_mcp_ready(session)
     try:
         server.run("stdio")
     finally:

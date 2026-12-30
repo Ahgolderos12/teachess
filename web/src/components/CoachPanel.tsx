@@ -23,7 +23,6 @@ export function CoachPanel({
   analyzed: boolean;
   coach: Status["coach"];
 }) {
-  if (!coach.web_enabled) return <FreeCoachHint gameId={gameId} command={coach.mcp_command} />;
   if (!analyzed) {
     return (
       <section className="card coach">
@@ -33,39 +32,6 @@ export function CoachPanel({
     );
   }
   return <CoachChat gameId={gameId} model={coach.model} />;
-}
-
-function FreeCoachHint({ gameId, command }: { gameId: number; command: string }) {
-  const [copied, setCopied] = useState(false);
-  const full = `${command} ${gameId}`;
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(full);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  };
-  return (
-    <section className="card coach">
-      <h2>Coach</h2>
-      <p>
-        Habla de esta partida con el coach <strong>gratis desde Claude Code</strong>, con tu
-        suscripción: abre Claude Code en la carpeta de Teachess y escribe:
-      </p>
-      <div className="command">
-        <code>{full}</code>
-        <button type="button" className="button button-small" onClick={copy}>
-          {copied ? "¡Copiado!" : "Copiar"}
-        </button>
-      </div>
-      <p className="muted small">
-        El chat aquí en la web usa la API de pago de Anthropic y solo se activa si pones
-        <code> ANTHROPIC_API_KEY</code> en el archivo <code>.env</code>.
-      </p>
-    </section>
-  );
 }
 
 function CoachChat({ gameId, model }: { gameId: number; model: string }) {

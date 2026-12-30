@@ -100,7 +100,7 @@ class Coach:
 
         texts: list[str] = []
         tool_calls: list[str] = []
-        printer = _ParagraphPrinter(on_text)
+        printer = ParagraphPrinter(on_text)
         rounds = 0
         while True:
             response = self._request(printer)
@@ -148,7 +148,7 @@ class Coach:
             if rounds > self._config.max_tool_rounds + 1:
                 return CoachReply(text="".join(texts), tool_calls=tool_calls)
 
-    def _request(self, printer: "_ParagraphPrinter") -> BetaMessage:
+    def _request(self, printer: "ParagraphPrinter") -> BetaMessage:
         extra: dict[str, Any] = {}
         if self._config.fallbacks:
             extra = {"betas": [FALLBACK_BETA], "fallbacks": "default"}
@@ -183,7 +183,7 @@ def echoable_content(content: list[BetaContentBlock]) -> list[BetaContentBlock]:
     ]
 
 
-class _ParagraphPrinter:
+class ParagraphPrinter:
     """Forwards streamed text, separating the text of consecutive messages in one turn."""
 
     def __init__(self, on_text: TextCallback):

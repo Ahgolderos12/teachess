@@ -5,7 +5,7 @@ database. This module only decides who is asking and hands the request to their 
 an API route cannot reach somebody else's data by mistake. Without a session only the static
 web and the sign-in routes answer.
 
-The Teacher's terminal and the paid coach stay off: they would run on the owner's Claude
+The Teacher's AI and the paid coach stay off: they would run on the owner's Claude
 subscription or API key on behalf of other people.
 """
 
@@ -325,7 +325,7 @@ def create_hosted_app(
     mount_web(static, base.static_dir)
 
     async def dispatch(scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":  # the only WebSocket is the Teacher's terminal
+        if scope["type"] != "http":  # there are no WebSockets
             await send({"type": "websocket.close", "code": 1008})
             return
         if not scope["path"].startswith("/api/"):

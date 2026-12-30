@@ -26,7 +26,7 @@ uv run teachess serve
 Se abre en `http://127.0.0.1:8000`:
 
 - **Hoy**: la portada. Resuelve en el tablero un error de tus propias partidas (Stockfish valora tu respuesta y te explica el fallo); los que fallas vuelven a los pocos días. Mira tu punto débil y tus últimas partidas.
-- **Profesor**: tu profesor. Es Claude Code con tu suscripción (no gasta créditos de la API), en una terminal dentro de la web, con un tablero al lado. Estudia tus últimas partidas y empieza la clase por lo que más te conviene trabajar. Requiere tener [Claude Code](https://claude.com/claude-code) instalado y con sesión iniciada. La terminal integrada solo funciona en macOS y Linux; en Windows la clase se abre en tu propia terminal y el tablero de la web muestra las posiciones.
+- **Teacher**: tu profesor. Le escribes lo que quieras, también sobre la jugada que estás mirando, y contesta con tus partidas y Stockfish. Lo responde el Claude Code instalado en tu equipo con tu suscripción: no gasta créditos de la API.
 - **Partidas**: cada partida en el tablero (insignia de cada jugada, por qué falla cada error, mejor jugada, cómo cambió tu probabilidad de ganar, explorador para probar jugadas).
 - **Progreso**: resultados, ELO, aperturas, errores, tiempo, conversión… y lo que ve el profesor.
 - **Importar** (botón en Partidas). Además, mientras la web está abierta, tus partidas nuevas de Chess.com/Lichess se importan y analizan solas al arrancar y cada 6 h (`TEACHESS_SYNC_HOURS`). Cada una se puede ver a los pocos segundos con un análisis rápido, que se afina después en segundo plano (`TEACHESS_WORKERS`: procesadores que usa); las ya analizadas quedan guardadas y no se repiten.

@@ -21,7 +21,6 @@ import type {
   SyncResult,
   SyncStatus,
   TeacherAnswer,
-  TeacherBoard,
   TeacherInfo,
   Today,
 } from "./types";
@@ -137,8 +136,7 @@ export const api = {
     request<TeacherAnswer>(`/api/games/${gameId}/moves/${ply}/questions/${question}`),
   sync: () => request<SyncStatus>("/api/sync"),
   teacher: () => request<TeacherInfo>("/api/teacher"),
-  teacherBoard: () =>
-    request<{ board: TeacherBoard | null }>("/api/teacher/board").then((r) => r.board),
+  createTeacherChat: () => post<{ chat_id: string }>("/api/teacher/chats", {}),
   syncNow: () => post<Job<SyncResult>>("/api/sync", {}),
   job: <R>(id: string) => request<Job<R>>(`/api/jobs/${encodeURIComponent(id)}`),
   startImport: (body: {
@@ -183,20 +181,36 @@ export function parseSse(buffer: string): { events: CoachEvent[]; rest: string }
   return { events, rest };
 }
 
-/** Send a question to the coach and stream its answer event by event. */
-export async function askCoach(
-  sessionId: string,
+/** Send a question to the paid coach and stream its answer event by event. */
+export const askCoach = (sessionId: string, text: string, onEvent: (event: CoachEvent) => void) =>
+  streamAnswer(`/api/coach/sessions/${encodeURIComponent(sessionId)}/messages`, { text }, onEvent);
+
+/** The same with the Teacher, who also gets the move on screen. */
+export const askTeacher = (
+  chatId: string,
   text: string,
+  screen: { game_id: number; ply: number; unsolved?: boolean } | null,
+  onEvent: (event: CoachEvent) => void,
+) =>
+  streamAnswer(
+    `/api/teacher/chats/${encodeURIComponent(chatId)}/messages`,
+    { text, screen },
+    onEvent,
+  );
+
+async function streamAnswer(
+  path: string,
+  body: unknown,
   onEvent: (event: CoachEvent) => void,
 ): Promise<void> {
-  const response = await fetch(`/api/coach/sessions/${encodeURIComponent(sessionId)}/messages`, {
+  const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(body),
   });
   if (!response.ok || !response.body) {
-    const body: unknown = await response.json().catch(() => null);
-    throw new ApiError(errorMessage(body, response.status), response.status);
+    const problem: unknown = await response.json().catch(() => null);
+    throw new ApiError(errorMessage(problem, response.status), response.status);
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

@@ -83,7 +83,7 @@ def main() -> None:
     from teachess.api.app import create_app
     from teachess.config import load_settings
 
-    # The Teacher's Claude class needs the repository and Claude Code: not part of the program.
+    # The Teacher's AI is the player's own Claude Code: not offered to other people.
     config = replace(
         cli.web_config(load_settings(), ["127.0.0.1", "localhost"]), teacher_enabled=False
     )

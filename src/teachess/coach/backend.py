@@ -39,7 +39,6 @@ from teachess.training.review import Attempt, next_review
 from teachess.training.today import game_exercises, today, with_thoughts
 
 TEACHER_BOARD = "teacher_board"  # last position shown by the teacher (ui_state key)
-MCP_READY = "mcp_ready"  # terminal session whose MCP server last started (ui_state key)
 
 
 class CoachBackend:
@@ -265,21 +264,12 @@ class CoachBackend:
     def show_position(
         self, fen: str, orientation: str, arrow: str | None, caption: str | None
     ) -> dict[str, Any]:
-        """Diagram for the terminal; also published to the web's Teacher board."""
+        """Diagram for the terminal; also shown in the web's conversation with the Teacher."""
         shown = show_position(fen, orientation, arrow)
         board = {k: shown[k] for k in ("fen", "orientation", "arrow")}
         with self.connection() as conn:
             repo.set_ui_state(conn, TEACHER_BOARD, {**board, "caption": (caption or "")[:200]})
         return shown
-
-    def announce_mcp_ready(self, session: str) -> None:
-        with self.connection() as conn:
-            repo.set_ui_state(conn, MCP_READY, {"session": session})
-
-    def mcp_ready(self, session: str) -> bool:
-        with self.connection() as conn:
-            state = repo.get_ui_state(conn, MCP_READY)
-        return state is not None and state.get("session") == session
 
     def teacher_board(self) -> dict[str, Any] | None:
         with self.connection() as conn:

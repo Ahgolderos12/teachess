@@ -1,0 +1,127 @@
+"""The Teacher's chat, with a fake program in the place of Claude Code."""
+
+import json
+import sys
+import time
+from collections.abc import Iterator
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from teachess.api.app import ApiConfig
+from teachess.coach.claude_code import ClaudeCode, Conversation, TeacherError, child_env
+from teachess.coach.prompts import teacher_chat_system_prompt
+from tests.test_api import config as api_config  # noqa: F401 - fixture
+from tests.test_api import import_and_analyse, make_client, ok
+
+FAKE = [sys.executable, str(Path(__file__).with_name("fake_claude.py"))]
+
+
+@pytest.fixture
+def client(api_config: ApiConfig, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:  # noqa: F811
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-never")
+    yield from make_client(replace(api_config, teacher_command=FAKE))
+
+
+def ask(client: TestClient, chat: str, text: str, **screen: Any) -> list[dict[str, Any]]:
+    body = {"text": text, "screen": screen or None}
+    response = client.post(f"/api/teacher/chats/{chat}/messages", json=body)
+    assert response.status_code == 200, response.text
+    return [json.loads(line[6:]) for line in response.text.splitlines() if line]
+
+
+def calls(config: ApiConfig) -> list[dict[str, Any]]:
+    lines = (config.db_path.parent / "calls.jsonl").read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines]
+
+
+def test_the_teacher_answers_about_the_move_on_screen(
+    client: TestClient,
+    api_config: ApiConfig,  # noqa: F811
+) -> None:
+    import_and_analyse(client)
+    assert ok(client.get("/api/teacher")) == {"enabled": True, "available": True}
+    chat = ok(client.post("/api/teacher/chats"), 201)["chat_id"]
+    events = ask(client, chat, "¿Por qué?", game_id=1, ply=6)
+    assert [e["type"] for e in events if e["type"] != "text"] == ["tool", "done"]
+    assert "Qxf7# es mate." in "".join(e.get("text", "") for e in events)
+    ask(client, chat, "¿Y entonces?", game_id=1, ply=6)
+    ask(client, chat, "¿Y este?", game_id=1, ply=6, unsolved=True)
+
+    first, second, third = calls(api_config)
+    seen, question = first["message"].removeprefix("<en_pantalla>\n").split("\n</en_pantalla>\n\n")
+    data = json.loads(seen)
+    assert question == "¿Por qué?"
+    assert data["game_id"] == 1 and data["jugada"]["move"] == "3...Nf6"
+    assert data["jugada"]["played_by"] == "user" and "ejercicio_sin_resolver" not in data
+    assert second["message"] == "¿Y entonces?"  # the same screen is not repeated
+    assert '"ejercicio_sin_resolver": true' in third["message"]
+    # One conversation, continued; never with the API key.
+    started = first["args"][first["args"].index("--session-id") + 1]
+    assert second["args"][second["args"].index("--resume") + 1] == started
+    assert not any(call["api_key"] for call in (first, second, third))
+
+
+def test_a_position_comes_inside_the_conversation(client: TestClient) -> None:
+    import_and_analyse(client)
+    chat = ok(client.post("/api/teacher/chats"), 201)["chat_id"]
+    events = ask(client, chat, "Empieza la clase.")
+    board = next(e["board"] for e in events if e["type"] == "board")
+    assert board["orientation"] == "black" and board["caption"] == "Contra Bob, jugada 3"
+
+
+def test_problems_are_explained_and_the_conversation_can_go_on(
+    client: TestClient,
+    api_config: ApiConfig,  # noqa: F811
+) -> None:
+    chat = ok(client.post("/api/teacher/chats"), 201)["chat_id"]
+    (limit,) = ask(client, chat, "límite")
+    assert limit["type"] == "error" and "límite de uso de tu plan" in limit["message"]
+    (dead,) = ask(client, chat, "muere")
+    assert "sin responder" in dead["message"]
+    assert ask(client, chat, "hola")[-1]["type"] == "done"
+    ids = [c["args"][c["args"].index("--session-id") + 1] for c in calls(api_config)]
+    assert len(set(ids)) == 3  # a failed start leaves its id half used
+    assert client.post("/api/teacher/chats/zzz/messages", json={"text": "a"}).status_code == 404
+
+
+def test_other_web_pages_cannot_spend_the_plan(client: TestClient) -> None:
+    foreign = {"origin": "https://evil.example"}
+    assert client.post("/api/teacher/chats", headers=foreign).status_code == 403
+    own = {"origin": "http://testserver"}
+    assert client.post("/api/teacher/chats", headers=own).status_code == 201
+
+
+def test_without_claude_code_there_is_no_chat(
+    api_config: ApiConfig,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("teachess.coach.claude_code.find_claude", lambda: None)
+    for client in make_client(api_config):
+        assert ok(client.get("/api/teacher")) == {"enabled": True, "available": False}
+        assert client.post("/api/teacher/chats").status_code == 503
+
+
+def test_claude_is_locked_down(tmp_path: Path) -> None:
+    arguments = ClaudeCode(tmp_path / "db.sqlite", 18).arguments(tmp_path, Conversation())
+    assert arguments[arguments.index("--tools") + 1] == ""  # no shell, no files
+    assert arguments[arguments.index("--setting-sources") + 1] == ""
+    assert arguments[arguments.index("--allowedTools") + 1] == "mcp__teachess"
+    assert arguments[arguments.index("--permission-mode") + 1] == "dontAsk"
+    assert "--strict-mcp-config" in arguments and "--no-chrome" in arguments
+    env = {"ANTHROPIC_API_KEY": "sk", "CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "x", "PATH": "/"}
+    assert child_env(env) == {"PATH": "/"}
+    assert "<en_pantalla>" in teacher_chat_system_prompt()
+
+
+def test_an_answer_that_never_comes_is_cut(tmp_path: Path) -> None:
+    sleeper = [sys.executable, "-c", "import time; time.sleep(30)"]
+    claude = ClaudeCode(tmp_path / "db.sqlite", 10, command=sleeper, timeout=0.3)
+    start = time.monotonic()
+    with pytest.raises(TeacherError, match="demasiado"):
+        claude.ask(Conversation(), "hola", print, print, print)
+    assert time.monotonic() - start < 10
+    claude.close()

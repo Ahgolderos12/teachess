@@ -6,9 +6,10 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 
 import anthropic
-from fastapi import Body, FastAPI, HTTPException, Query, WebSocket
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -26,8 +27,9 @@ from teachess.api.jobs import JobError, JobManager, Progress
 from teachess.api.refine import Processor, Refiner
 from teachess.api.services import EngineFactory, HttpClientFactory, analyse_games, import_games
 from teachess.api.sync import SyncBusyError, SyncService
-from teachess.api.terminal import TeacherTerminal
+from teachess.api.teacher_chat import Screen, TeacherChat
 from teachess.coach.backend import CoachBackend
+from teachess.coach.claude_code import ClaudeCode
 from teachess.coach.tools import ToolInputError
 from teachess.config import Effort
 from teachess.db import repository as repo
@@ -59,9 +61,8 @@ class ApiConfig:
     sync_hours: float = 0  # automatic import + analysis every N hours (0: manual only)
     analysis_workers: int = 1  # games analysed at the same time, one Stockfish each
     sync_max_games: int = 50  # newest games fetched per platform on each sync
-    project_dir: Path = field(default_factory=Path.cwd)  # where the Teacher's Claude Code runs
     teacher_command: list[str] | None = None  # tests replace Claude Code with a fake
-    teacher_model: str | None = None  # Claude Code model for the Teacher (None: user default)
+    teacher_model: str | None = None  # Claude model of the Teacher (None: Sonnet)
     teacher_enabled: bool = True  # False when published: it runs on the owner's subscription
     editable_players: bool = True  # False with accounts: each account has its own (hosted.py)
     processor: Processor | None = None  # shared between the accounts of a published Teachess
@@ -156,6 +157,16 @@ class CoachSessionRequest(BaseModel):
 
 class CoachMessage(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
+
+
+class ScreenRequest(BaseModel):
+    game_id: int
+    ply: int = Field(ge=1)
+    unsolved: bool = False
+
+
+class TeacherMessage(CoachMessage):
+    screen: ScreenRequest | None = None
 
 
 # --- application ---------------------------------------------------------------------
@@ -261,12 +272,15 @@ def create_app(config: ApiConfig) -> FastAPI:
     sync = SyncService(
         jobs, run_sync, config.sync_hours * 3600, has_players=lambda: bool(sync_users())
     )
-    terminal = TeacherTerminal(
-        config.project_dir,
-        config.allowed_hosts,
-        config.teacher_command,
-        config.teacher_model,
-        mcp_ready=None if config.teacher_command else backend.mcp_ready,
+    teacher = (
+        TeacherChat(
+            backend,
+            ClaudeCode(
+                config.db_path, config.engine_depth, config.teacher_model, config.teacher_command
+            ),
+        )
+        if config.teacher_enabled
+        else None
     )
 
     @asynccontextmanager
@@ -276,7 +290,8 @@ def create_app(config: ApiConfig) -> FastAPI:
         yield
         refiner.stop()
         sync.stop()
-        terminal.close()
+        if teacher is not None:
+            teacher.close()
         jobs.shutdown()
         backend.close()
 
@@ -562,25 +577,43 @@ def create_app(config: ApiConfig) -> FastAPI:
         except SyncBusyError as exc:
             raise HTTPException(409, str(exc)) from None
 
-    # --- teacher (Claude Code in a terminal, user's subscription) -------------------
+    # --- the Teacher's AI (the player's own Claude Code and subscription) -------------
 
     @app.get("/api/teacher")
     def teacher_info() -> dict[str, Any]:
-        if not config.teacher_enabled:
-            raise HTTPException(404, "El profesor de Claude solo funciona en tu propio equipo.")
-        return terminal.info()
+        return {"enabled": teacher is not None, "available": bool(teacher and teacher.available)}
 
-    @app.get("/api/teacher/board")
-    def teacher_board() -> dict[str, Any]:
-        """Last position the teacher showed with `show_position` (null if none yet)."""
-        return {"board": backend.teacher_board()}
+    def own_page(origin: Annotated[str | None, Header()] = None) -> None:
+        """Another web page must not spend the player's Claude plan."""
+        if origin and "*" not in config.allowed_hosts:
+            if urlsplit(origin).hostname not in config.allowed_hosts:
+                raise HTTPException(403, "Origen no permitido.")
 
-    @app.websocket("/api/teacher/terminal")
-    async def teacher_terminal(websocket: WebSocket) -> None:
-        if not config.teacher_enabled:
-            await websocket.close(1008)
-            return
-        await terminal.serve(websocket)
+    @app.post("/api/teacher/chats", status_code=201, dependencies=[Depends(own_page)])
+    def create_teacher_chat() -> dict[str, Any]:
+        if teacher is None or not teacher.available:
+            raise HTTPException(503, "El Teacher con IA necesita Claude Code en este equipo.")
+        return {"chat_id": teacher.create()}
+
+    @app.post("/api/teacher/chats/{chat_id}/messages", dependencies=[Depends(own_page)])
+    def teacher_message(
+        chat_id: str, message: Annotated[TeacherMessage, Body()]
+    ) -> StreamingResponse:
+        seen = message.screen
+        screen = Screen(seen.game_id, seen.ply, seen.unsolved) if seen else None
+        try:
+            if teacher is None:
+                raise SessionNotFoundError
+            stream = teacher.ask(chat_id, message.text.strip(), screen)
+        except SessionNotFoundError:
+            raise HTTPException(404, "La conversación ha caducado; empieza otra.") from None
+        except SessionBusyError:
+            raise HTTPException(409, "El Teacher todavía está respondiendo.") from None
+        return StreamingResponse(
+            stream,
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @app.get("/api/jobs/{job_id}")
     def job(job_id: str) -> dict[str, Any]:

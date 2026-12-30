@@ -79,7 +79,7 @@ def build_server(backend: CoachBackend) -> MCPServer:
     @server.tool(
         name="show_position",
         description=(
-            "Enseña una posición (FEN) al jugador: la pone en el tablero de la pestaña Teacher "
+            "Enseña una posición (FEN) al jugador: la pone en un tablero dentro del chat "
             "de la web y devuelve un diagrama en texto para la terminal. orientation: el color "
             "del jugador, para verla desde su lado. arrow: jugada opcional (SAN o UCI) que se "
             "dibuja como flecha, por ejemplo al revelar la solución. caption: texto corto bajo "

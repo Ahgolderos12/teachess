@@ -17,24 +17,35 @@ interface MoveInView {
   ply: number;
 }
 
+/** The exercise on screen. `unsolved`: the Teacher must not give the answer away. */
+export interface ExerciseInView {
+  game_id: number;
+  ply: number;
+  unsolved: boolean;
+}
+
 interface TeacherContextValue {
   panelOpen: boolean;
   minimized: boolean; // the band of Hoy is reduced to the round button
   move: MoveInView | null; // the move on the board, if the screen shows one
+  exercise: ExerciseInView | null;
   open: () => void;
   close: () => void;
   setMinimized: (minimized: boolean) => void;
   setMove: (move: MoveInView | null) => void;
+  setExercise: (exercise: ExerciseInView | null) => void;
 }
 
 const TeacherContext = createContext<TeacherContextValue>({
   panelOpen: false,
   minimized: false,
   move: null,
+  exercise: null,
   open: () => undefined,
   close: () => undefined,
   setMinimized: () => undefined,
   setMove: () => undefined,
+  setExercise: () => undefined,
 });
 
 /** The Teacher follows the player through every screen: panel, button and what is in view. */
@@ -42,6 +53,7 @@ export function TeacherProvider({ children }: { children: ReactNode }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const [minimized, setMinimizedState] = useState(readMinimized);
   const [move, setMove] = useState<MoveInView | null>(null);
+  const [exercise, setExercise] = useState<ExerciseInView | null>(null);
 
   const open = useCallback(() => setPanelOpen(true), []);
   const close = useCallback(() => setPanelOpen(false), []);
@@ -55,8 +67,18 @@ export function TeacherProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ panelOpen, minimized, move, open, close, setMinimized, setMove }),
-    [panelOpen, minimized, move, open, close, setMinimized],
+    () => ({
+      panelOpen,
+      minimized,
+      move,
+      exercise,
+      open,
+      close,
+      setMinimized,
+      setMove,
+      setExercise,
+    }),
+    [panelOpen, minimized, move, exercise, open, close, setMinimized],
   );
   return <TeacherContext.Provider value={value}>{children}</TeacherContext.Provider>;
 }
@@ -70,6 +92,15 @@ export function useTeacherMove(gameId: number, ply: number | null) {
     setMove(ply ? { gameId, ply } : null);
     return () => setMove(null);
   }, [gameId, ply, setMove]);
+}
+
+/** Tells the Teacher which exercise the player is solving, for the questions they write. */
+export function useTeacherExercise(gameId: number, ply: number, unsolved: boolean) {
+  const { setExercise } = useTeacher();
+  useEffect(() => {
+    setExercise({ game_id: gameId, ply, unsolved });
+    return () => setExercise(null);
+  }, [gameId, ply, unsolved, setExercise]);
 }
 
 function readMinimized(): boolean {

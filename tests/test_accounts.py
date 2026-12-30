@@ -11,7 +11,6 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from starlette.websockets import WebSocketDisconnect
 from typer.testing import CliRunner
 
 from teachess import cli
@@ -129,12 +128,8 @@ def test_everybody_has_their_own_games(app: FastAPI, owner: TestClient) -> None:
 def test_the_owners_claude_and_api_key_are_out_of_reach(owner: TestClient) -> None:
     status = ok(owner.get("/api/status"))
     assert status["published"] is True and status["coach"]["web_enabled"] is False
-    assert owner.get("/api/teacher").status_code == 404
-    with (
-        pytest.raises(WebSocketDisconnect),
-        owner.websocket_connect("/api/teacher/terminal", headers={"origin": URL}),
-    ):
-        pass
+    assert ok(owner.get("/api/teacher")) == {"enabled": False, "available": False}
+    assert owner.post("/api/teacher/chats").status_code == 503
 
 
 def test_only_the_owner_manages_people(app: FastAPI, owner: TestClient) -> None:

@@ -7,6 +7,7 @@ import { api } from "../api";
 import { formatDay, sideToMove, standing, uciSquares } from "../format";
 import { firstView, type JudgedMove, PLAYED_ARROW, showMove, triedMove, type View } from "../marks";
 import { useStatus } from "../status";
+import { useTeacherExercise } from "../teacher";
 import type { Exercise, ExerciseAnswer, MoveEvaluation } from "../types";
 import { Board } from "./Board";
 import { BoardViews } from "./BoardViews";
@@ -57,6 +58,7 @@ export function ExerciseCard({
   const result = attempt?.result ?? null;
   const solved = result !== null && (result.is_best || result.classification === "ok");
   const finished = solved || solutionShown;
+  useTeacherExercise(exercise.game_id, exercise.ply, !finished);
   const turn = sideToMove(exercise.fen);
 
   // The board explains the answer just given or, before and after it, the mistake of the game.

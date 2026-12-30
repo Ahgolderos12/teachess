@@ -230,11 +230,12 @@ export interface MoveEvaluation {
 export type CoachEvent =
   | { type: "text"; text: string }
   | { type: "tool"; name: string }
+  | { type: "board"; board: TeacherBoard | null } // only the Teacher
   | {
       type: "done";
       refused: boolean;
       truncated: boolean;
-      usage: { input_tokens: number; output_tokens: number; cache_read_tokens: number };
+      usage?: { input_tokens: number; output_tokens: number; cache_read_tokens: number };
     }
   | { type: "error"; message: string };
 
@@ -475,10 +476,8 @@ export interface SyncStatus {
 }
 
 export interface TeacherInfo {
-  available: boolean;
-  reason: string | null;
-  token: string | null;
-  manual_command: string;
+  enabled: boolean;
+  available: boolean; // Claude Code is installed
 }
 
 export interface TeacherBoard {

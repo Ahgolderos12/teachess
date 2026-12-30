@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { api } from "../api";
@@ -6,18 +6,15 @@ import { Alert, Loading } from "../components/common";
 import { ExerciseCard } from "../components/ExerciseCard";
 import { Moves } from "../components/Moves";
 import { TeacherIcon } from "../components/TeacherIcon";
+import { TeacherForm, TeacherMessages } from "../components/TeacherChat";
 import { Examples } from "../components/TeacherPanel";
 import { ThoughtForm } from "../components/ThoughtForm";
 import { useDailyExercises } from "../exercises";
 import { PHASE_LABELS } from "../format";
 import { type AsyncState, useAsync } from "../hooks";
 import { useStatus } from "../status";
+import { useTeacherChat } from "../teacherChat";
 import type { PlayerMemory, SaidThought, Supposition } from "../types";
-
-// The terminal (xterm.js) is heavy: load it only when the player opens that lesson.
-const ClaudeLesson = lazy(() =>
-  import("../components/ClaudeLesson").then((module) => ({ default: module.ClaudeLesson })),
-);
 
 export function TeacherPage() {
   const { status } = useStatus();
@@ -56,6 +53,7 @@ function Teacher({ user }: { user: string }) {
           <p>Yo pregunto primero, y Stockfish comprueba cada jugada.</p>
         </div>
       </header>
+      <Talk />
       {today.error && <Alert kind="error">{today.error}</Alert>}
       {!today.data ? (
         !today.error && <Loading />
@@ -77,7 +75,6 @@ function Teacher({ user }: { user: string }) {
         </section>
       )}
       <Memory user={user} memory={memory} />
-      <LiveLesson />
     </div>
   );
 }
@@ -257,31 +254,48 @@ function Supposed({
   );
 }
 
-/** Talking freely needs AI: the player's own Claude Code, opened only when asked for. */
-function LiveLesson() {
-  const { status } = useStatus();
-  const [opened, setOpened] = useState(false);
-  if (status?.published) return null; // it would run on somebody else's subscription
+const STARTERS = [
+  "¿Qué es lo que más me hace perder partidas?",
+  "¿Qué debería trabajar esta semana?",
+  "Repasemos mi última partida.",
+];
+
+/** The conversation with the Teacher, next to today's class. */
+function Talk() {
+  const { enabled, available, turns, send } = useTeacherChat();
+  if (!enabled) return null; // it would run on somebody else's subscription
   return (
-    <section id="clase" className="ruled ruled-strong">
+    <section id="clase" className="ruled ruled-strong teacher-chat">
       <div>
-        <h2>Hablar con el Teacher</h2>
+        <h2>Habla conmigo</h2>
         <p className="muted">
-          Una clase conversada, con Claude Code y tu suscripción: no gasta créditos de la API. También
-          lee lo que recuerdo de ti.
+          Pregúntame lo que quieras de tu juego. Conozco tus partidas y lo que me has contado, y
+          compruebo las jugadas con Stockfish.
         </p>
       </div>
-      {opened ? (
-        <Suspense fallback={<Loading />}>
-          <ClaudeLesson />
-        </Suspense>
-      ) : (
-        <div>
-          <button type="button" className="button" onClick={() => setOpened(true)}>
-            Abrir la clase con Claude
+      <TeacherMessages />
+      {available && turns.length === 0 && (
+        <div className="teacher-starters">
+          <button
+            type="button"
+            className="button"
+            onClick={() => send("Empieza la clase.", { shown: "Empecemos la clase", alone: true })}
+          >
+            Empezar la clase
           </button>
+          {STARTERS.map((text) => (
+            <button
+              key={text}
+              type="button"
+              className="thought-chip"
+              onClick={() => send(text, { alone: true })}
+            >
+              {text}
+            </button>
+          ))}
         </div>
       )}
+      <TeacherForm />
     </section>
   );
 }

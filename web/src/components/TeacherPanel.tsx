@@ -6,11 +6,13 @@ import { useAsync } from "../hooks";
 import { otherColor } from "../moves";
 import { useStatus } from "../status";
 import { NARROW, useTeacher } from "../teacher";
+import { useTeacherChat } from "../teacherChat";
 import type { Color, TeacherAnswer } from "../types";
 import { CoachPanel } from "./CoachPanel";
 import { Alert, Loading } from "./common";
 import { CrownIcon, TeacherIcon } from "./TeacherIcon";
 import { Moves } from "./Moves";
+import { TeacherForm, TeacherMessages } from "./TeacherChat";
 import { ThoughtForm } from "./ThoughtForm";
 
 /** The Teacher on every screen: a round button that opens the panel. */
@@ -35,6 +37,7 @@ export function TeacherDock() {
 function TeacherPanel() {
   const { move, minimized, close, setMinimized } = useTeacher();
   const { status } = useStatus();
+  const { available, enabled } = useTeacherChat();
   const { pathname } = useLocation();
   const closeRef = useRef<HTMLButtonElement>(null);
   const user = status?.users[0];
@@ -77,15 +80,21 @@ function TeacherPanel() {
         ) : (
           <p>Trae tus partidas y te cuento qué veo en ellas.</p>
         )}
-        {move && status && !status.published && (
+        <TeacherMessages />
+        {move && !enabled && status?.coach.web_enabled && (
           <details className="teacher-free">
             <summary>Preguntar con tus palabras</summary>
             <CoachPanel gameId={move.gameId} analyzed coach={status.coach} />
           </details>
         )}
       </div>
+      <TeacherForm />
       <footer className="teacher-panel-foot">
-        <span>Respuestas de Stockfish y tus partidas, sin IA.</span>
+        <span>
+          {available
+            ? "Las jugadas las calcula Stockfish. Lo que escribes lo responde Claude con tu plan."
+            : "Respuestas de Stockfish y tus partidas, sin IA."}
+        </span>
         <Link to="/teacher">Lo que recuerdo de ti</Link>
         {pathname === "/" && minimized && (
           <button type="button" className="link-button" onClick={() => setMinimized(false)}>
