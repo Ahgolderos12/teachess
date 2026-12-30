@@ -40,6 +40,7 @@ from teachess.memory.models import MAX_THOUGHT
 from teachess.patterns.filters import DAY_BLOCKS, GameFilter
 from teachess.patterns.ratings import rating_changes
 from teachess.report.builder import load_game_report, load_user_report
+from teachess.update import UpdateError, Updater
 
 MCP_COACH_COMMAND = "/mcp__teachess__coach"
 PLAYERS_KEY = "players"  # ui_state: the usernames typed in the web
@@ -67,6 +68,7 @@ class ApiConfig:
     teacher_enabled: bool = True  # False when published: it runs on the owner's subscription
     editable_players: bool = True  # False with accounts: each account has its own (hosted.py)
     processor: Processor | None = None  # shared between the accounts of a published Teachess
+    updater: Updater | None = None  # only the installed program updates itself from the web
 
 
 # --- request bodies -----------------------------------------------------------------
@@ -310,6 +312,7 @@ def create_app(config: ApiConfig) -> FastAPI:
         return {
             "version": __version__,
             "published": not config.teacher_enabled,
+            "updates": config.updater is not None,
             "stockfish": config.stockfish_configured,
             "engine_depth": config.engine_depth,
             "default_users": default_users(),
@@ -608,10 +611,25 @@ def create_app(config: ApiConfig) -> FastAPI:
         return {"enabled": teacher is not None, "available": bool(teacher and teacher.available)}
 
     def own_page(origin: Annotated[str | None, Header()] = None) -> None:
-        """Another web page must not spend the player's Claude plan."""
+        """Another web page must not spend the player's Claude plan nor update the program."""
         if origin and "*" not in config.allowed_hosts:
             if urlsplit(origin).hostname not in config.allowed_hosts:
                 raise HTTPException(403, "Origen no permitido.")
+
+    if (updater := config.updater) is not None:
+
+        @app.get("/api/update")
+        def update_status() -> dict[str, Any]:
+            return updater.status()
+
+        @app.post("/api/update", status_code=202, dependencies=[Depends(own_page)])
+        def update() -> dict[str, Any]:
+            """Download the new version and install it; Teachess closes and opens again."""
+            try:
+                updater.start()
+            except UpdateError as exc:
+                raise HTTPException(409, str(exc)) from None
+            return updater.status()
 
     @app.post("/api/teacher/chats", status_code=201, dependencies=[Depends(own_page)])
     def create_teacher_chat() -> dict[str, Any]:

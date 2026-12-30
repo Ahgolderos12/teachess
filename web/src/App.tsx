@@ -7,6 +7,7 @@ import { NavIcon } from "./components/NavIcon";
 import { SyncIndicator } from "./components/SyncIndicator";
 import { CrownIcon, TeacherIcon } from "./components/TeacherIcon";
 import { TeacherDock } from "./components/TeacherPanel";
+import { UpdateNotice } from "./components/UpdateNotice";
 import { AccountPage } from "./pages/AccountPage";
 import { GamePage } from "./pages/GamePage";
 import { GamesPage } from "./pages/GamesPage";
@@ -108,6 +109,7 @@ export function App() {
               abrirlo.
             </Alert>
           )}
+          {status?.updates && <UpdateNotice />}
           {status && !status.stockfish && (
             <Alert kind="warning">
               Stockfish no está configurado: puedes importar y ver partidas, pero no analizarlas.

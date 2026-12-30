@@ -471,6 +471,14 @@ textarea {
   margin: 0.2rem 0;
 }
 
+.update-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
 .alert-info {
   border-color: var(--accent);
   background: var(--accent-soft);

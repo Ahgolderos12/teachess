@@ -31,6 +31,7 @@ export interface Status {
   games: number;
   games_analyzed: number;
   published: boolean; // on the internet, with accounts: no Claude lesson nor paid coach
+  updates: boolean; // the installed program, which can update itself
   coach: { web_enabled: boolean; model: string; mcp_command: string };
 }
 
@@ -527,6 +528,15 @@ export interface SyncResult {
 export interface Session {
   accounts: boolean;
   user: { username: string; owner: boolean; chesscom: string | null; lichess: string | null } | null;
+}
+
+/** The installed program and the latest published version (`latest`: null if up to date). */
+export interface UpdateStatus {
+  current: string;
+  latest: string | null;
+  state: "idle" | "downloading" | "installing";
+  percent: number;
+  error: string | null;
 }
 
 export interface SyncStatus {

@@ -82,10 +82,15 @@ def main() -> None:
     from teachess import cli  # slow to import: after the first message
     from teachess.api.app import create_app
     from teachess.config import load_settings
+    from teachess.ingest.http import make_client
+    from teachess.update import LATEST_URL, Updater
 
     # The Teacher's AI is the player's own Claude Code: not offered to other people.
     config = replace(
-        cli.web_config(load_settings(), ["127.0.0.1", "localhost"]), teacher_enabled=False
+        cli.web_config(load_settings(), ["127.0.0.1", "localhost"]),
+        teacher_enabled=False,
+        # The variable is for trying an update that is not published yet.
+        updater=Updater(make_client, os.environ.get("TEACHESS_UPDATE_URL") or LATEST_URL),
     )
     if open_browser:
         threading.Thread(target=_open_when_ready, args=(port,), daemon=True).start()
