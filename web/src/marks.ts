@@ -4,6 +4,7 @@ import type { Arrow } from "react-chessboard";
 
 import { uciSquares } from "./format";
 import type {
+  CreatedTactic,
   Explanation,
   ExplanationMarks,
   MarkArrow,
@@ -63,6 +64,11 @@ export function drawMarks(marks: ExplanationMarks, missed: boolean): Drawing {
   };
 }
 
+/** What the move has just set up: the pieces it hits in red if they are the player's, else green. */
+function drawCreated(created: CreatedTactic | null | undefined, against: boolean): Drawing {
+  return created ? drawMarks(created.marks, !against) : { arrows: [], squareStyles: {} };
+}
+
 /** What a board shows about a move: the game, why the move fails, or the best move. */
 export type View = "game" | "why" | "best";
 
@@ -74,6 +80,8 @@ export interface JudgedMove {
   bestUci: string | null;
   failed: boolean;
   explanation: Explanation | null;
+  created?: CreatedTactic | null;
+  against?: boolean; // played by the rival
 }
 
 export interface Shown extends Drawing {
@@ -91,7 +99,10 @@ const arrow = (uci: string | null, color: string): Arrow[] => {
   return squares ? [{ startSquare: squares[0], endSquare: squares[1], color }] : [];
 };
 
-/** Board, arrows and squares of a move in one view. Every board of the app draws with this. */
+/**
+ * Board, arrows and squares of a move in one view. Every board of the app draws with this.
+ * The plain view of the game also draws the tactic the move has just created, if any.
+ */
 export function showMove(move: JudgedMove, asked: View): Shown {
   const marks = drawableMarks(move.explanation);
   const canBest = move.bestUci !== null && move.bestUci !== move.uci;
@@ -114,7 +125,7 @@ export function showMove(move: JudgedMove, asked: View): Shown {
     const arrows = [...played, ...arrow(move.bestUci, BEST_ARROW)];
     return { ...can, view: "best", fen: move.fenBefore, position: "before", path: "", arrows, squareStyles: {} };
   }
-  return { ...can, view: "game", fen: move.fenAfter, position: "after", path: "", arrows: [], squareStyles: {} };
+  return { ...can, view: "game", fen: move.fenAfter, position: "after", path: "", ...drawCreated(move.created, move.against ?? false) };
 }
 
 /**
@@ -138,5 +149,6 @@ export function triedMove(fenBefore: string, san: string, result: MoveEvaluation
     bestUci: best || null,
     failed: result.classification !== "ok",
     explanation: result.explanation,
+    created: result.created,
   };
 }

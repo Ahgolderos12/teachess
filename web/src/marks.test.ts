@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BEST_ARROW, drawableMarks, drawMarks, firstView, type JudgedMove, PLAYED_ARROW, showMove, triedMove } from "./marks";
-import type { Explanation, ExplanationMarks, MoveEvaluation } from "./types";
+import type { CreatedTactic, Explanation, ExplanationMarks, MoveEvaluation } from "./types";
 
 const HANGING: ExplanationMarks = {
   position: "after",
@@ -72,6 +72,25 @@ describe("board of a move", () => {
     expect(best).toMatchObject({ fen: FEN, position: "before" });
     expect(best.arrows.map((a) => a.color)).toEqual([PLAYED_ARROW, BEST_ARROW]);
     expect(showMove({ ...move, failed: false }, "best").arrows.map((a) => a.color)).toEqual([BEST_ARROW]);
+  });
+
+  it("draws by itself what the move has just created", () => {
+    const created: CreatedTactic = {
+      motif: "pin",
+      text: "Clavada: el caballo de c6 queda clavado contra el rey.",
+      marks: {
+        ...HANGING,
+        arrows: [{ from: "b5", to: "e8", role: "pin" }],
+        squares: [{ square: "b5", role: "attacker" }, { square: "c6", role: "pinned" }],
+      },
+    };
+    const good = { ...move, failed: false, explanation: null, created };
+    const mine = showMove(good, "game");
+    expect(mine.arrows).toMatchObject([{ startSquare: "b5", endSquare: "e8" }]);
+    expect(mine.squareStyles.c6!.boxShadow).toContain(BEST_ARROW);
+    const rival = showMove({ ...good, against: true }, "game");
+    expect(rival.squareStyles.c6!.boxShadow).toContain(PLAYED_ARROW);
+    expect(showMove(good, "best").squareStyles).toEqual({}); // that board is another one
   });
 
   it("falls back to the game when there is nothing to show", () => {
