@@ -5,12 +5,13 @@ import type { Arrow } from "react-chessboard";
 import { api } from "../api";
 import { Board } from "./Board";
 import { Alert, Loading } from "./common";
+import { ExplanationText, Moves } from "./Moves";
 import {
   TeacherTerminal,
   type TerminalSender,
   type TerminalState,
 } from "./TeacherTerminal";
-import { CLASS_LABELS, formatNumber, lineText, sideToMove, uciSquares } from "../format";
+import { CLASS_LABELS, colorToMove, formatNumber, lineText, sideToMove, uciSquares } from "../format";
 import { useAsync } from "../hooks";
 import { BEST_ARROW } from "../marks";
 import { useStatus } from "../status";
@@ -160,6 +161,7 @@ function BoardPanel({
   const baseFen = board?.fen ?? START_FEN;
   const currentFen = line.fens[line.fens.length - 1] ?? baseFen;
   const lastEval = line.evals[line.evals.length - 1] ?? null;
+  const mover = colorToMove(line.fens[line.fens.length - 2] ?? baseFen); // of the last move
   const lastSan = line.sans[line.sans.length - 1];
   const badge =
     lastEval && lastSan
@@ -280,9 +282,14 @@ function BoardPanel({
         />
       </div>
       <p className="board-caption">
-        {board
-          ? `${board.caption || "Posición de la clase"}${board.arrow && !line.sans.length ? ` · flecha: ${board.arrow.san}` : ""}`
-          : "Aquí aparecerán las posiciones que te enseñe el profesor."}
+        {board ? (
+          <Moves
+            text={`${board.caption || "Posición de la clase"}${board.arrow && !line.sans.length ? ` · flecha: ${board.arrow.san}` : ""}`}
+            color={colorToMove(board.fen)}
+          />
+        ) : (
+          "Aquí aparecerán las posiciones que te enseñe el profesor."
+        )}
       </p>
       {board && (
         <div className="board-help small">
@@ -291,11 +298,11 @@ function BoardPanel({
               <p>
                 {manual ? (
                   <>
-                    Tu respuesta, <strong>{sent}</strong>, está copiada: pégala en la terminal.
+                    Tu respuesta, <strong><Moves text={sent} color={colorToMove(baseFen)} /></strong>, está copiada: pégala en la terminal.
                   </>
                 ) : (
                   <>
-                    Has respondido <strong>{sent}</strong>; el profesor la está mirando.
+                    Has respondido <strong><Moves text={sent} color={colorToMove(baseFen)} /></strong>; el profesor la está mirando.
                   </>
                 )}{" "}
                 <button type="button" className="link-button" onClick={reset}>
@@ -315,16 +322,26 @@ function BoardPanel({
               </p>
               {line.sans.length > 0 && (
                 <>
-                  <p className="mono">{lineText(baseFen, line.sans)}</p>
+                  <p className="mono"><Moves text={lineText(baseFen, line.sans)} /></p>
                   {lastEval ? (
                     <p>
-                      <strong>{lastEval.move}</strong>: {lastEval.eval_after}
-                      {lastEval.is_best
-                        ? " · la mejor jugada"
-                        : ` · mejor era ${lastEval.best_move ?? "—"}`}
+                      <strong><Moves text={lastEval.move} color={mover} /></strong>: {lastEval.eval_after}
+                      {lastEval.is_best ? (
+                        " · la mejor jugada"
+                      ) : (
+                        <>
+                          {" "}
+                          · mejor era <Moves text={lastEval.best_move ?? "—"} color={mover} />
+                        </>
+                      )}
                       {lastEval.classification !== "ok" &&
                         ` · ${CLASS_LABELS[lastEval.classification]} (−${formatNumber(lastEval.win_loss_pct)} %)`}
-                      {lastEval.explanation && <> · {lastEval.explanation.text}</>}
+                      {lastEval.explanation && (
+                        <>
+                          {" "}
+                          · <ExplanationText explanation={lastEval.explanation} mover={mover} />
+                        </>
+                      )}
                     </p>
                   ) : (
                     !error && <p className="muted">Stockfish está pensando…</p>

@@ -3,12 +3,14 @@ import { Link, useLocation } from "react-router-dom";
 
 import { api } from "../api";
 import { useAsync } from "../hooks";
+import { otherColor } from "../moves";
 import { useStatus } from "../status";
 import { NARROW, useTeacher } from "../teacher";
-import type { TeacherAnswer } from "../types";
+import type { Color, TeacherAnswer } from "../types";
 import { CoachPanel } from "./CoachPanel";
 import { Alert, Loading } from "./common";
 import { CrownIcon, TeacherIcon } from "./TeacherIcon";
+import { Moves } from "./Moves";
 import { ThoughtForm } from "./ThoughtForm";
 
 /** The Teacher on every screen: a round button that opens the panel. */
@@ -101,7 +103,7 @@ function MoveName() {
     () => (move ? api.moveQuestions(move.gameId, move.ply) : Promise.resolve(null)),
     [move?.gameId, move?.ply],
   );
-  return <p>{move && asked.data ? `Contigo en ${asked.data.move}` : "Pregúntame por tu juego"}</p>;
+  return <p>{move && asked.data ? <Moves text={`Contigo en ${asked.data.move}`} /> : "Pregúntame por tu juego"}</p>;
 }
 
 interface Turn {
@@ -119,6 +121,7 @@ function MoveTalk({ gameId, ply }: { gameId: number; ply: number }) {
   if (!asked.data) return <Loading />;
   const { questions, by_user, thought } = asked.data;
   const idea = told ?? thought;
+  const mover: Color = asked.data.move.includes("...") ? "black" : "white";
   const failed = questions[0]?.id === "why";
 
   const ask = (id: string, question: string) => {
@@ -144,8 +147,9 @@ function MoveTalk({ gameId, ply }: { gameId: number; ply: number }) {
           </div>
         )
       )}
-      <Conversation turns={turns} />
+      <Conversation turns={turns} mover={mover} />
       <Questions
+        mover={mover}
         questions={questions.filter((q) => !turns.some((t) => t.id === q.id))}
         onAsk={ask}
       />
@@ -176,33 +180,42 @@ function GeneralTalk({ user }: { user: string }) {
 
 function Questions({
   questions,
+  mover = null,
   onAsk,
 }: {
   questions: { id: string; text: string }[];
+  mover?: Color | null; // who made the move they ask about
   onAsk: (id: string, text: string) => void;
 }) {
   return (
     <div className="teacher-questions">
       {questions.map((q) => (
         <button key={q.id} type="button" onClick={() => onAsk(q.id, q.text)}>
-          {q.text}
+          <Moves text={q.text} color={mover} />
         </button>
       ))}
     </div>
   );
 }
 
-function Conversation({ turns }: { turns: Turn[] }) {
+function Conversation({ turns, mover = null }: { turns: Turn[]; mover?: Color | null }) {
   return (
     <div className="teacher-talk-list" aria-live="polite">
       {turns.map((t) => (
         <div key={t.id}>
-          <p className="teacher-asked">{t.question}</p>
+          <p className="teacher-asked"><Moves text={t.question} color={mover} /></p>
           {t.error ? (
             <Alert kind="error">{t.error}</Alert>
           ) : t.answer ? (
             <div className="teacher-says">
-              <p>{t.answer.text}</p>
+              <p>
+                <Moves
+                  text={t.answer.text}
+                  color={(san) =>
+                    mover && (t.answer!.own_moves?.includes(san) ? mover : otherColor(mover))
+                  }
+                />
+              </p>
               <Examples examples={t.answer.examples} />
             </div>
           ) : (
@@ -221,7 +234,7 @@ export function Examples({ examples }: { examples: TeacherAnswer["examples"] }) 
       {examples.map((e) => (
         <li key={`${e.game_id}-${e.ply}`}>
           <Link to={`/games/${e.game_id}?ply=${e.ply}`}>
-            {e.move} contra {e.opponent}
+            <Moves text={e.move} /> contra {e.opponent}
           </Link>
         </li>
       ))}

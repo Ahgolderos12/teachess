@@ -1,4 +1,4 @@
-import type { BookExit, Classification, ErrorClass, Phase, Platform, SyncStatus, UserResult } from "./types";
+import type { BookExit, Classification, Color, ErrorClass, Phase, Platform, SyncStatus, UserResult } from "./types";
 
 export const ERROR_CLASSES: ErrorClass[] = ["blunder", "mistake", "inaccuracy"];
 export const PHASES: Phase[] = ["opening", "middlegame", "endgame"];
@@ -208,6 +208,10 @@ export function standing(winPct: number): string {
 
 export function sideToMove(fen: string): "w" | "b" {
   return fen.split(" ")[1] === "b" ? "b" : "w";
+}
+
+export function colorToMove(fen: string): Color {
+  return sideToMove(fen) === "b" ? "black" : "white";
 }
 
 /** Numbered SAN line from a position: "20... Qd6 21. Qxd6 Bxd6". */

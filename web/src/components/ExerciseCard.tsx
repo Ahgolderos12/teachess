@@ -10,6 +10,7 @@ import { useStatus } from "../status";
 import type { Exercise, ExerciseAnswer, MoveEvaluation } from "../types";
 import { Board } from "./Board";
 import { LevelTag } from "./LevelTag";
+import { ExplanationText, Moves } from "./Moves";
 import { ThoughtForm } from "./ThoughtForm";
 
 const SELECTED: CSSProperties = { boxShadow: "inset 0 0 0 4px #fccb43" };
@@ -161,7 +162,7 @@ export function ExerciseCard({
         {thinking ? (
           <>
             <h1>
-              Aquí jugaste {exercise.played_san}.
+              Aquí jugaste <Moves text={exercise.played_san} color={exercise.color} />.
               <br />
               ¿Qué estabas pensando?
             </h1>
@@ -259,12 +260,16 @@ function Lesson({ exercise, thought }: { exercise: Exercise; thought: string | n
       {exercise.explanation && (
         <div>
           <dt>Faltó ver</dt>
-          <dd>{exercise.explanation.text}</dd>
+          <dd>
+            <ExplanationText explanation={exercise.explanation} mover={exercise.color} />
+          </dd>
         </div>
       )}
       <div>
         <dt>Lo mejor</dt>
-        <dd>{exercise.best_line || exercise.best_san}</dd>
+        <dd>
+          <Moves text={exercise.best_line || exercise.best_san} color={exercise.color} />
+        </dd>
       </div>
     </dl>
   );
@@ -282,10 +287,11 @@ function Feedback({
   error: string | null;
 }) {
   const { status } = useStatus();
+  const own = (san: string) => <Moves text={san} color={exercise.color} />;
   if (error) return <p className="error-text">{error}</p>;
   const inGame = (
     <>
-      En la partida jugaste <strong className="move-bad">{exercise.played_san}</strong> y tu
+      En la partida jugaste <strong className="move-bad">{own(exercise.played_san)}</strong> y tu
       probabilidad de ganar bajó del {Math.round(exercise.win_before)} al{" "}
       {Math.round(exercise.win_after)} %.
     </>
@@ -293,36 +299,38 @@ function Feedback({
   if (solutionShown) {
     return (
       <p>
-        <strong>{exercise.best_san}</strong> era lo mejor. {inGame}
+        <strong>{own(exercise.best_san)}</strong> era lo mejor. {inGame}
       </p>
     );
   }
-  if (attempt && !attempt.result) return <p>Stockfish está mirando {attempt.san}…</p>;
+  if (attempt && !attempt.result) return <p>Stockfish está mirando {own(attempt.san)}…</p>;
   if (attempt?.result) {
     const { result, san, uci } = attempt;
     if (result.is_best) {
       return (
         <p>
-          <strong>¡Eso es! {san}</strong> es la mejor jugada. {inGame}
+          <strong>¡Eso es! {own(san)}</strong> es la mejor jugada. {inGame}
         </p>
       );
     }
     if (result.classification === "ok") {
       return (
         <p>
-          <strong>Buena jugada: {san}.</strong> Stockfish prefiere {exercise.best_san}, pero la tuya
+          <strong>Buena jugada: {own(san)}.</strong> Stockfish prefiere {own(exercise.best_san)}, pero la tuya
           también vale. {inGame}
         </p>
       );
     }
     return (
       <p>
-        <strong className="move-bad">{san}</strong>{" "}
+        <strong className="move-bad">{own(san)}</strong>{" "}
         {uci === exercise.played_uci ? "es justo lo que jugaste en la partida" : "no es la mejor"}: te
         cuesta {Math.round(result.win_loss_pct)} puntos de probabilidad de ganar.{" "}
-        {result.explanation && !result.explanation.reveals_best
-          ? result.explanation.text
-          : "Hay algo mejor: mira jaques, capturas y amenazas."}
+        {result.explanation && !result.explanation.reveals_best ? (
+          <ExplanationText explanation={result.explanation} mover={exercise.color} />
+        ) : (
+          "Hay algo mejor: mira jaques, capturas y amenazas."
+        )}
       </p>
     );
   }
