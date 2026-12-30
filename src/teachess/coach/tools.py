@@ -29,7 +29,7 @@ from teachess.report.builder import (
 )
 
 MAX_LINE_PLIES = 5  # explanations use short lines, not long engine variations
-MAX_FACT_PLIES = 10  # further only to finish an exchange
+MAX_FACT_PLIES = 16  # further only to finish an exchange
 
 LEVELS: tuple[Classification, ...] = ("inaccuracy", "mistake", "blunder")
 _LEVEL_RANK: dict[str, int] = {level: rank for rank, level in enumerate(LEVELS)}
@@ -294,7 +294,16 @@ class EngineTools:
             "classification": classify(drop),
             "badge": move_badge(board_before, move, before, after, drop),
             "explanation": explanation.to_dict(marks=marks) if explanation else None,
-            **({"created": created.to_dict() if created else None} if marks else {}),
+            **(
+                {
+                    "created": created.to_dict() if created else None,
+                    "white_win_pct_before": round(win_percent(before), 1),
+                    "white_win_pct_after": round(win_percent(after), 1),
+                    "best_move_uci": before.best_move if best_san else None,
+                }
+                if marks
+                else {}
+            ),
             "fen_after": board.fen(),
             "best_reply_line": line_san(board.fen(), after.pv, MAX_LINE_PLIES),
             "material_before": material(board_before),
@@ -361,6 +370,19 @@ def material(board: chess.Board) -> str:
     return f"{'blancas' if white > black else 'negras'} +{abs(white - black)}"
 
 
+def _exchange_goes_on(board: chess.Board, moves: Sequence[str]) -> bool:
+    """Whether one of the next moves captures: a check can come before taking back."""
+    ahead = board.copy(stack=False)
+    for uci in moves:
+        move = chess.Move.from_uci(uci)
+        if not ahead.is_legal(move):
+            return False
+        if ahead.is_capture(move):
+            return True
+        ahead.push(move)
+    return False
+
+
 def move_facts(board: chess.Board, move: chess.Move) -> dict[str, Any]:
     """What a move changes on the board: the rival's checks and the mover's attacked pieces."""
     after = board.copy(stack=False)
@@ -408,8 +430,10 @@ def line_facts(board: chess.Board, line: Sequence[str]) -> list[dict[str, Any]]:
     facts = []
     for index, uci in enumerate(line[:MAX_FACT_PLIES]):
         move = chess.Move.from_uci(uci)
+        if not end.is_legal(move):
+            break
         # Never stop in the middle of an exchange: the balance would mislead.
-        if not end.is_legal(move) or (index > MAX_LINE_PLIES and not end.is_capture(move)):
+        if index > MAX_LINE_PLIES and not _exchange_goes_on(end, line[index : index + 2]):
             break
         san = end.variation_san([move])
         end.push(move)

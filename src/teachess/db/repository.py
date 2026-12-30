@@ -238,7 +238,16 @@ def get_move_analysis(conn: sqlite3.Connection, game_id: int) -> list[MoveAnalys
     rows = conn.execute(
         "SELECT * FROM move_analysis WHERE game_id = ? ORDER BY ply", (game_id,)
     ).fetchall()
-    return [_row_to_move(row) for row in rows]
+    moves = [_row_to_move(row) for row in rows]
+    # The second-best reply is stored once, with the move that answers it.
+    for index, (move, following) in enumerate(zip(moves, moves[1:], strict=False)):
+        reply = following.eval_before
+        if following.ply == move.ply + 1 and reply.depth == move.eval_after.depth:
+            after = replace(
+                move.eval_after, second_cp=reply.second_cp, second_mate=reply.second_mate
+            )
+            moves[index] = replace(move, eval_after=after)
+    return moves
 
 
 def list_analysis_versions(conn: sqlite3.Connection) -> dict[int, int]:

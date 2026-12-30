@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BEST_ARROW, drawableMarks, drawMarks, firstView, type JudgedMove, PLAYED_ARROW, showMove, triedMove } from "./marks";
+import { BEST_ARROW, drawableMarks, drawMarks, firstView, type JudgedMove, PLAYED_ARROW, showMove, triedMove, withBestArrow } from "./marks";
 import type { CreatedTactic, Explanation, ExplanationMarks, MoveEvaluation } from "./types";
 
 const HANGING: ExplanationMarks = {
@@ -18,6 +18,7 @@ const explain = (changes: Partial<Explanation> = {}): Explanation => ({
   moves: 1,
   reveals_best: false,
   marks: HANGING,
+  sequence: null,
   ...changes,
 });
 
@@ -91,6 +92,35 @@ describe("board of a move", () => {
     const rival = showMove({ ...good, against: true }, "game");
     expect(rival.squareStyles.c6!.boxShadow).toContain(PLAYED_ARROW);
     expect(showMove(good, "best").squareStyles).toEqual({}); // that board is another one
+  });
+
+  it("follows the explanation to the piece that falls", () => {
+    const steps = [
+      { san: "axb5", uci: "a6b5", fen: "one" },
+      { san: "Ke2", uci: "e1e2", fen: "two" },
+      { san: "b4", uci: "b5b4", fen: "three" },
+    ];
+    const told = { ...move, explanation: explain({ sequence: { start_fen: HANGING.fen, steps } }) };
+    expect(showMove(told, "why")).toMatchObject({ fen: HANGING.fen, position: "after", line: { at: 0 } });
+    const first = showMove(told, "why", 1); // the player's turn: only the move just made
+    expect(first).toMatchObject({ fen: "one", position: "line", arrows: [], line: { at: 1 } });
+    expect(Object.keys(first.squareStyles)).toEqual(["a6", "b5"]);
+    expect(showMove(told, "why", 2).arrows).toMatchObject([{ startSquare: "b5", endSquare: "b4" }]);
+    expect(showMove(told, "why", 9)).toMatchObject({ fen: "three", arrows: [] });
+  });
+
+  it("can follow Stockfish's line when no motive was found, without opening it alone", () => {
+    const sequence = { start_fen: HANGING.fen, steps: [{ san: "axb5", uci: "a6b5", fen: "one" }] };
+    const vague = { ...move, explanation: explain({ reason: "positional", sequence }) };
+    expect(firstView(vague.explanation)).toBe("game");
+    expect(showMove(vague, "why")).toMatchObject({ view: "why", squareStyles: {}, line: { at: 0 } });
+  });
+
+  it("adds the best move only on the board after the move", () => {
+    const after = withBestArrow(showMove(move, "why"), "e1e2");
+    expect(after.arrows.map((a) => a.color)).toEqual([PLAYED_ARROW, BEST_ARROW]);
+    const best = showMove(move, "best");
+    expect(withBestArrow(best, "e1e2")).toBe(best);
   });
 
   it("falls back to the game when there is nothing to show", () => {

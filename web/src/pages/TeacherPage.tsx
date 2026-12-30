@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
 import { Alert, Loading } from "../components/common";
@@ -263,8 +263,11 @@ const STARTERS = [
 
 /** The conversation with the Teacher, next to today's class. */
 function Talk() {
-  const { enabled, available, turns, send } = useTeacherChat();
+  const { enabled, available, ai, choices, choose, refresh, turns, send } = useTeacherChat();
+  const [params] = useSearchParams();
+  const [problem, setProblem] = useState<string | null>(null);
   if (!enabled) return null; // it would run on somebody else's subscription
+  const fail = (err: unknown) => setProblem(err instanceof Error ? err.message : String(err));
   return (
     <section id="clase" className="ruled ruled-strong teacher-chat">
       <div>
@@ -274,6 +277,31 @@ function Talk() {
           compruebo las jugadas con Stockfish.
         </p>
       </div>
+      {choices.length > 1 && (
+        <div className="teacher-choice">
+          <span className="muted small">Responde</span>
+          <div className="tabs" role="group" aria-label="Qué IA responde">
+            {choices.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={option === ai ? "tab tab-active" : "tab"}
+                aria-pressed={option === ai}
+                onClick={() => {
+                  if (option === ai) return;
+                  setProblem(null);
+                  choose(option).catch(fail);
+                }}
+              >
+                {option === "claude" ? "Claude (tu plan)" : "IA gratuita"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {params.get("ia") === "error" && !available && (
+        <Alert kind="error">No se ha podido conectar la IA. Prueba otra vez.</Alert>
+      )}
       <TeacherMessages />
       {available && turns.length === 0 && (
         <div className="teacher-starters">
@@ -297,6 +325,21 @@ function Talk() {
         </div>
       )}
       <TeacherForm />
+      {available && ai === "openrouter" && (
+        <p className="muted small">
+          Responde una IA gratuita, que puede equivocarse: fíate de Stockfish.{" "}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() =>
+              api.disconnectTeacher().then(refresh).catch(fail)
+            }
+          >
+            Desconectar la IA
+          </button>
+        </p>
+      )}
+      {problem && <Alert kind="error">{problem}</Alert>}
     </section>
   );
 }

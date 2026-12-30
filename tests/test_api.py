@@ -248,8 +248,8 @@ def test_game_detail(client: TestClient) -> None:
     assert client.get("/api/games/42").status_code == 404
 
 
-def test_only_the_players_mistakes_get_a_level() -> None:
-    headers = '[WhiteElo "1010"]\n[BlackElo "990"]\n\n'
+def test_mistakes_get_a_level_for_the_rating_of_who_moved() -> None:
+    headers = '[WhiteElo "2500"]\n[BlackElo "990"]\n\n'
     game = ImportedGame(
         platform="lichess",
         external_id="1",
@@ -268,7 +268,7 @@ def test_only_the_players_mistakes_get_a_level() -> None:
     levels = {m["ply"]: m["analysis"]["level"] for m in detail["moves"]}
     assert levels[6] == "visible"  # 3...Nf6 allows mate in one
     assert detail["moves"][2]["analysis"]["classification"] == "inaccuracy"
-    assert levels[3] is None  # 2. Qh5, the rival's
+    assert levels[3] == "visible"  # 2. Qh5, the rival's: hard to see for 990, not for 2500
 
 
 def test_game_story_and_practice(client: TestClient) -> None:
@@ -385,6 +385,10 @@ def test_engine_endpoints(config: ApiConfig, client: TestClient) -> None:
     assert evaluation["best_move"] == "g6" and evaluation["eval"] == "-1.00"
     move = ok(client.post("/api/engine/move", json={"fen": FEN_BEFORE_NF6, "move": "f8c5"}))
     assert move["move"] == "Bc5" and move["fen_after"].startswith("r1bqk1nr")
+    assert move["best_move_uci"] == "g7g6"
+    assert move["white_win_pct_before"] < move["white_win_pct_after"]
+    quick = {"fen": FEN_BEFORE_NF6, "move": "f8c5", "quick": True}
+    assert ok(client.post("/api/engine/move", json=quick))["depth"] <= 12
     bad = client.post("/api/engine/move", json={"fen": FEN_BEFORE_NF6, "move": "Ke3"})
     assert bad.status_code == 400 and "Jugadas legales" in bad.json()["detail"]
     assert client.post("/api/engine/evaluate", json={"fen": "nope"}).status_code == 400

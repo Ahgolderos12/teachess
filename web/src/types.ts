@@ -6,6 +6,7 @@ export type Badge =
   | "brilliant"
   | "great"
   | "best"
+  | "tricky"
   | "excellent"
   | "good"
   | "book"
@@ -107,6 +108,13 @@ export interface Explanation {
   moves: number | null;
   reveals_best: boolean; // the text names the best move
   marks: ExplanationMarks | null; // what to draw to show it
+  sequence: ExplanationSequence | null; // the whole line, to play it on the board
+}
+
+/** Moves from where the line starts until everything the text says has happened. */
+export interface ExplanationSequence {
+  start_fen: string; // before the move if `reveals_best`, else after it
+  steps: { san: string; uci: string; fen: string }[];
 }
 
 /** Arrows and squares that show an explanation on the board (src/teachess/engine/lines.py). */
@@ -160,7 +168,7 @@ export interface MoveAnalysis {
   classification: Classification;
   badge: Badge;
   explanation: Explanation | null;
-  level: Level | null; // only in the player's own mistakes
+  level: Level | null; // for the rating of who moved
   phase: Phase;
 }
 
@@ -177,6 +185,8 @@ export interface GameMove {
   clock_seconds: number | null;
   created: CreatedTactic | null;
   analysis: MoveAnalysis | null;
+  /** Only in variations: waiting for a first answer, or with a quick one being checked. */
+  pending?: "first" | "refining";
 }
 
 /** What only the list of games carries. */
@@ -329,6 +339,9 @@ export interface MoveEvaluation {
   badge: Badge;
   explanation: Explanation | null;
   created: CreatedTactic | null;
+  best_move_uci: string | null;
+  white_win_pct_before: number;
+  white_win_pct_after: number;
   fen_after: string;
   best_reply_line: string;
   depth: number;
@@ -592,9 +605,13 @@ export interface SyncStatus {
   refining: number; // games with a quick analysis still to be redone at full depth
 }
 
+export type TeacherAI = "claude" | "openrouter";
+
 export interface TeacherInfo {
   enabled: boolean;
-  available: boolean; // Claude Code is installed
+  available: boolean; // Claude Code is installed, or the free AI is connected
+  ai: TeacherAI; // who answers
+  choices: TeacherAI[]; // who could
 }
 
 export interface TeacherBoard {

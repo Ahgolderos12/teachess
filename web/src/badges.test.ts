@@ -20,6 +20,7 @@ describe("BADGES", () => {
   it("draws every badge with a glyph or a path", () => {
     for (const info of Object.values(BADGES)) expect(info.glyph ?? info.path).toBeTruthy();
     expect(BADGES.book.label).toBe("De libro");
+    expect(BADGES.tricky.glyph).toBe("!?");
   });
 });
 

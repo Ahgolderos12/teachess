@@ -85,10 +85,10 @@ def main() -> None:
     from teachess.ingest.http import make_client
     from teachess.update import LATEST_URL, Updater
 
-    # The Teacher's AI is the player's own Claude Code: not offered to other people.
+    # The Teacher's AI: free models, with an account of each player's own.
     config = replace(
         cli.web_config(load_settings(), ["127.0.0.1", "localhost"]),
-        teacher_enabled=False,
+        teacher_ais=("openrouter",),
         # The variable is for trying an update that is not published yet.
         updater=Updater(make_client, os.environ.get("TEACHESS_UPDATE_URL") or LATEST_URL),
     )

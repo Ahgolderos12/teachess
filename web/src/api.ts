@@ -23,6 +23,7 @@ import type {
   Status,
   SyncResult,
   SyncStatus,
+  TeacherAI,
   TeacherAnswer,
   TeacherInfo,
   Today,
@@ -146,6 +147,10 @@ export const api = {
     request<TeacherAnswer>(`/api/games/${gameId}/moves/${ply}/questions/${question}`),
   sync: () => request<SyncStatus>("/api/sync"),
   teacher: () => request<TeacherInfo>("/api/teacher"),
+  chooseTeacher: (ai: TeacherAI) =>
+    request<TeacherInfo>("/api/teacher", { method: "PUT", body: JSON.stringify({ ai }) }),
+  connectTeacher: () => post<{ url: string }>("/api/teacher/connection", {}),
+  disconnectTeacher: () => request<unknown>("/api/teacher/connection", { method: "DELETE" }),
   createTeacherChat: () => post<{ chat_id: string }>("/api/teacher/chats", {}),
   syncNow: () => post<Job<SyncResult>>("/api/sync", {}),
   job: <R>(id: string) => request<Job<R>>(`/api/jobs/${encodeURIComponent(id)}`),
@@ -161,8 +166,9 @@ export const api = {
     post<Job<AnalysisResult>>("/api/analyses", body),
   evaluate: (fen: string, gameId?: number) =>
     post<PositionEvaluation>("/api/engine/evaluate", { fen, game_id: gameId ?? null }),
-  evaluateMove: (fen: string, move: string, gameId?: number) =>
-    post<MoveEvaluation>("/api/engine/move", { fen, move, game_id: gameId ?? null }),
+  /** `quick`: a shallow answer at once, to be followed by the full one. */
+  evaluateMove: (fen: string, move: string, gameId?: number, quick = false) =>
+    post<MoveEvaluation>("/api/engine/move", { fen, move, game_id: gameId ?? null, quick }),
   /** `move` null: the player asked for the solution. */
   answerExercise: (gameId: number, ply: number, move: string | null) =>
     post<ExerciseAnswer>("/api/exercises/answers", { game_id: gameId, ply, move }),
