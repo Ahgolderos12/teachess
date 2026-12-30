@@ -48,7 +48,9 @@ def analysed() -> Any:
 started = time.monotonic()
 status = wait_for("start", 120, lambda: call("/api/status"))
 print(f"Started in {time.monotonic() - started:.1f} s: {status}")
-assert status["stockfish"] and status["published"] and not status["coach"]["web_enabled"]
+assert status["stockfish"] and not status["coach"]["web_enabled"]
+# Each player's own free AI, never the Claude subscription of whoever is using the computer.
+assert call("/api/teacher")["choices"] == ["openrouter"]
 assert '<div id="root">' in call("/")
 call("/api/imports", {"platform": "pgn", "user": "Luis", "pgn": PGN, "analyze": True})
 game = wait_for("full analysis", 180, analysed)
