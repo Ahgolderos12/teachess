@@ -4,6 +4,7 @@ import { api, askCoach } from "../api";
 import { TOOL_LABELS } from "../format";
 import type { Status } from "../types";
 import { Alert } from "./common";
+import { Moves } from "./Moves";
 
 interface ChatMessage {
   role: "user" | "coach";
@@ -151,7 +152,7 @@ function CoachChat({ gameId, model }: { gameId: number; model: string }) {
               </div>
             )}
             {m.text ? (
-              <p className="chat-text">{m.text}</p>
+              <p className="chat-text"><Moves text={m.text} /></p>
             ) : (
               m.role === "coach" && !m.error && busy && i === messages.length - 1 && (
                 <p className="muted">Pensando…</p>

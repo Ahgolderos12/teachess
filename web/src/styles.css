@@ -2003,6 +2003,23 @@ textarea {
   margin-right: 0;
 }
 
+/* A piece instead of its letter, in the colour of the text around it. */
+.figurine-move {
+  position: relative; /* keeps the hidden letter in place inside scrolling lists */
+  white-space: nowrap;
+}
+
+.figurine {
+  width: 1.04em;
+  height: 1.2em;
+  margin-right: 0.05em;
+  vertical-align: -0.24em;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
 .board-wrap {
   display: flex;
   gap: 0.5rem;

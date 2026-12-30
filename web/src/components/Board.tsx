@@ -13,7 +13,7 @@ const LIGHT = "#eef1dd";
 const DARK = "#6f9c7c";
 
 /** Own piece set on a 45×45 grid: [outline, inner lines]. */
-const SHAPES: Record<string, [body: string, detail: string]> = {
+export const SHAPES: Record<string, [body: string, detail: string]> = {
   P: ["M22.5 8a6 6 0 1 0 .01 0zM17 21h11l-1 3c0 6 3 9 6 13H12c3-4 6-7 6-13z", ""],
   R: ["M11 9h5v4h4V9h5v4h4V9h5v9l-4 3v11l4 5H11l4-5V21l-4-3z", "M15 21h15M15 32h15"],
   N: [
