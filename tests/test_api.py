@@ -199,6 +199,27 @@ def test_game_detail(client: TestClient) -> None:
     assert client.get("/api/games/42").status_code == 404
 
 
+def test_game_story_and_practice(client: TestClient) -> None:
+    ok(client.post("/api/imports", json={"platform": "lichess"}), 202)
+    unanalysed = ok(client.get("/api/games/1"))
+    assert unanalysed["story"] is None and unanalysed["exercises"] == 0
+    assert ok(client.get("/api/games/1/exercises"))["exercises"] == []
+
+    ok(client.post("/api/analyses", json={"game_id": 1}), 202)
+    game = ok(client.get("/api/games/1"))
+    assert game["story"]["ply"] == 6 and "3...Nf6" in game["story"]["text"]
+    assert game["exercises"] == 1
+    practice = ok(client.get("/api/games/1/exercises"))
+    assert practice["opponent"] == "Bob"
+    [exercise] = practice["exercises"]
+    assert exercise["ply"] == 6 and exercise["review"] is False
+    # Failing it here schedules the review, and it can still be practised again.
+    answer = {"game_id": 1, "ply": 6, "move": "Nf6"}
+    assert ok(client.post("/api/exercises/answers", json=answer))["next_review"]
+    assert ok(client.get("/api/games/1/exercises"))["exercises"][0]["review"] is True
+    assert client.get("/api/games/42/exercises").status_code == 404
+
+
 def test_user_report(client: TestClient) -> None:
     import_and_analyse(client)
     report = ok(client.get("/api/users/ALICE/report"))

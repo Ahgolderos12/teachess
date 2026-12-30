@@ -4,7 +4,6 @@ import { errorMessage, parseSse } from "./api";
 import {
   evalBarShare,
   formatAcpl,
-  formatClock,
   formatDate,
   formatDay,
   formatTimeControl,
@@ -38,13 +37,6 @@ describe("format", () => {
     expect(formatTimeControl("1/86400")).toBe("Diaria");
     expect(formatTimeControl(null)).toBe("—");
     expect(formatTimeControl("-")).toBe("—");
-  });
-
-  it("formats clocks", () => {
-    expect(formatClock(598)).toBe("9:58");
-    expect(formatClock(3723)).toBe("1:02:03");
-    expect(formatClock(0)).toBe("0:00");
-    expect(formatClock(null)).toBe("");
   });
 
   it("formats ACPL", () => {

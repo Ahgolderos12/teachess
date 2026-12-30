@@ -34,3 +34,15 @@ def test_failing_a_review_starts_over() -> None:
     history = attempts((0, False), (2, True), (9, False))
     assert next_review(history) == after(9 + INTERVALS[0])
     assert next_review(reversed(history)) == after(9 + INTERVALS[0])  # order does not matter
+
+
+def test_practising_before_the_review_is_due_does_not_bring_it_forward() -> None:
+    history = attempts((0, False), (1, True))
+    assert next_review(history) == after(INTERVALS[0])
+    assert next_review(attempts((0, False), (1, True), (2, True))) == after(2 + INTERVALS[1])
+    # Failing it, on the other hand, always starts over.
+    assert next_review(attempts((0, False), (2, True), (4, False))) == after(4 + INTERVALS[0])
+
+
+def test_failing_an_exercise_already_learned_or_solved_brings_it_back() -> None:
+    assert next_review(attempts((0, True), (5, False))) == after(5 + INTERVALS[0])

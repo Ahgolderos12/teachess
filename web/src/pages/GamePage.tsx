@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Arrow } from "react-chessboard";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
 import { BADGES } from "../badges";
@@ -12,15 +12,14 @@ import { Alert, JobProgress, Loading } from "../components/common";
 import { MoveBadge } from "../components/MoveBadge";
 import {
   formatAcpl,
-  formatClock,
   formatDay,
   formatNumber,
   formatPct,
   formatTimeControl,
   openingName,
-  PHASE_LABELS,
   PLATFORM_LABELS,
   scrollWithin,
+  shortExplanation,
   uciSquares,
 } from "../format";
 import { useAsync } from "../hooks";
@@ -91,6 +90,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const move: GameMove | undefined = current > 0 ? moves[current - 1] : undefined;
   const analysis = move?.analysis ?? null;
   const canShowBest = Boolean(analysis && analysis.best_move_uci && analysis.best_move_uci !== move?.uci);
+  const bestView = showBest && canShowBest;
 
   const goTo = useCallback(
     (ply: number, best = false) => {
@@ -136,32 +136,33 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const evaluation: Evaluation | null =
     current === 0
       ? game.start_eval
-      : showBest
+      : bestView
         ? (analysis?.eval_before ?? null)
         : (analysis?.eval_after ?? null);
 
   // --- board -----------------------------------------------------------------------
 
   const explorerFen = explorer ? explorer.fens[explorer.fens.length - 1]! : null;
-  const boardFen = explorerFen ?? (showBest && move ? move.fen_before : (move?.fen_after ?? game.start_fen));
+  const boardFen = explorerFen ?? (bestView && move ? move.fen_before : (move?.fen_after ?? game.start_fen));
 
   const arrows: Arrow[] = useMemo(() => {
-    if (explorer || !showBest || !move || !analysis) return [];
+    if (explorer || !bestView || !move || !analysis) return [];
     const result: Arrow[] = [];
     const played = uciSquares(move.uci);
     const best = uciSquares(analysis.best_move_uci);
-    if (played) result.push({ startSquare: played[0], endSquare: played[1], color: PLAYED_ARROW });
-    if (best && analysis.best_move_uci !== move.uci) {
-      result.push({ startSquare: best[0], endSquare: best[1], color: BEST_ARROW });
+    // Red means error: a good move that was not the best one gets no arrow.
+    if (played && analysis.classification !== "ok") {
+      result.push({ startSquare: played[0], endSquare: played[1], color: PLAYED_ARROW });
     }
+    if (best) result.push({ startSquare: best[0], endSquare: best[1], color: BEST_ARROW });
     return result;
-  }, [explorer, showBest, move, analysis]);
+  }, [explorer, bestView, move, analysis]);
 
   const squareStyles = useMemo(() => {
-    if (explorer || showBest || !move) return {};
+    if (explorer || bestView || !move) return {};
     const squares = uciSquares(move.uci);
     return squares ? { [squares[0]]: LAST_MOVE, [squares[1]]: LAST_MOVE } : {};
-  }, [explorer, showBest, move]);
+  }, [explorer, bestView, move]);
 
   // The verdict stays on the square the piece moved to, also when showing the best move.
   const explored = explorer?.moveEval;
@@ -280,7 +281,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
 
   return (
     <div className="game-page">
-      <GameHeader game={game} />
+      <GameHeader game={game} onSelect={(ply) => goTo(ply, true)} />
 
       {!analyzed && (
         <div className="analyse-banner">
@@ -361,9 +362,28 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
               >
                 ⇅
               </button>
+              {analyzed && (
+                <button
+                  type="button"
+                  className="button button-small button-secondary best-button"
+                  aria-pressed={bestView}
+                  disabled={!canShowBest}
+                  onClick={() => setShowBest((s) => !s)}
+                  title={
+                    canShowBest
+                      ? "Señala en el tablero la mejor jugada"
+                      : move
+                        ? "La jugada de la partida ya es la mejor"
+                        : "Elige una jugada para ver cuál era la mejor"
+                  }
+                >
+                  <MoveBadge badge="best" size={18} />
+                  Mejor
+                </button>
+              )}
               {status?.stockfish && (
                 <button type="button" className="button button-small button-secondary" onClick={startExplorer}>
-                  Explorar desde aquí
+                  Explorar
                 </button>
               )}
             </div>
@@ -379,15 +399,11 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
         </div>
 
         <div className="side-column">
-          {!explorer && (
-            <MoveDetail
-              move={move}
-              game={game}
-              showBest={showBest}
-              canShowBest={canShowBest}
-              onToggleBest={() => setShowBest((s) => !s)}
-            />
-          )}
+          {!explorer && <MoveStrip move={move} game={game} />}
+          <section className="moves-section">
+            <h2>Jugadas</h2>
+            <MoveList moves={moves} current={current} onSelect={(ply) => goTo(ply)} />
+          </section>
           {!explorer && analyzed && (
             <div className="exercise-actions">
               {nextCritical && nextCritical.ply !== current && (
@@ -400,11 +416,6 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
               </a>
             </div>
           )}
-
-          <section className="moves-section">
-            <h2>Jugadas</h2>
-            <MoveList moves={moves} current={current} onSelect={(ply) => goTo(ply)} />
-          </section>
         </div>
       </div>
 
@@ -513,10 +524,12 @@ const HEADLINES: Record<GameDetail["user_result"], string> = {
   unknown: "Partida contra",
 };
 
-function GameHeader({ game }: { game: GameDetail }) {
+function GameHeader({ game, onSelect }: { game: GameDetail; onSelect: (ply: number) => void }) {
+  const { state } = useLocation() as { state: { list?: string } | null };
+  const { story } = game;
   return (
     <header className="game-header">
-      <Link to="/games">Volver a Partidas</Link>
+      <Link to={`/games${state?.list ?? ""}`}>Volver a Partidas</Link>
       <h1>
         {HEADLINES[game.user_result]} {game.opponent}
       </h1>
@@ -532,6 +545,21 @@ function GameHeader({ game }: { game: GameDetail }) {
           </>
         )}
       </p>
+      {story && (
+        <p className="game-story">
+          {story.text}{" "}
+          {story.ply !== null && (
+            <button type="button" className="link-button" onClick={() => onSelect(story.ply!)}>
+              Ver ese momento
+            </button>
+          )}
+        </p>
+      )}
+      {game.exercises > 0 && (
+        <Link to={`/games/${game.id}/practice`} state={state} className="button">
+          Practicar esta partida: {game.exercises} {game.exercises === 1 ? "error" : "errores"}
+        </Link>
+      )}
     </header>
   );
 }
@@ -567,78 +595,43 @@ function PlayerBar({ game, color, fen }: { game: GameDetail; color: Color; fen: 
   );
 }
 
-function MoveDetail({
-  move,
-  game,
-  showBest,
-  canShowBest,
-  onToggleBest,
-}: {
-  move: GameMove | undefined;
-  game: GameDetail;
-  showBest: boolean;
-  canShowBest: boolean;
-  onToggleBest: () => void;
-}) {
+/** The current move in a few lines of fixed height, so the move list below never jumps. */
+function MoveStrip({ move, game }: { move: GameMove | undefined; game: GameDetail }) {
   if (!move) {
     return (
-      <section className="move-detail">
-        <h2>Posición inicial</h2>
-        <p>
-          Avanza con las flechas ← y → del teclado (↑ vuelve al inicio y ↓ va al final), o ve directo a tus errores con «Siguiente momento».
-        </p>
+      <section className="move-strip">
+        <div className="move-strip-head">
+          <h2>Posición inicial</h2>
+        </div>
+        <p className="muted">← y → pasan jugada; ↑ y ↓ van al inicio y al final.</p>
       </section>
     );
   }
   const a = move.analysis;
   const own = (whitePct: number) => Math.round(game.user_color === "white" ? whitePct : 100 - whitePct);
-  const failed = a !== null && a.classification !== "ok";
+  const failed = a !== null && a.classification !== "ok" && move.by_user;
   return (
-    <section className="move-detail">
-      <h2>
+    <section className="move-strip">
+      <div className="move-strip-head">
         {a && <MoveBadge badge={a.badge} size={32} />}
-        <span>
-          {a ? `${BADGES[a.badge].label}: ` : ""}
-          {move.label}
-          {move.san}
-        </span>
-      </h2>
-      {!a && <p className="muted">Sin análisis del motor.</p>}
-      {a && (
-        <>
-          <p>
-            {a.explanation?.text ?? BADGES[a.badge].meaning}
-            {a.explanation?.line && (
-              <span className="mono move-line">{a.explanation.line}</span>
-            )}
-          </p>
-          <p>
-            Tu probabilidad de ganar: del <strong>{own(a.eval_before.white_win_pct)} %</strong> al{" "}
-            <strong className={failed && move.by_user ? "move-bad" : ""}>
-              {own(a.eval_after.white_win_pct)} %
-            </strong>
-            .
-          </p>
-          {canShowBest && (
-            <p>
-              Mejor era <strong className="move-good">{a.best_move_san}</strong>.
-              {a.engine_line && a.engine_line !== a.explanation?.line && (
-                <span className="mono move-line">{a.engine_line}</span>
-              )}
-            </p>
-          )}
-          {canShowBest && (
-            <button type="button" className="link-button" onClick={onToggleBest}>
-              {showBest ? "Ver la posición tras la jugada" : "Ver la mejor jugada en el tablero"}
-            </button>
-          )}
-          <p className="muted small">
-            {move.by_user ? "Tu jugada" : "Jugada del rival"} · {PHASE_LABELS[a.phase].toLowerCase()} ·{" "}
-            evaluación {a.eval_before.text} → {a.eval_after.text}
-            {move.clock_seconds !== null ? ` · reloj ${formatClock(move.clock_seconds)}` : ""}
-          </p>
-        </>
-      )}
+        <div>
+          <h2>
+            {move.label}
+            {move.san}
+          </h2>
+          <span className="muted">{a ? BADGES[a.badge].label : "Sin análisis del motor"}</span>
+        </div>
+        {a && (
+          <div className="move-strip-win">
+            <span>
+              {own(a.eval_before.white_win_pct)} →{" "}
+              <strong className={failed ? "move-bad" : ""}>{own(a.eval_after.white_win_pct)} %</strong>
+            </span>
+            <span className="muted">Tu prob. de ganar</span>
+          </div>
+        )}
+      </div>
+      <p title={a?.explanation?.text}>{a?.explanation && shortExplanation(a.explanation.text)}</p>
     </section>
   );
 }

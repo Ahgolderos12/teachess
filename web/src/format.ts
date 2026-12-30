@@ -72,16 +72,6 @@ export function formatTimeControl(tc: string | null): string {
   return base >= 60 ? `${baseLabel} min` : baseLabel;
 }
 
-/** Remaining clock in seconds -> "9:58" or "1:02:03". */
-export function formatClock(seconds: number | null): string {
-  if (seconds === null || !Number.isFinite(seconds)) return "";
-  const total = Math.max(0, Math.round(seconds));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = String(total % 60).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
-}
-
 export function formatAcpl(acpl: number | null | undefined): string {
   return acpl === null || acpl === undefined ? "—" : String(Math.round(acpl));
 }
@@ -149,6 +139,11 @@ export function movingAverage(values: (number | null)[], size: number): (number 
     );
     return window.length ? window.reduce((a, b) => a + b, 0) / window.length : null;
   });
+}
+
+/** An explanation cut to one short line: the closing detail in brackets is left out. */
+export function shortExplanation(text: string): string {
+  return text.replace(/ \([^()]*\)(?=\.$)/, "");
 }
 
 const OPENING_NAMES: [prefix: string, name: string][] = [

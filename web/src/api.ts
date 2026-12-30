@@ -5,6 +5,7 @@ import type {
   Diagnosis,
   ExerciseAnswer,
   GameDetail,
+  GameExercises,
   GameRow,
   ImportResult,
   Job,
@@ -69,6 +70,7 @@ export const api = {
       user ? `/api/games?user=${encodeURIComponent(user)}` : "/api/games",
     ).then((r) => r.games),
   game: (id: number) => request<GameDetail>(`/api/games/${id}`),
+  gameExercises: (id: number) => request<GameExercises>(`/api/games/${id}/exercises`),
   stats: (user: string, query = "") =>
     request<PlayerStats>(`/api/users/${encodeURIComponent(user)}/stats${query ? `?${query}` : ""}`),
   diagnosis: (user: string, window = 20) =>

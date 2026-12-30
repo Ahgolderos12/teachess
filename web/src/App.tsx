@@ -7,6 +7,7 @@ import { GamePage } from "./pages/GamePage";
 import { GamesPage } from "./pages/GamesPage";
 import { ImportPage } from "./pages/ImportPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { PracticePage } from "./pages/PracticePage";
 import { StatsPage } from "./pages/StatsPage";
 import { TodayPage } from "./pages/TodayPage";
 import { useStatus } from "./status";
@@ -54,6 +55,7 @@ export function App() {
             <Route path="/games" element={<GamesPage />} />
             <Route path="/import" element={<ImportPage />} />
             <Route path="/games/:id" element={<GamePage />} />
+            <Route path="/games/:id/practice" element={<PracticePage />} />
             <Route
               path="/teacher"
               element={

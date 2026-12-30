@@ -157,6 +157,20 @@ def get_move_analysis(conn: sqlite3.Connection, game_id: int) -> list[MoveAnalys
     return [_row_to_move(row) for row in rows]
 
 
+def list_user_win_losses(conn: sqlite3.Connection, username: str) -> dict[int, list[float]]:
+    """Win probability lost by each of the player's own moves, per analysed game."""
+    rows = conn.execute(
+        "SELECT m.game_id, m.win_loss FROM move_analysis m JOIN games g ON g.id = m.game_id "
+        "WHERE g.username = ? AND g.analyzed_depth IS NOT NULL "
+        "AND (instr(m.fen_before, ' w ') > 0) = (g.user_color = 'white')",
+        (username,),
+    ).fetchall()
+    losses: dict[int, list[float]] = {}
+    for game_id, loss in rows:
+        losses.setdefault(game_id, []).append(loss)
+    return losses
+
+
 # Explicit column list: columns added by later migrations are appended at the end of the table.
 _MOVE_COLUMNS = (
     "game_id, ply, san, uci, fen_before, "

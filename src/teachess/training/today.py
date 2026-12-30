@@ -78,6 +78,16 @@ def exercises(
     return (reviews + fresh)[: max(0, MAX_EXERCISES - done_today)]
 
 
+def game_exercises(f: GameFacts, attempts: Sequence[Attempt] = ()) -> list[dict[str, Any]]:
+    """Every serious error of one game, in order, also the ones already solved."""
+    failed = {a.key for a in attempts if not a.solved}
+    return [
+        _exercise(f, um, review=(f.game_id, um.move.ply) in failed)
+        for um in f.user_moves
+        if _is_exercise(um.move)
+    ]
+
+
 def _progress(day: date, attempts: Sequence[Attempt]) -> dict[str, Any]:
     done = [a for a in attempts if a.day == day]
     reviews = [next_review(tried) for tried in group_attempts(attempts).values()]
@@ -122,7 +132,7 @@ def _exercise(f: GameFacts, um: UserMove, review: bool) -> dict[str, Any]:
         "win_before": round(white if is_white else 100 - white, 1),
         "win_after": round(um.win_after, 1),
         "explanation": explanation.to_dict() if explanation else None,
-        "review": review,  # failed before and due again
+        "review": review,  # failed before
     }
 
 

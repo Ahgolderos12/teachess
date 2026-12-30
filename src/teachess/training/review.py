@@ -3,6 +3,8 @@
 Only what was failed comes back: a mistake solved at the first try is done. A failed one
 returns after the first interval, and each success in a review moves it to the next one
 until it is learned. Failing again starts over. Days, not hours: one attempt counts per day.
+Solving it before it is due (practising a whole game) changes nothing: remembering it
+the next day does not prove it will be remembered in a week.
 """
 
 from collections.abc import Iterable
@@ -28,17 +30,17 @@ class Attempt:
 
 def next_review(attempts: Iterable[Attempt]) -> date | None:
     """When the exercise comes back, given all its attempts; None if it is done."""
-    step: int | None = None  # None: never failed
-    last: date | None = None
+    step = 0
+    due: date | None = None  # None: never failed, or learned
     for attempt in sorted(attempts, key=lambda a: a.day):
-        last = attempt.day
         if not attempt.solved:
             step = 0
-        elif step is not None:
+        elif due is not None and attempt.day >= due:
             step += 1
-    if last is None or step is None or step >= len(INTERVALS):
-        return None
-    return last + timedelta(days=INTERVALS[step])
+        else:
+            continue
+        due = attempt.day + timedelta(days=INTERVALS[step]) if step < len(INTERVALS) else None
+    return due
 
 
 def group_attempts(attempts: Iterable[Attempt]) -> dict[ExerciseKey, list[Attempt]]:

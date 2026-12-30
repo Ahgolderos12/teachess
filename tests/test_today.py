@@ -8,7 +8,7 @@ from teachess.engine.analysis import analyse_game
 from teachess.ingest.models import ImportedGame
 from teachess.patterns.facts import GameFacts, build_game_facts
 from teachess.training.review import Attempt
-from teachess.training.today import MAX_EXERCISES, exercises, today
+from teachess.training.today import MAX_EXERCISES, exercises, game_exercises, today
 from tests.fakes import SCHOLAR_PGN, ScriptedEngine, read
 
 DAY = date(2026, 12, 29)
@@ -105,3 +105,15 @@ def test_today_without_analysis_still_lists_recent_games() -> None:
     assert page["exercises"] == [] and page["focus"]["phase"] is None
     assert page["focus"]["games"] == 0
     assert page["recent"][0]["outcome"] == "loss" and page["recent"][0]["win_curve"] == []
+
+
+def test_a_game_can_be_practised_whole_even_if_already_answered() -> None:
+    game = scholar_facts()
+    [fresh] = game_exercises(game)
+    assert fresh["id"] == "1-6" and fresh["review"] is False
+    [solved] = game_exercises(game, [Attempt(1, 6, DAY, True)])
+    assert solved["review"] is False
+    [failed] = game_exercises(game, [Attempt(1, 6, DAY, False), Attempt(2, 6, DAY, False)])
+    assert failed["review"] is True
+    assert game_exercises(scholar_facts(color="white")) == []
+    assert game_exercises(scholar_facts(analysed=False)) == []

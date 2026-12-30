@@ -737,6 +737,10 @@ textarea {
   gap: 32px;
 }
 
+.back-link {
+  font-weight: 600;
+}
+
 .exercise,
 .today-summary {
   display: grid;
@@ -1427,6 +1431,25 @@ textarea {
 
 /* --- games list --------------------------------------------------------------------------- */
 
+.list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 14px;
+}
+
+.list-tools input,
+.list-tools select {
+  min-height: 44px;
+}
+
+.list-tools input {
+  flex: 1 1 240px;
+  max-width: 360px;
+  min-width: 0;
+}
+
 .game-rows {
   margin-top: 20px;
 }
@@ -1505,11 +1528,48 @@ textarea {
   font-weight: 600;
 }
 
+.game-header .game-story {
+  max-width: 68ch;
+  margin-top: 6px;
+  font-size: 1.12rem;
+  text-wrap: pretty;
+}
+
+.game-header .button {
+  margin-top: 8px;
+}
+
+@media (min-width: 901px) {
+  .game-header {
+    position: relative;
+  }
+
+  .game-header .button {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+  }
+
+  .game-header .game-story {
+    max-width: calc(100% - 340px);
+  }
+}
+
+.best-button {
+  gap: 0.35rem;
+}
+
+.best-button[aria-pressed="true"],
+.best-button[aria-pressed="true"]:hover {
+  border-color: var(--highlight);
+  background: var(--highlight);
+  color: var(--text);
+}
+
 .game-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
   gap: 40px;
-  align-items: start;
 }
 
 .board-column {
@@ -1680,35 +1740,47 @@ textarea {
 .side-column {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
   min-width: 0;
 }
 
-.move-detail {
+.move-strip {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-  font-size: 1.12rem;
+  gap: 6px;
 }
 
-.move-detail h2 {
+.move-strip-head {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-height: 52px;
+}
+
+.move-strip h2 {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   font-weight: 800;
 }
 
-.move-detail p {
+.move-strip p {
   margin: 0;
+  min-height: 1.45em;
+  font-size: 0.95rem;
 }
 
-.move-line {
-  display: block;
-  margin-top: 4px;
-  color: var(--muted);
+.move-strip-head .muted {
+  font-size: 0.9rem;
+}
+
+.move-strip-win {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .move-bad {
@@ -1716,15 +1788,20 @@ textarea {
 }
 
 .moves-section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   border-top: 1px solid var(--border);
-  padding-top: 18px;
+  padding-top: 14px;
 }
 
 .move-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: 300px;
+  flex: 1;
+  min-height: 280px;
+  contain: size; /* as tall as the board, never stretching the row */
   overflow-y: auto;
 }
 
@@ -2007,12 +2084,45 @@ textarea {
 
   .game-layout {
     grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .side-column .exercise-actions {
+    order: -1;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .side-column .exercise-actions .button {
+    flex: 1;
+    padding: 0.5rem;
+  }
+
+  .game-header .game-story {
+    font-size: 1rem;
+  }
+
+  .side-column .move-strip {
+    order: -2;
+  }
+
+  .move-strip p {
+    min-height: 2.9em; /* explanations take two lines */
   }
 }
 
 @media (max-width: 640px) {
   .filter-wide {
     grid-column: auto;
+  }
+
+  .list-tools input {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .list-tools-label {
+    display: none; /* the select keeps its name for screen readers */
   }
 
   .main {

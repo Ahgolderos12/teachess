@@ -33,7 +33,7 @@ export function ExerciseCard({
 }: {
   exercise: Exercise;
   position: string; // "Ejercicio 3 de 10"
-  onAnswered: () => void;
+  onAnswered: (answer: ExerciseAnswer) => void;
   onNext: () => void;
 }) {
   const { status } = useStatus();
@@ -60,7 +60,7 @@ export function ExerciseCard({
 
   const remember = (answer: ExerciseAnswer) => {
     setNextReview(answer.next_review);
-    onAnswered();
+    onAnswered(answer);
   };
 
   const showSolution = () => {

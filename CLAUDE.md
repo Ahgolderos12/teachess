@@ -136,6 +136,13 @@ Decisiones de insignias y motor (2026-12-29, pedidas por el usuario en su Notion
 - `ANALYSIS_VERSION` (`engine/models.py`): al subirla, la sincronización rehace en segundo plano los análisis antiguos o menos profundos, sin bajar nunca la profundidad de una partida. Esquema v4.
 - El usuario y Claude comparten la página «Teachess» de Notion para anotar mejoras y decidir qué sigue.
 
+Decisiones de la pantalla de análisis y la lista de partidas (2026-12-30, pedidas por el usuario):
+- Junto al tablero solo hay una **franja de la jugada actual** (`MoveStrip`): insignia, jugada, probabilidad de ganar antes → después y el motivo del fallo en una línea (sin el paréntesis final; completo en «Tus momentos críticos»). Tiene altura fija y la lista de jugadas ocupa el resto, hasta la altura del tablero.
+- Botón **«Mejor»**, como en Chess.com: enseña la posición anterior con la mejor jugada en verde. La flecha roja de la jugada hecha solo sale si fue un fallo.
+- **Frase resumen** (`patterns/story.py`, campo `story` de `GET /api/games/{id}`): el error decisivo (del jugador si perdió, del rival si ganó; en tablas, el mayor vuelco, sin llamarlo decisivo) y la precisión frente a la media del jugador, que es la misma de Progreso y necesita 5 partidas analizadas.
+- **«Practicar esta partida»** (`/games/{id}/practice`, `GET /api/games/{id}/exercises`): todos los errores serios (≥ 20 puntos) de la partida, en orden, también los ya resueltos. Las respuestas cuentan para la repetición espaciada y para los 10 ejercicios del día. Acertar un ejercicio antes de que toque su repaso no lo adelanta ni lo da por aprendido (`training/review.py`).
+- **Partidas**: búsqueda por rival o apertura (en español o como en el PGN, sin tildes) y orden, en la URL (`q`, `sort`, `dir`, junto a `show`). La lógica está en `web/src/gamesList.ts`. Las partidas sin el dato van siempre al final, y «Volver a Partidas» conserva la lista como estaba.
+
 ## Fuentes de datos
 
 - **Chess.com** (API pública, sin autenticación): `https://api.chess.com/pub/player/{usuario}/games/archives` y `.../games/{YYYY}/{MM}`. Enviar un `User-Agent` identificable y respetar los límites de uso.

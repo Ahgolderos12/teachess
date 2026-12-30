@@ -1,10 +1,11 @@
-import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
 import { Sparkline } from "../components/charts";
 import { Alert, JobProgress, Loading, ResultBadge } from "../components/common";
 import { formatDate, formatNumber, formatTimeControl, openingName, PLATFORM_LABELS } from "../format";
+import { type Direction, parseSort, searchGames, type SortKey, sortGames, SORTS } from "../gamesList";
 import { useAsync } from "../hooks";
 import { useStatus } from "../status";
 import { useSync, useSyncProgress } from "../sync";
@@ -22,12 +23,26 @@ export function GamesPage() {
   const [params, setParams] = useSearchParams();
   const user = params.get("user") ?? "";
   const filter = FILTERS[params.get("show") ?? ""] ? params.get("show")! : "all";
-  const setParam = (key: string, value: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setParams(next, { replace: true });
+  const query = params.get("q") ?? "";
+  const [sort, direction] = parseSort(params.get("sort"), params.get("dir"));
+  // Empty values are left out of the address.
+  const change = (values: Record<string, string>) => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        for (const [key, value] of Object.entries(values)) {
+          if (value) next.set(key, value);
+          else next.delete(key);
+        }
+        return next;
+      },
+      { replace: true },
+    );
   };
+  const setParam = (key: string, value: string) => change({ [key]: value });
+  // Local copy: the address updates in a transition, too late for a text field.
+  const [search, setSearch] = useState(query);
+  useEffect(() => setSearch((typed) => (typed.trim() === query ? typed : query)), [query]);
   const games = useAsync(() => api.games(user || undefined), [user]);
   const { running: syncing } = useSync();
   useSyncProgress(games.reload);
@@ -50,7 +65,11 @@ export function GamesPage() {
     }
   };
 
-  const shown = (games.data ?? []).filter(FILTERS[filter]!.test);
+  const shown = sortGames(
+    searchGames((games.data ?? []).filter(FILTERS[filter]!.test), query),
+    sort,
+    direction,
+  );
 
   if (status && status.games === 0) {
     return (
@@ -140,22 +159,72 @@ export function GamesPage() {
               </button>
             ))}
           </div>
+          <div className="list-tools">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setParam("q", e.target.value.trim());
+              }}
+              placeholder="Buscar rival o apertura"
+              aria-label="Buscar por rival o apertura"
+            />
+            <label className="field-inline">
+              <span className="list-tools-label">Ordenar por</span>
+              <select
+                aria-label="Ordenar por"
+                value={sort}
+                onChange={(e) => {
+                  const key = e.target.value as SortKey;
+                  change({ sort: key === "date" ? "" : key, dir: "" });
+                }}
+              >
+                {Object.entries(SORTS).map(([key, { label }]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => {
+                const next = direction === "asc" ? "desc" : "asc";
+                setParam("dir", next === SORTS[sort].first ? "" : next);
+              }}
+              title="Invertir el orden"
+            >
+              {directionLabel(sort, direction)}
+            </button>
+            <span className="muted" role="status">
+              {shown.length} {shown.length === 1 ? "partida" : "partidas"}
+            </span>
+          </div>
           <div className="game-rows">
             {shown.map((game) => (
               <GameLink key={game.id} game={game} />
             ))}
           </div>
-          {shown.length === 0 && <p className="muted">No hay partidas de este tipo.</p>}
+          {shown.length === 0 && <p className="muted">{query ? `No hay partidas que coincidan con «${query}».` : "No hay partidas de este tipo."}</p>}
         </>
       )}
     </section>
   );
 }
 
+function directionLabel(sort: SortKey, direction: Direction): string {
+  if (sort === "date") return direction === "desc" ? "Más recientes" : "Más antiguas";
+  if (sort === "opponent" || sort === "opening") return direction === "asc" ? "A → Z" : "Z → A";
+  return direction === "desc" ? "Mayor a menor" : "Menor a mayor";
+}
+
 function GameLink({ game }: { game: GameRow }) {
   const blunders = game.summary?.counts.blunder ?? 0;
+  const { search } = useLocation(); // so the game page can come back to this same list
   return (
-    <Link to={`/games/${game.id}`} className="game-row" title={PLATFORM_LABELS[game.platform]}>
+    <Link to={`/games/${game.id}`} state={{ list: search }} className="game-row" title={PLATFORM_LABELS[game.platform]}>
       <ResultBadge result={game.user_result} />
       <span className="game-row-name">
         <strong>{game.opponent}</strong>

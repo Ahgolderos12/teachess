@@ -262,9 +262,17 @@ def create_app(config: ApiConfig) -> FastAPI:
             report = load_game_report(conn, game_id)
             analysis = repo.get_move_analysis(conn, game_id) if report else []
         try:
-            return serializers.game_detail(stored, report, analysis)
+            detail = serializers.game_detail(stored, report, analysis)
         except ValueError:
             raise HTTPException(422, f"El PGN de la partida {game_id} no se puede leer.") from None
+        return {**detail, **backend.game_overview(game_id)}
+
+    @app.get("/api/games/{game_id}/exercises")
+    def exercises_of_game(game_id: int) -> dict[str, Any]:
+        try:
+            return backend.game_exercises(game_id)
+        except ToolInputError as exc:
+            raise HTTPException(404, str(exc)) from None
 
     @app.get("/api/users/{username}/report")
     def user_report(username: str) -> dict[str, Any]:

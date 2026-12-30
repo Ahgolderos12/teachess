@@ -110,6 +110,14 @@ export interface GameDetail extends GameRow {
   start_fen: string;
   start_eval: Evaluation | null;
   moves: GameMove[];
+  story: { text: string; ply: number | null } | null; // null until analysed
+  exercises: number; // own mistakes of this game that can be practised
+}
+
+export interface GameExercises {
+  game_id: number;
+  opponent: string;
+  exercises: Exercise[];
 }
 
 export type JobStatus = "queued" | "running" | "done" | "error";
@@ -369,7 +377,7 @@ export interface Exercise {
   win_before: number; // player's win probability (0-100)
   win_after: number;
   explanation: Explanation | null;
-  review: boolean; // failed before and due again
+  review: boolean; // failed before
 }
 
 export interface ExerciseAnswer {
