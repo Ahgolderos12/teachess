@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:browser": "python3 ../packaging/build_browser.py",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "preview": "vite preview"
@@ -22,6 +23,8 @@
     "@types/react": "19.3.2",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
+    "pyodide": "314.0.8",
+    "stockfish": "19.0.2",
     "typescript": "7.0.2",
     "vite": "8.3.8",
     "vitest": "5.1.1"

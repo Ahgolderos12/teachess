@@ -119,6 +119,13 @@ export interface ExplanationMarks {
   squares: MarkSquare[];
 }
 
+/** Tactic a move has just set up, good or bad (src/teachess/engine/created.py). */
+export interface CreatedTactic {
+  motif: "fork" | "discovered" | "pin" | "skewer" | "trapped";
+  text: string;
+  marks: ExplanationMarks; // always on the board after the move
+}
+
 export interface MarkArrow {
   from: string;
   to: string;
@@ -168,6 +175,7 @@ export interface GameMove {
   fen_before: string;
   fen_after: string;
   clock_seconds: number | null;
+  created: CreatedTactic | null;
   analysis: MoveAnalysis | null;
 }
 
@@ -314,6 +322,7 @@ export interface MoveEvaluation {
   classification: Classification;
   badge: Badge;
   explanation: Explanation | null;
+  created: CreatedTactic | null;
   fen_after: string;
   best_reply_line: string;
   depth: number;

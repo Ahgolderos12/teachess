@@ -58,10 +58,11 @@ teachess/
 │   ├── report/        # informe de errores por jugada (Fase 1)
 │   ├── accounts/      # cuentas de un Teachess publicado: sesiones, invitaciones y datos por persona
 │   ├── api/           # API web (FastAPI): partidas, estadísticas, tareas, sincronización, motor, coach, chat del Teacher
+│   ├── browser.py     # Teachess entero dentro de una página web (Pyodide), sin servidor
 │   ├── config.py      # configuración desde variables de entorno / .env
 │   └── cli.py         # punto de entrada de línea de comandos
 ├── tests/
-├── packaging/         # instalador de Windows y su comprobación
+├── packaging/         # instalador de Windows y su comprobación; versión web sin servidor
 ├── scripts/           # arranque desde los accesos directos de Windows; generar el libro de aperturas
 ├── web/               # aplicación web (React + Vite); `npm run build` genera web/dist
 ├── data/              # (gitignored) partidas y bases locales
@@ -181,6 +182,7 @@ Decisiones del analizador (2026-12-30, aprobadas por el usuario salvo donde se i
 - **Datos para dibujar** (`explanation.marks`: tablero, flechas y casillas con su papel; tipos en `web/src/types.ts`). No se envían al LLM. Cuando el motivo se ve en un tablero posterior, `path` trae las jugadas que llevan a él.
 - **Jugadas con icono de pieza** (2026-12-30, pedido por el usuario, como en Chess.com): la web enseña un caballo pequeño y «a4» en lugar de «Na4». Todo texto con jugadas pasa por `<Moves>` o `<ExplanationText>` (`components/Moves.tsx`; las reconoce `moves.ts`), también los textos nuevos. Pieza hueca, blancas; rellena, negras: el bando sale de la numeración o de `color`, y en las respuestas del Teacher de `own_moves`. La API, `chess.js` y lo que se envía a Claude siguen usando la letra, que también se conserva al copiar y para lectores de pantalla.
 - **Dibujo en el tablero** (2026-12-30, `web/src/marks.ts`): botón «¿Por qué?» junto a «Mejor». Rojo, lo que la jugada regala y la respuesta del rival; verde, lo que dejaba pasar; naranja, la pieza que lo aprovecha. Al pasar jugadas se dibuja solo si el motivo está en ese mismo tablero; al ir a un momento crítico se abre siempre, aunque haya que enseñar otro (la franja dice «En el tablero, tras…»). Si la explicación es la genérica no se dibuja nada: una flecha sugeriría un motivo que nadie ha encontrado. **En todos los tableros** (pedido por el usuario): análisis, explorador, Hoy, «Practicar esta partida» y Teacher usan la misma lógica (`showMove`) y los mismos botones (`components/BoardViews.tsx`); un tablero nuevo también debe llevarlos. En los ejercicios están desde la primera pantalla («¿Qué estabas pensando?»), sin nada dibujado hasta pulsarlos; pulsar «Mejor», o un «¿Por qué?» que desvela la mejor jugada, cuenta como ver la solución. Única excepción: en el modo «Responder» de la clase con Claude no se dibuja nada.
+- **Lo que crea cada jugada** (2026-12-30, pedido por el usuario; `engine/created.py`, campo `created` de cada jugada en `GET /api/games/{id}` y en `/api/engine/move`): al pasar por una jugada, el tablero dibuja solo el ataque doble, la descubierta, la clavada, la enfilada o la pieza atrapada que esa jugada acaba de crear, sea de quien sea y aunque sea buena. Solo lo nuevo, nunca todo lo que haya en la posición. Naranja, la pieza que lo hace; las piezas atacadas, en verde si son del rival y en rojo si son tuyas. Se calcula del tablero, sin motor, al servir la partida; no valora la jugada. No cuenta si la pieza que lo hace se puede comer sin perder material, ni las clavadas de peones. Si la jugada es un fallo cuyo motivo está en ese tablero, se dibuja antes el fallo.
 - **Flechas del jugador** (2026-12-30, pedido por el usuario): en todos los tableros se dibujan arrastrando con el botón derecho, en azul para no confundirlas con las explicaciones; repetir una la borra y un clic normal las borra todas. Se activa en `components/Board.tsx`, no en cada pantalla.
 - **Libro de aperturas** (`engine/book.py`, `engine/openings.tsv`, 7982 posiciones): datos CC0 de `lichess-org/chess-openings`, incluidos en el paquete; se rehacen con `scripts/build_openings.py`. Compara posiciones, no el orden de las jugadas. Solo recoge aperturas con nombre: salirse del libro no es un error, y estar en él no significa que la jugada sea buena. La insignia «De libro» nunca tapa un fallo, y `book` en `GET /api/games/{id}` dice qué jugada se sale y cuáles seguían dentro. La web lo marca en la lista de jugadas y, en esa jugada, nombra las alternativas si no hay un fallo que explicar.
 - **Repaso a más profundidad de las jugadas dudosas: medido y descartado.** Con 69 jugadas reales a menos de 3 puntos de un umbral, comparadas con profundidad 24: repasarlas a 22 cambia 18 etiquetas, pero arregla 10 y estropea 8 (aciertos 56 → 58), y a 20 empeora (52). Costaría alrededor de un 80 % más de tiempo por partida. Están de verdad en la frontera: más profundidad no las aclara. `ANALYSIS_VERSION` sigue en 2.
@@ -214,6 +216,14 @@ Decisiones del rediseño del análisis (2026-12-30, pedido por el usuario tomand
 - Los porcentajes de una apertura son partidas ganadas, no puntos. Las posiciones de vista previa paran donde el libro da nombre a la familia.
 - El menú lateral se minimiza a iconos y lo recuerda el navegador (`teachess.rail.collapsed`).
 - Los enlaces de la pantalla de partida no van en verde subrayado: son fichas o botones.
+
+Decisiones de la versión web sin servidor (2026-12-30; el usuario la prefiere al instalador, que queda guardado):
+- `npm run build:browser` (o `packaging/build_browser.py --base /teachess/`) genera `web/dist-browser`: archivos estáticos para cualquier alojamiento gratuito. **No está publicada**: solo con el visto bueno del usuario.
+- **Es el mismo programa**, no una reescritura: el Python de `src/teachess` corre en el navegador con Pyodide, en un Web Worker (`web/src/local/worker.ts`), y `api.ts` le pide a él lo que en local pide por HTTP. Lo que se añada a la API o a la web funciona también aquí si no usa hilos, procesos ni paquetes nuevos (los que haya van en `PACKAGES`).
+- **Sin hilos y sin esperar** (`src/teachess/browser.py`): cuando falta una evaluación o una descarga, el código se corta (`Pending`), la página la trae y el mismo código se repite desde el principio. Por eso los pasos de una tarea que no se deben repetir van en `config.once`. No usa JSPI ni `SharedArrayBuffer`: funciona en navegadores algo antiguos y sin cabeceras especiales.
+- Stockfish 19 *lite* (red pequeña), hasta 4 a la vez, a profundidad 12 y sin afinado posterior. Medido en un servidor: abrir, 4-5 s, y unos 3 s por partida. Sin medir en un móvil real.
+- **Los datos solo están en ese navegador** (IndexedDB): Importar permite guardar y recuperar una copia. Una sola pestaña a la vez, con Web Locks.
+- Sin chat con IA; las preguntas preparadas sí funcionan.
 
 ## Fuentes de datos
 
@@ -285,6 +295,9 @@ cd web && npm install && npm run build
 
 # Instalador de Windows (en Linux, con nsis) -> build/Teachess-instalador.exe
 packaging/build.sh
+
+# Versión web sin servidor -> web/dist-browser
+cd web && npm run build:browser
 
 # CLI
 uv run teachess --version

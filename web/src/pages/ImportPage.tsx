@@ -4,8 +4,10 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { Alert, JobProgress } from "../components/common";
+import { DataCopy } from "../components/DataCopy";
 import { PlayersForm } from "../components/PlayersForm";
 import { PLATFORM_LABELS } from "../format";
+import { IN_BROWSER } from "../local/client";
 import { useStatus } from "../status";
 import { useSync } from "../sync";
 import type { Color, ImportResult, Job, Platform } from "../types";
@@ -189,6 +191,7 @@ export function ImportPage() {
           />
         </>
       )}
+      {IN_BROWSER && <DataCopy />}
     </section>
   );
 }
@@ -200,7 +203,7 @@ function ImportSummary({ result }: { result: ImportResult }) {
         <strong>{result.new}</strong> partida(s) nueva(s), {result.existing} ya importada(s),{" "}
         {result.skipped} descartada(s) (variantes, partidas inválidas o en las que no jugabas).
       </p>
-      {result.analysis && <p>Analizadas: {result.analysis.analyzed}. Se afinan en segundo plano.</p>}
+      {result.analysis && <p>Analizadas: {result.analysis.analyzed}.{" "}{IN_BROWSER ? "" : "Se afinan en segundo plano."}</p>}
       {result.analysis_error && <p>No se pudieron analizar: {result.analysis_error}</p>}
       <p>
         <Link to={`/?user=${encodeURIComponent(result.username)}`}>Ver las partidas</Link>

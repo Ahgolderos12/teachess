@@ -11,6 +11,14 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Versión web sin servidor para los amigos (2026-12-30, en la PR #10)
+
+- [x] El programa entero corre en el navegador (`npm run build:browser`, `src/teachess/browser.py`, `web/src/local/`). Probado en Chromium, escritorio y tamaño móvil, con Chess.com simulado.
+- [x] Chess.com y Lichess dejan descargar partidas desde otra página: comprobado con `fetch` en el PC del usuario (falta repetirlo desde una dirección pública).
+- [ ] Que el usuario la vea; probarla en un móvil de verdad y en Safari y Firefox.
+- [ ] Publicarla (GitHub Pages u otro alojamiento gratuito), solo con su visto bueno. GitHub Actions no arrancaba ningún trabajo del repositorio ese día.
+- El instalador de Windows queda guardado, sin probar en un Windows.
+
 ## Rediseño «Verde torneo» (terminado, en la PR #6)
 
 - [x] Análisis en paralelo (`TEACHESS_WORKERS`): unas 5 veces más rápido en el equipo Windows.
@@ -61,6 +69,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [x] Teacher en toda la web, «¿Qué estabas pensando?» y memoria editable (decisiones en `CLAUDE.md`). Falta que el usuario lo pruebe con sus partidas.
 - [x] Escribirle libremente al Teacher en la web, también en Windows, con el Claude Code del usuario y su plan (decisiones en `CLAUDE.md`).
 - [x] Pintar en el tablero los `marks` (botón «¿Por qué?») y enseñar la salida del libro en la lista de jugadas. En los ejercicios, desde la primera pantalla. Falta que el usuario lo pruebe con sus partidas.
+- [x] El análisis dibuja solo la clavada, el ataque doble y demás que crea cada jugada (`engine/created.py`). Falta que el usuario lo pruebe. La versión que funcione solo en el navegador tiene que portarlo.
 - [x] «Errores a tu nivel» (`engine/level.py`, decisiones en `CLAUDE.md`): etiquetas en la partida y en los ejercicios, y Hoy empieza por los que podías ver.
 - [ ] Ajustar los límites de «Errores a tu nivel» cuando el usuario lo pruebe con sus partidas (en el repositorio solo hay 47 fallos suyos de muestra).
 

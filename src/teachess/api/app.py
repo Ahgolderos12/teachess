@@ -69,6 +69,10 @@ class ApiConfig:
     editable_players: bool = True  # False with accounts: each account has its own (hosted.py)
     processor: Processor | None = None  # shared between the accounts of a published Teachess
     updater: Updater | None = None  # only the installed program updates itself from the web
+    # A web page has no threads, sockets nor processes: browser.py does these its own way.
+    once: Callable[[tuple[str, ...], Callable[[], Any]], Any] = lambda _, step: step()
+    analyse_games: Callable[..., dict[str, Any]] = analyse_games
+    start_sync: Callable[[SyncService], None] = SyncService.start
 
 
 # --- request bodies -----------------------------------------------------------------
@@ -206,7 +210,7 @@ def create_app(config: ApiConfig) -> FastAPI:
     refiner = Refiner(
         jobs,
         outdated_games,
-        lambda game_id, checkpoint: analyse_games(
+        lambda game_id, checkpoint: config.analyse_games(
             config.db_path,
             config.open_engine,
             [game_id],
@@ -228,7 +232,7 @@ def create_app(config: ApiConfig) -> FastAPI:
     ) -> dict[str, Any]:
         """The analysis the player waits for: shallow unless they asked for a `depth`."""
         with refiner.paused():
-            return analyse_games(
+            return config.analyse_games(
                 config.db_path,
                 config.open_engine,
                 game_ids,
@@ -236,6 +240,13 @@ def create_app(config: ApiConfig) -> FastAPI:
                 progress,
                 config.analysis_workers,
             )
+
+    def import_step(platform: Platform, user: str, *args: Any) -> dict[str, Any]:
+        imported: dict[str, Any] = config.once(
+            ("import", platform, user),
+            lambda: import_games(config.db_path, config.http_client, platform, user, *args),
+        )
+        return dict(imported)
 
     def run_sync(progress: Progress) -> dict[str, Any]:
         """Import the newest games of every configured player and analyse what is new, quickly.
@@ -247,16 +258,7 @@ def create_app(config: ApiConfig) -> FastAPI:
         for platform, user in players:
             entry: dict[str, Any] = {"platform": platform, "user": user}
             try:
-                imported = import_games(
-                    config.db_path,
-                    config.http_client,
-                    platform,
-                    user,
-                    config.sync_max_games,
-                    None,
-                    None,
-                    progress,
-                )
+                imported = import_step(platform, user, config.sync_max_games, None, None, progress)
                 entry["new"] = imported["new"]
                 report["new"] += imported["new"]
                 if imported["new"]:
@@ -294,7 +296,7 @@ def create_app(config: ApiConfig) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         start_refining()  # whatever was left when the server last closed
-        sync.start()
+        config.start_sync(sync)
         yield
         refiner.stop()
         sync.stop()
@@ -525,9 +527,7 @@ def create_app(config: ApiConfig) -> FastAPI:
             raise HTTPException(400, "Pega o sube un PGN.")
 
         def run(progress: Progress) -> dict[str, Any]:
-            result = import_games(
-                config.db_path,
-                config.http_client,
+            result = import_step(
                 request.platform,
                 username,
                 request.max_games,
@@ -576,8 +576,12 @@ def create_app(config: ApiConfig) -> FastAPI:
         return jobs.submit("analysis", run)
 
     def _pending_games(username: str) -> list[int]:
-        with backend.connection() as conn:
-            return [g.id for g in repo.list_games(conn, username=username, pending_only=True)]
+        def find() -> list[int]:
+            with backend.connection() as conn:
+                return [g.id for g in repo.list_games(conn, username=username, pending_only=True)]
+
+        pending: list[int] = config.once(("pending", username), find)
+        return pending
 
     @app.get("/api/sync")
     def sync_status() -> dict[str, Any]:
