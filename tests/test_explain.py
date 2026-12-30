@@ -1,6 +1,11 @@
 """Explanations are read off engine lines; these tests script the lines."""
 
+import json
+from pathlib import Path
+from typing import Any
+
 import chess
+import pytest
 
 from teachess.engine.explain import Explanation, explain_move
 from teachess.engine.models import PositionEval
@@ -110,3 +115,146 @@ def test_lost_castling_and_checks() -> None:
     result = explain(fen, "f3g5", line("c1d2"), reply)
     assert result.reason == "king_exposed"
     assert "sin poder enrocar" in result.text
+
+
+# --- motives, on positions from real games -----------------------------------------------
+
+# One position per motive with the lines Stockfish stored for it and the text, which was read
+# against those lines before writing it down.
+CASES: list[dict[str, Any]] = json.loads(
+    (Path(__file__).parent / "fixtures" / "explanations.json").read_text(encoding="utf-8")
+)
+
+
+def stored(data: dict[str, Any]) -> PositionEval:
+    pv = tuple(data["pv"].split())
+    return PositionEval(data["cp"], data["mate"], pv[0] if pv else None, pv, 18)
+
+
+def explain_case(case: dict[str, Any]) -> Explanation:
+    return explain(
+        case["fen"], case["move"], stored(case["best"]), stored(case["reply"]), case["loss"]
+    )
+
+
+@pytest.mark.parametrize("case", CASES, ids=[f"{c['reason']}-{c['move']}" for c in CASES])
+def test_motives_from_real_games(case: dict[str, Any]) -> None:
+    result = explain_case(case)
+    assert (result.reason, result.text) == (case["reason"], case["text"])
+
+
+def test_real_games_cover_the_motives() -> None:
+    covered = {case["reason"] for case in CASES}
+    assert covered >= {
+        "allows_fork",
+        "allows_discovered",
+        "allows_pin",
+        "allows_defender_removal",
+        "allows_trap",
+        "allows_draw",
+        "missed_draw",
+        "king_shield",
+        "should_castle",
+        "allows_seventh",
+        "wrong_recapture",
+        "bad_trade",
+        "weak_pawns",
+        "slow_development",
+        "loses_tempo",
+        "missed_tempo",
+        "positional",
+    }
+
+
+@pytest.mark.parametrize("case", CASES, ids=[f"{c['reason']}-{c['move']}" for c in CASES])
+def test_marks_match_the_board_they_are_drawn_on(case: dict[str, Any]) -> None:
+    result = explain_case(case)
+    marks = result.marks
+    assert marks is not None
+    board, played = chess.Board(case["fen"]), chess.Board(case["fen"])
+    played.push_uci(case["move"])
+    drawn = chess.Board(marks.fen)
+    if marks.position != "line":
+        assert drawn.fen() == (board if marks.position == "before" else played).fen()
+    replied = drawn.copy()
+    for origin, target, role in marks.arrows:
+        if role in ("best", "reply"):
+            assert any((m.from_square, m.to_square) == (origin, target) for m in drawn.legal_moves)
+            replied.push(chess.Move(origin, target))
+        elif role == "attack":  # from where the piece stands once the drawn move is played
+            between = chess.SquareSet.between(origin, target) & replied.occupied
+            assert target in replied.attacks(origin) or len(between) == 1  # skewered
+        else:
+            between = chess.SquareSet.between(origin, target) & drawn.occupied
+            assert len(between) == 1  # the pinned piece
+        assert role != "best" or result.reveals_best
+    assert all(drawn.piece_at(square) for square, _ in marks.squares)
+
+
+def test_marks_as_the_api_sends_them() -> None:
+    fen = "4k3/1p3ppp/p7/8/8/2N5/PP3PPP/4K3 w - - 0 1"
+    result = explain(fen, "c3b5", line("e1e2"), line("a6b5", "e1e2", "e8e7"))
+    assert result.to_dict()["marks"] == {
+        "position": "after",
+        "fen": "4k3/1p3ppp/p7/1N6/8/8/PP3PPP/4K3 b - - 1 1",
+        "arrows": [{"from": "a6", "to": "b5", "role": "reply"}],
+        "squares": [{"square": "b5", "role": "target"}],
+    }
+    assert "marks" not in result.to_dict(marks=False)
+
+
+# --- motives without a real example ------------------------------------------------------
+
+
+def test_knight_outpost() -> None:
+    fen = "6k1/5ppp/2n5/4p3/4P3/8/5PPP/R5K1 w - - 0 30"
+    refutation = line("c6d4", "a1a7", "g7g6", "a7a8")
+    result = explain(fen, "h2h3", line("a1c1", "g7g6", "c1c5"), refutation, 15)
+    assert result.reason == "allows_outpost"
+    assert "se instale en d4" in result.text
+    # The best move allows it too, so it is not what was wrong.
+    result = explain(fen, "h2h3", line("a1a6", "c6d4", "g1f1"), refutation, 25)
+    assert result.reason == "positional"
+    # A pawn on c2 can chase the knight away.
+    fen = "6k1/5ppp/2n5/4p3/4P3/8/2P2PPP/R5K1 w - - 0 30"
+    result = explain(fen, "h2h3", line("a1c1", "g7g6", "c1c5"), refutation, 15)
+    assert result.reason == "positional"
+
+
+def test_passed_pawn() -> None:
+    fen = "6k1/5ppp/8/3pp3/8/4P3/5PPP/6K1 w - - 0 30"
+    best = line("g1f1", "g8f8", "f1e2", "f8e7")
+    result = explain(fen, "h2h3", best, line("d5d4", "e3e4", "g8f8", "g1f1"))
+    assert result.reason == "allows_passed_pawn"
+    assert result.text == "Permite al rival un peón pasado y avanzado en d4."
+    # The best move allows it too.
+    best = line("g1f1", "d5d4", "e3e4", "g8f8", "f1e1")
+    result = explain(fen, "h2h3", best, line("d5d4", "e3e4", "g8f8", "g1f1"))
+    assert result.reason == "positional"
+
+
+def test_positional_pin() -> None:
+    fen = "2b1k3/5ppp/8/8/8/5N2/3P1PPP/3QK3 w - - 0 30"
+    best = line("h2h3", "e8e7", "d2d4")
+    result = explain(fen, "d2d3", best, line("c8g4", "d3d4", "e8e7"), 15)
+    assert result.reason == "allows_pin"
+    assert result.text == (
+        "Permite una clavada: Bg4 deja el caballo de f3 clavado contra la dama de d1."
+    )
+    # Too small a defect to be the reason of a blunder.
+    result = explain(fen, "d2d3", best, line("c8g4", "d3d4", "e8e7"), 40)
+    assert result.reason == "positional"
+
+
+def test_trading_when_behind() -> None:
+    fen = "3rk3/5ppp/1n6/8/8/8/5PPP/3RK3 w - - 0 30"
+    result = explain(fen, "d1d8", line("d1a1", "e8e7"), line("e8d8", "e1e2"), 15)
+    assert result.reason == "bad_trade"
+    assert result.text.startswith("Cambia las torres yendo por detrás en material")
+
+
+def test_minor_defects_do_not_explain_big_mistakes() -> None:
+    for case in CASES:
+        if case["reason"] in ("weak_pawns", "slow_development", "missed_tempo"):
+            assert case["loss"] < 20
+            assert explain_case({**case, "loss": 45}).reason != case["reason"]
