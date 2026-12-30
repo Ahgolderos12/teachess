@@ -29,7 +29,7 @@ from teachess.report.builder import (
 )
 
 MAX_LINE_PLIES = 5  # explanations use short lines, not long engine variations
-MAX_FACT_PLIES = 10  # further only to finish an exchange
+MAX_FACT_PLIES = 16  # further only to finish an exchange
 
 LEVELS: tuple[Classification, ...] = ("inaccuracy", "mistake", "blunder")
 _LEVEL_RANK: dict[str, int] = {level: rank for rank, level in enumerate(LEVELS)}
