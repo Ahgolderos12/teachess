@@ -58,7 +58,7 @@ class StockfishEngine:
             return cached
 
         if board.is_game_over():
-            result = PositionEval(*_terminal_score(board), best_move=None, pv=(), depth=0)
+            result = PositionEval(*terminal_score(board), best_move=None, pv=(), depth=0)
         else:
             limit = chess.engine.Limit(depth=depth, time=self._soft_time_limit)
             lines = self._engine.analyse(board, limit, multipv=ENGINE_LINES)
@@ -79,7 +79,7 @@ class StockfishEngine:
         return result
 
 
-def _terminal_score(board: chess.Board) -> tuple[int | None, int | None]:
+def terminal_score(board: chess.Board) -> tuple[int | None, int | None]:
     outcome = board.outcome()
     if outcome is None or outcome.winner is None:
         return 0, None

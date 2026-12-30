@@ -80,7 +80,7 @@ def _fetch(
 
 
 @dataclass
-class _GameWork:
+class GameWork:
     """A game whose positions are shared out among the workers."""
 
     game_id: int
@@ -113,10 +113,10 @@ def analyse_games(
     progress(0, total, "Arrancando Stockfish…")
     with closing(repo.connect(db_path)) as conn:
         games = [
-            plan for i in game_ids if (plan := _plan_game(conn, i, depth, keep_deeper)) is not None
+            plan for i in game_ids if (plan := plan_game(conn, i, depth, keep_deeper)) is not None
         ]
     finished = total - len(games)  # unreadable games have nothing to analyse
-    pending: SimpleQueue[tuple[_GameWork, list[chess.Board]]] = SimpleQueue()
+    pending: SimpleQueue[tuple[GameWork, list[chess.Board]]] = SimpleQueue()
     chunk_count = 0
     for game in games:
         chunks = [
@@ -171,9 +171,9 @@ def analyse_games(
     return {"analyzed": len(games), "depth": depth, "game_ids": game_ids}
 
 
-def _plan_game(
+def plan_game(
     conn: sqlite3.Connection, game_id: int, depth: int, keep_deeper: bool
-) -> _GameWork | None:
+) -> GameWork | None:
     stored = repo.get_game(conn, game_id)
     parsed = chess.pgn.read_game(io.StringIO(stored.game.pgn)) if stored else None
     if stored is None or parsed is None:
@@ -185,4 +185,4 @@ def _plan_game(
     for move in parsed.mainline_moves():
         board.push(move)
         positions.append(board.copy())
-    return _GameWork(game_id, stored.game.pgn, parsed, depth, positions)
+    return GameWork(game_id, stored.game.pgn, parsed, depth, positions)

@@ -1,3 +1,4 @@
+import { IN_BROWSER, localFetch } from "./local/client";
 import type {
   AnalysisResult,
   CoachEvent,
@@ -27,6 +28,9 @@ import type {
   Today,
   UpdateStatus,
 } from "./types";
+
+const send = (path: string, init: RequestInit) =>
+  IN_BROWSER ? localFetch(path, init) : fetch(path, init);
 
 export class ApiError extends Error {
   constructor(
@@ -63,7 +67,7 @@ export function onSignedOut(listener: () => void): () => void {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await send(path, {
       ...init,
       headers: { "Content-Type": "application/json", ...init?.headers },
     });
@@ -213,7 +217,7 @@ async function streamAnswer(
   body: unknown,
   onEvent: (event: CoachEvent) => void,
 ): Promise<void> {
-  const response = await fetch(path, {
+  const response = await send(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

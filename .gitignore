@@ -19,3 +19,4 @@ data/*
 *.sqlite
 *.db
 /build/
+web/dist-browser/

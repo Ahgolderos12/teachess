@@ -8,6 +8,7 @@ import { SyncIndicator } from "./components/SyncIndicator";
 import { CrownIcon, TeacherIcon } from "./components/TeacherIcon";
 import { TeacherDock } from "./components/TeacherPanel";
 import { UpdateNotice } from "./components/UpdateNotice";
+import { IN_BROWSER } from "./local/client";
 import { AccountPage } from "./pages/AccountPage";
 import { GamePage } from "./pages/GamePage";
 import { GamesPage } from "./pages/GamesPage";
@@ -136,6 +137,12 @@ export function App() {
         <footer className="footer muted small">
           Teachess {status?.version ?? ""} · El motor calcula, el Teacher explica · {" "}
           {account ? "Las demás cuentas no ven tus partidas." : "Tus datos se quedan en este equipo."}
+          {IN_BROWSER && (
+            <>
+              {" · "}
+              <a href="https://github.com/ahgolderos12/teachess">Código y licencia (GPL)</a>
+            </>
+          )}
         </footer>
       </div>
       <TeacherDock />
