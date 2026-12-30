@@ -471,6 +471,7 @@ export interface SyncStatus {
   configured: boolean;
   interval_hours: number | null;
   next_run_at: number | null; // epoch seconds
+  checked_at: number | null; // last look, not shown as a job, that found no new games
   job: Job<SyncResult> | null;
   users: Partial<Record<Platform, string>>;
   refining: number; // games with a quick analysis still to be redone at full depth

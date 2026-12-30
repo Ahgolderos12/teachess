@@ -46,6 +46,25 @@ def test_get_maps_network_error_to_ingest_error() -> None:
         http.get(client, "https://example.org/x")
 
 
+def test_get_if_changed_reuses_the_answer_the_server_says_is_current() -> None:
+    asked: list[str | None] = []
+    current = ["one"]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        known = request.headers.get("If-None-Match")
+        asked.append(known)
+        if known == current[0]:
+            return httpx.Response(304)
+        return httpx.Response(200, text=current[0], headers={"ETag": current[0]})
+
+    client = http.make_client(transport=httpx.MockTransport(handler))
+    url = "https://example.org/etag"
+    assert [http.get_if_changed(client, url).text for _ in range(2)] == ["one", "one"]
+    current[0] = "two"
+    assert http.get_if_changed(client, url).text == "two"
+    assert asked == [None, "one", "one"]
+
+
 # --- Lichess -------------------------------------------------------------------
 
 

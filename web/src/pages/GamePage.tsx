@@ -89,10 +89,11 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const moves = game.moves;
   const analyzed = game.analyzed_depth !== null;
   const [params] = useSearchParams();
-  const [initialPly] = useState(() => linkedPly(game, params.get("ply")) ?? firstCriticalPly(game));
-  const [current, setCurrent] = useState(initialPly ?? 0);
+  // From the start, to follow how the game got to each mistake; a link to a move opens on it.
+  const [initialPly] = useState(() => linkedPly(game, params.get("ply")) ?? 0);
+  const [current, setCurrent] = useState(initialPly);
   const [view, setView] = useState<View>(() =>
-    firstView(moves[(initialPly ?? 0) - 1]?.analysis?.explanation, true),
+    firstView(moves[initialPly - 1]?.analysis?.explanation, true),
   );
   const [orientation, setOrientation] = useState<Color>(game.user_color);
   const [explorer, setExplorer] = useState<ExplorerState | null>(null);
@@ -502,13 +503,6 @@ function CriticalMoments({
 function linkedPly(game: GameDetail, text: string | null): number | null {
   const ply = Number(text);
   return Number.isInteger(ply) && ply > 0 && ply <= game.moves.length ? ply : null;
-}
-
-function firstCriticalPly(game: GameDetail): number | null {
-  const worst = game.moves
-    .filter((m) => m.by_user && m.analysis && m.analysis.classification !== "ok")
-    .sort((a, b) => b.analysis!.win_loss - a.analysis!.win_loss)[0];
-  return worst ? worst.ply : null;
 }
 
 function judgedMove(move: GameMove): JudgedMove | null {
