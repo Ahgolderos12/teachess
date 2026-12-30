@@ -98,3 +98,40 @@ def test_known_opening_moves_are_book() -> None:
     assert badge(start, "e2e4", ev(30, "d2d4"), ev(20)) == "book"
     assert badge(start, "e2e4", ev(30, "e2e4"), ev(30)) == "book"  # even if it is the best
     assert badge(start, "e2e4", ev(30, "d2d4"), ev(-200)) == "mistake"
+
+
+# From a real game: 33... Nb3 attacks the rook on c1 and prepares ...a3; only 34. Na7 holds.
+TRICKY = "2r1b1k1/4ppb1/3p2p1/1Nn5/p1P5/4B3/2R1B1PP/2R4K b - - 5 33"
+
+
+def test_a_problem_with_a_single_answer_is_tricky() -> None:
+    before = ev(330, "a4a3")
+    assert badge(TRICKY, "c5b3", before, with_second("b5a7", 340, 80)) == "tricky"
+    assert badge(TRICKY, "c5b3", before, with_second("b5a7", 420, 80)) == "tricky"
+
+
+def test_not_tricky_when_the_answer_is_easy_or_the_move_is_not_ok() -> None:
+    before = ev(330, "a4a3")
+    # Several answers hold, or it is not known how good the second one is.
+    assert badge(TRICKY, "c5b3", before, with_second("b5a7", 340, 320)) == "excellent"
+    assert badge(TRICKY, "c5b3", before, ev(340, "b5a7")) == "excellent"
+    # Never hides an error, never replaces the best move, and not once the game is decided.
+    assert badge(TRICKY, "c5b3", ev(0, "a4a3"), with_second("b5a7", 340, 80)) == "mistake"
+    assert badge(TRICKY, "c5b3", ev(340, "c5b3"), with_second("b5a7", 340, 80)) == "best"
+    assert badge(TRICKY, "c5b3", ev(890, "a4a3"), with_second("b5a7", 900, 400)) == "excellent"
+    # A quiet move poses no problem, however narrow the reply.
+    assert badge(TRICKY, "g8h7", before, with_second("b5a7", 340, 80)) == "excellent"
+
+
+def test_not_tricky_when_a_better_move_set_a_problem_too() -> None:
+    # 33... Nd3 forks the rook and the pawns as well.
+    after = with_second("b5a7", 400, 80)
+    assert badge(TRICKY, "c5b3", ev(330, "a4a3"), after) == "tricky"
+    assert badge(TRICKY, "c5b3", ev(330, "c5d3"), after) == "good"
+    as_good = with_second("b5a7", 340, 80)
+    assert badge(TRICKY, "c5b3", ev(330, "c5d3"), as_good) == "tricky"
+
+
+def test_moving_the_attacked_piece_away_is_an_obvious_answer() -> None:
+    fen = "4k3/pp3ppp/8/8/3n4/8/PP2PPPP/4K2R w K - 0 1"  # 1. e3 only attacks the knight
+    assert badge(fen, "e2e3", ev(0, "e1d1"), with_second("d4c2", -10, 300)) == "excellent"

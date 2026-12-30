@@ -6,6 +6,7 @@ export type Badge =
   | "brilliant"
   | "great"
   | "best"
+  | "tricky"
   | "excellent"
   | "good"
   | "book"
@@ -135,7 +136,7 @@ export interface MoveAnalysis {
   classification: Classification;
   badge: Badge;
   explanation: Explanation | null;
-  level: Level | null; // only in the player's own mistakes
+  level: Level | null; // for the rating of who moved
   phase: Phase;
 }
 
