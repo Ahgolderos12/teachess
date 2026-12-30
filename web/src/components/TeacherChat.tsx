@@ -1,11 +1,10 @@
 import { Chess } from "chess.js";
 import { type FormEvent, Fragment, useEffect, useRef, useState } from "react";
-
-import { colorToMove, sideToMove, TOOL_LABELS, uciSquares } from "../format";
-import { BEST_ARROW } from "../marks";
 import { Link } from "react-router-dom";
 
 import { api } from "../api";
+import { colorToMove, sideToMove, TOOL_LABELS, uciSquares } from "../format";
+import { BEST_ARROW } from "../marks";
 import { type ChatTurn, useTeacherChat } from "../teacherChat";
 import type { TeacherBoard } from "../types";
 import { Board } from "./Board";
