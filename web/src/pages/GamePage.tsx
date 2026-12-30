@@ -346,7 +346,6 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
                   squareStyles,
                   // A board further along the line is only there to look at.
                   allowDragging: Boolean(explorer && status?.stockfish && (tried?.position ?? "after") === "after"),
-                  allowDrawingArrows: true,
                   canDragPiece: ({ piece }) => piece.pieceType[0] === sideToMove,
                   onPieceDrop,
                   animationDurationInMs: 180,
