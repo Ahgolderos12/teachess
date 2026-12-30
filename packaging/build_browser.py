@@ -25,6 +25,7 @@ DOWNLOADS = ROOT / "build" / "downloads"
 OUT = WEB / "dist-browser"
 PYODIDE = WEB / "node_modules" / "pyodide"
 STOCKFISH = WEB / "node_modules" / "stockfish"
+NPX = shutil.which("npx") or "npx"  # on Windows it is npx.cmd
 # What src/teachess/browser.py imports. Neither the server, the terminal nor Claude are there.
 PACKAGES = ["chess", "fastapi", "httpx", "python-dotenv"]
 WHEEL = re.compile(r"(py3-none-any|cp314-cp314-pyemscripten_2026_0_wasm32)\.whl$")
@@ -40,7 +41,7 @@ Los demás paquetes de Python llevan su licencia dentro de runtime/*/teachess.zi
 
 def locked_packages() -> dict[str, dict]:
     """PACKAGES and everything they depend on inside the browser."""
-    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
     known = {package["name"]: package for package in lock["package"]}
     chosen: dict[str, dict] = {}
     pending = list(PACKAGES)
@@ -118,12 +119,12 @@ def main() -> None:
     parser.add_argument("--base", default="/", help="Ruta de la web, como /teachess/")
     base = parser.parse_args().base
 
-    subprocess.run(["npx", "tsc", "--noEmit"], cwd=WEB, check=True)
+    subprocess.run([NPX, "tsc", "--noEmit"], cwd=WEB, check=True)
     runtime = WORK.with_name("browser-runtime")
     shutil.rmtree(runtime, ignore_errors=True)
     version = build_runtime(runtime)
     subprocess.run(
-        ["npx", "vite", "build", "--mode", "browser", "--base", base, "--outDir", OUT],
+        [NPX, "vite", "build", "--mode", "browser", "--base", base, "--outDir", OUT],
         cwd=WEB,
         check=True,
         env={**os.environ, "VITE_RUNTIME": version},
