@@ -79,7 +79,11 @@ class Context:
     @property
     def refuted(self) -> chess.Board:
         """Where the refutation settles."""
-        return self.refutation.board(self.refutation.quiet_end(COMPARE_PLIES))
+        return self.refutation.board(self._settled)
+
+    @property
+    def _settled(self) -> int:
+        return self.refutation.quiet_end(COMPARE_PLIES)
 
     @property
     def improved(self) -> chess.Board:
@@ -103,7 +107,8 @@ class Context:
         position: Literal["line", "after"] = (
             "line" if self.refuted is not self.refutation.start else "after"
         )
-        return Marks(position, self.refuted.fen(), (), squares)
+        path = self.refutation.path(self._settled)
+        return Marks(position, self.refuted.fen(), (), squares, path)
 
 
 def find_reason(context: Context, loss: float) -> Finding | None:
@@ -263,6 +268,7 @@ def _allows_pin(c: Context) -> Finding | None:
             played.fen(),
             ((pin.pinner, pin.behind, "pin"),),
             ((pin.pinner, "attacker"), (square, "pinned"), (pin.behind, "target")),
+            c.refutation.path(1),
         )
         return Finding("allows_pin", text, marks)
     return None

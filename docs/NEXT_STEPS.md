@@ -5,7 +5,7 @@
 ## Dónde estamos
 
 - **Todo está en `main`**: Fase 1, Fase 2 (coach por MCP y por API), aplicación web (`uv run teachess serve`, ver `docs/WEB_PLAN.md`) y Teacher.
-- 308 tests de backend pasan (en Linux, 4 omitidos) y 26 de frontend, igual que `ruff` y la compilación web (2026-12-30). En Windows `mypy` da 9 errores en `api/terminal.py`, que usa funciones solo de macOS/Linux.
+- 308 tests de backend pasan (en Linux, 4 omitidos) y 32 de frontend, igual que `ruff` y la compilación web (2026-12-30). En Windows `mypy` da 9 errores en `api/terminal.py`, que usa funciones solo de macOS/Linux.
 - **Clasificación por probabilidad de victoria implementada** (2026-11-25). La base local se migró a la versión 2 del esquema: con tus 10 partidas, errores graves 19 → 7, errores 56 → 9, imprecisiones 33 → 27 (igual que la simulación). Un `analyze --reanalyze --depth 14` desde caché da exactamente lo mismo que la migración.
 - Probado de punta a punta con Stockfish real usando un archivo PGN local.
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
@@ -40,7 +40,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [x] Datos de dibujo en `explanation.marks` y sus tipos en `web/src/types.ts`.
 - [x] Libro de aperturas, insignia «De libro» y jugada en que se sale (`book` en `GET /api/games/{id}`).
 - [x] Repaso de jugadas dudosas: medido y descartado (cifras en `CLAUDE.md`).
-- [ ] Pintar en el tablero los `marks` y enseñar la salida del libro (ya se puede: los hilos 1 y 2 están juntos).
+- [x] Pintar en el tablero los `marks` (botón «¿Por qué?») y enseñar la salida del libro en la lista de jugadas. Falta que el usuario lo pruebe con sus partidas.
 - [x] «Errores a tu nivel» (`engine/level.py`, decisiones en `CLAUDE.md`): etiquetas en la partida y en los ejercicios, y Hoy empieza por los que podías ver.
 - [ ] Ajustar los límites de «Errores a tu nivel» cuando el usuario lo pruebe con sus partidas (en el repositorio solo hay 47 fallos suyos de muestra).
 

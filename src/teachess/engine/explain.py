@@ -387,9 +387,12 @@ def _missed_text(tactic: Tactic, best: str) -> str:
 def _tactic_marks(line: Line, tactic: Tactic, start: Literal["before", "after"]) -> Marks:
     """The motive drawn on the position where it is on the board."""
     if tactic.motif == "defender":  # drawn before the defender disappears
-        position = start if tactic.ply == 0 else "line"
-        return Marks(position, line.board(tactic.ply).fen(), tactic.arrows, tactic.squares)
-    return Marks("line", line.board(tactic.ply + 1).fen(), tactic.arrows, tactic.squares)
+        position: Literal["before", "after", "line"] = start if tactic.ply == 0 else "line"
+        plies = tactic.ply
+    else:
+        position, plies = "line", tactic.ply + 1
+    fen = line.board(plies).fen()
+    return Marks(position, fen, tactic.arrows, tactic.squares, line.path(plies))
 
 
 def _target_marks(line: Line, key: Capture, start: Literal["before", "after"]) -> Marks | None:

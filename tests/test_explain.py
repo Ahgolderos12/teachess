@@ -1,6 +1,7 @@
 """Explanations are read off engine lines; these tests script the lines."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -176,6 +177,12 @@ def test_marks_match_the_board_they_are_drawn_on(case: dict[str, Any]) -> None:
     drawn = chess.Board(marks.fen)
     if marks.position != "line":
         assert drawn.fen() == (board if marks.position == "before" else played).fen()
+        assert marks.path == ""
+    else:
+        reached = board if result.reveals_best else played
+        for san in re.sub(r"\d+\.+", "", marks.path).split():
+            reached.push_san(san)
+        assert reached.fen() == drawn.fen()
     replied = drawn.copy()
     for origin, target, role in marks.arrows:
         if role in ("best", "reply"):
@@ -197,6 +204,7 @@ def test_marks_as_the_api_sends_them() -> None:
     assert result.to_dict()["marks"] == {
         "position": "after",
         "fen": "4k3/1p3ppp/p7/1N6/8/8/PP3PPP/4K3 b - - 1 1",
+        "path": "",
         "arrows": [{"from": "a6", "to": "b5", "role": "reply"}],
         "squares": [{"square": "b5", "role": "target"}],
     }

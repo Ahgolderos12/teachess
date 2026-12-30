@@ -1571,12 +1571,12 @@ textarea {
   }
 }
 
-.best-button {
+.view-button {
   gap: 0.35rem;
 }
 
-.best-button[aria-pressed="true"],
-.best-button[aria-pressed="true"]:hover {
+.view-button[aria-pressed="true"],
+.view-button[aria-pressed="true"]:hover {
   border-color: var(--highlight);
   background: var(--highlight);
   color: var(--text);
@@ -1692,7 +1692,7 @@ textarea {
   font-family: var(--mono);
   font-size: 0.9rem;
   color: var(--muted);
-  min-width: 8rem;
+  min-width: 4rem;
 }
 
 .win-chart {
@@ -1825,6 +1825,14 @@ textarea {
   display: grid;
   grid-template-columns: 2.6rem minmax(0, 8.5rem) minmax(0, 8.5rem);
   align-items: center;
+}
+
+.book-exit {
+  margin: 4px 0;
+  padding: 3px 0 3px 2.6rem;
+  border-top: 1px dashed var(--border);
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .move-number {

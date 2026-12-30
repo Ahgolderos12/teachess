@@ -7,9 +7,6 @@ import { MoveBadge } from "./MoveBadge";
 
 type BoardOptions = NonNullable<ComponentProps<typeof Chessboard>["options"]>;
 
-export const BEST_ARROW = "#1d5c47";
-export const PLAYED_ARROW = "#c8371e";
-
 const BADGE_SIZE = 6; // % of the board
 const INK = "#17201c";
 const LIGHT = "#eef1dd";

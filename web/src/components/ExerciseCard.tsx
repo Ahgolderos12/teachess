@@ -5,9 +5,10 @@ import { Link } from "react-router-dom";
 
 import { api } from "../api";
 import { formatDay, sideToMove, standing, uciSquares } from "../format";
+import { BEST_ARROW, drawAnswer, PLAYED_ARROW } from "../marks";
 import { useStatus } from "../status";
 import type { Exercise, ExerciseAnswer, MoveEvaluation } from "../types";
-import { BEST_ARROW, Board, PLAYED_ARROW } from "./Board";
+import { Board } from "./Board";
 import { LevelTag } from "./LevelTag";
 
 const SELECTED: CSSProperties = { boxShadow: "inset 0 0 0 4px #f5c944" };
@@ -108,21 +109,25 @@ export function ExerciseCard({
     else if (selected && !play(selected, square)) setSelected(null);
   };
 
+  // Why the answer fails, drawn on the board it leads to.
+  const drawing = useMemo(() => (solved ? null : drawAnswer(result?.explanation)), [solved, result]);
+
   const squareStyles = useMemo(() => {
+    if (drawing) return drawing.squareStyles;
     if (!selected) return {};
     const moves = new Chess(exercise.fen).moves({ verbose: true }).filter((m) => m.from === selected);
     return { [selected]: SELECTED, ...Object.fromEntries(moves.map((m) => [m.to, TARGET])) };
-  }, [exercise.fen, selected]);
+  }, [exercise.fen, selected, drawing]);
 
   const arrows = useMemo<Arrow[]>(() => {
-    if (!solutionShown) return [];
+    if (!solutionShown) return drawing?.arrows ?? [];
     return [
       { squares: uciSquares(exercise.best_uci), color: BEST_ARROW },
       { squares: uciSquares(exercise.played_uci), color: PLAYED_ARROW },
     ].flatMap(({ squares, color }) =>
       squares ? [{ startSquare: squares[0], endSquare: squares[1], color }] : [],
     );
-  }, [exercise, solutionShown]);
+  }, [exercise, solutionShown, drawing]);
 
   return (
     <section className="exercise">
