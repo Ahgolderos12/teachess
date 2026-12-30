@@ -378,6 +378,10 @@ def test_engine_endpoints(config: ApiConfig, client: TestClient) -> None:
     assert evaluation["best_move"] == "g6" and evaluation["eval"] == "-1.00"
     move = ok(client.post("/api/engine/move", json={"fen": FEN_BEFORE_NF6, "move": "f8c5"}))
     assert move["move"] == "Bc5" and move["fen_after"].startswith("r1bqk1nr")
+    assert move["best_move_uci"] == "g7g6"
+    assert move["white_win_pct_before"] < move["white_win_pct_after"]
+    quick = {"fen": FEN_BEFORE_NF6, "move": "f8c5", "quick": True}
+    assert ok(client.post("/api/engine/move", json=quick))["depth"] <= 12
     bad = client.post("/api/engine/move", json={"fen": FEN_BEFORE_NF6, "move": "Ke3"})
     assert bad.status_code == 400 and "Jugadas legales" in bad.json()["detail"]
     assert client.post("/api/engine/evaluate", json={"fen": "nope"}).status_code == 400

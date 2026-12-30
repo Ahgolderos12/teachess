@@ -209,6 +209,16 @@ def test_marks_as_the_api_sends_them() -> None:
         "squares": [{"square": "b5", "role": "target"}],
     }
     assert "marks" not in result.to_dict(marks=False)
+    assert "sequence" not in result.to_dict(marks=False)
+
+
+def test_the_sequence_reaches_the_piece_that_falls() -> None:
+    fen = "4k3/1p3ppp/p7/8/8/2N5/PP3PPP/4K3 w - - 0 1"
+    result = explain(fen, "c3b5", line("e1e2"), line("a6b5", "e1e2", "e8e7"))
+    sequence = result.to_dict()["sequence"]
+    assert sequence["start_fen"].startswith("4k3/1p3ppp/p7/1N6/")
+    assert [step["san"] for step in sequence["steps"]] == ["axb5"]
+    assert sequence["steps"][0]["fen"].startswith("4k3/1p3ppp/8/1p6/")
 
 
 # --- motives without a real example ------------------------------------------------------

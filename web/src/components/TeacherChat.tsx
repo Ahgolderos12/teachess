@@ -3,7 +3,7 @@ import { type FormEvent, Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../api";
-import { colorToMove, sideToMove, TOOL_LABELS, uciSquares } from "../format";
+import { colorToMove, TOOL_LABELS, uciSquares } from "../format";
 import { BEST_ARROW } from "../marks";
 import { type ChatTurn, useTeacherChat } from "../teacherChat";
 import type { TeacherBoard } from "../types";
@@ -90,6 +90,21 @@ function ChatBoard({ id, board, canAnswer }: { id: string; board: TeacherBoard; 
   const [played, setPlayed] = useState<string | null>(null); // position after the answer
   const active = canAnswer && !busy && !played;
   const arrow = uciSquares(board.arrow?.uci);
+
+  const answer = (from: string, to: string): boolean => {
+    const chess = new Chess(board.fen);
+    try {
+      const { san } = chess.move({ from, to, promotion: "q" });
+      setPlayed(chess.fen());
+      send(`Mi jugada en el tablero: ${san} (posición: ${board.fen})`, {
+        shown: `Yo jugaría ${san}`,
+      });
+      return true;
+    } catch {
+      return false; // illegal: the piece goes back
+    }
+  };
+
   return (
     <div className="chat-board">
       <Board
@@ -101,24 +116,9 @@ function ChatBoard({ id, board, canAnswer }: { id: string; board: TeacherBoard; 
             arrow && !played
               ? [{ startSquare: arrow[0], endSquare: arrow[1], color: BEST_ARROW }]
               : [],
-          allowDragging: active,
-          canDragPiece: ({ piece }) => piece.pieceType[0] === sideToMove(board.fen),
-          onPieceDrop: ({ sourceSquare, targetSquare }) => {
-            if (!active || !targetSquare) return false;
-            const chess = new Chess(board.fen);
-            try {
-              const { san } = chess.move({ from: sourceSquare, to: targetSquare, promotion: "q" });
-              setPlayed(chess.fen());
-              send(`Mi jugada en el tablero: ${san} (posición: ${board.fen})`, {
-                shown: `Yo jugaría ${san}`,
-              });
-              return true;
-            } catch {
-              return false; // illegal: the piece goes back
-            }
-          },
           animationDurationInMs: 200,
         }}
+        onMove={active ? answer : undefined}
       />
       <p className="small muted">
         {board.caption && <Moves text={board.caption} color={colorToMove(board.fen)} />}

@@ -48,6 +48,12 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [ ] Que el usuario dé el visto bueno al diseño (se le enseñó una muestra interactiva) y lo pruebe con sus partidas.
 - [ ] La versión que funcione solo en el navegador tiene que portar `story.py`, `insights.py` y `openings.py`.
 
+## Tablero y variantes (2026-12-30, lista del usuario en Notion)
+
+- [x] Flechas del jugador en amarillo, movimientos posibles en todos los tableros, secuencia completa en «¿Por qué?», flecha constante de la mejor jugada y variantes en la lista de jugadas. Decisiones en `CLAUDE.md`.
+- [ ] Clavadas y demás dibujadas como en Chessigma: el usuario tiene que pasar capturas de cómo las dibuja.
+- [ ] Que el usuario lo pruebe con sus partidas.
+
 ## Análisis rápido (hilo 4, primer paso)
 
 - [x] Primera pasada en segundos y afinado a profundidad completa en segundo plano (cifras en `CLAUDE.md`).

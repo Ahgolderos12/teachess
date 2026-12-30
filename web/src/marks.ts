@@ -69,6 +69,9 @@ function drawCreated(created: CreatedTactic | null | undefined, against: boolean
   return created ? drawMarks(created.marks, !against) : { arrows: [], squareStyles: {} };
 }
 
+/** Squares of the move just played along a line. */
+const LAST_STEP: CSSProperties = { backgroundColor: "rgba(255, 210, 0, 0.38)" };
+
 /** What a board shows about a move: the game, why the move fails, or the best move. */
 export type View = "game" | "why" | "best";
 
@@ -89,9 +92,16 @@ export interface Shown extends Drawing {
   fen: string;
   /** Board on show: before the move, after it, or further along the engine's line. */
   position: ExplanationMarks["position"];
-  path: string; // moves that lead to a board further along
+  line: ShownLine | null; // the explanation's moves, to follow them on the board
   canWhy: boolean;
   canBest: boolean;
+}
+
+/** The moves of an explanation and how many of them are played on the board. */
+export interface ShownLine {
+  startFen: string;
+  sans: string[];
+  at: number;
 }
 
 const arrow = (uci: string | null, color: string): Arrow[] => {
@@ -99,33 +109,61 @@ const arrow = (uci: string | null, color: string): Arrow[] => {
   return squares ? [{ startSquare: squares[0], endSquare: squares[1], color }] : [];
 };
 
+/** The explanation on the board after `step` moves of its line; null: where its motive shows. */
+function showReason(explanation: Explanation, step: number | null, played: Arrow[]) {
+  const { sequence, reveals_best } = explanation;
+  const marks = drawableMarks(explanation);
+  const fens = sequence ? [sequence.start_fen, ...sequence.steps.map((s) => s.fen)] : [];
+  const marked = marks ? fens.indexOf(marks.fen) : -1;
+  const at = Math.min(step ?? Math.max(0, marked), Math.max(0, fens.length - 1));
+  const line = sequence && { startFen: sequence.start_fen, sans: sequence.steps.map((s) => s.san), at };
+  const start = reveals_best ? "before" : "after";
+  if (marks && (at === marked || !sequence)) {
+    const drawing = drawMarks(marks, reveals_best);
+    const arrows = marks.position === "before" ? [...drawing.arrows, ...played] : drawing.arrows;
+    return { fen: marks.fen, position: marks.position, line, ...drawing, arrows };
+  }
+  // Elsewhere: the move just played and, if it is the turn of whoever profits, the next one.
+  const next = at % 2 === 0 ? sequence!.steps[at] : undefined;
+  const last = uciSquares(sequence!.steps[at - 1]?.uci) ?? [];
+  return {
+    fen: fens[at]!,
+    position: at === 0 ? (start as "before" | "after") : ("line" as const),
+    line,
+    arrows: arrow(next?.uci ?? null, reveals_best ? BEST_ARROW : PLAYED_ARROW),
+    squareStyles: Object.fromEntries(last.map((square) => [square, LAST_STEP])),
+  };
+}
+
+/** Adds the best move, in green, to the board after the move played instead. */
+export function withBestArrow(shown: Shown, bestUci: string | null): Shown {
+  const best = arrow(bestUci, BEST_ARROW)[0];
+  if (!best || shown.position !== "after" || shown.view === "best") return shown;
+  const others = shown.arrows.filter(
+    (a) => a.startSquare !== best.startSquare || a.endSquare !== best.endSquare,
+  );
+  return { ...shown, arrows: [...others, best] };
+}
+
 /**
  * Board, arrows and squares of a move in one view. Every board of the app draws with this.
  * The plain view of the game also draws the tactic the move has just created, if any.
+ * `step`: how many moves of the explanation's line to play.
  */
-export function showMove(move: JudgedMove, asked: View): Shown {
-  const marks = drawableMarks(move.explanation);
+export function showMove(move: JudgedMove, asked: View, step: number | null = null): Shown {
+  const { explanation } = move;
   const canBest = move.bestUci !== null && move.bestUci !== move.uci;
-  const can = { canWhy: marks !== null, canBest };
+  const can = { canWhy: Boolean(explanation && (explanation.sequence || drawableMarks(explanation))), canBest };
   // Red means error: a good move that was not the best one gets no arrow.
   const played = move.failed ? arrow(move.uci, PLAYED_ARROW) : [];
-  if (asked === "why" && marks) {
-    const { arrows, squareStyles } = drawMarks(marks, move.explanation!.reveals_best);
-    return {
-      ...can,
-      view: "why",
-      fen: marks.fen,
-      position: marks.position,
-      path: marks.path,
-      arrows: marks.position === "before" ? [...arrows, ...played] : arrows,
-      squareStyles,
-    };
+  if (asked === "why" && can.canWhy) {
+    return { ...can, view: "why", ...showReason(explanation!, step, played) };
   }
   if (asked === "best" && canBest) {
     const arrows = [...played, ...arrow(move.bestUci, BEST_ARROW)];
-    return { ...can, view: "best", fen: move.fenBefore, position: "before", path: "", arrows, squareStyles: {} };
+    return { ...can, view: "best", fen: move.fenBefore, position: "before", line: null, arrows, squareStyles: {} };
   }
-  return { ...can, view: "game", fen: move.fenAfter, position: "after", path: "", ...drawCreated(move.created, move.against ?? false) };
+  return { ...can, view: "game", fen: move.fenAfter, position: "after", line: null, ...drawCreated(move.created, move.against ?? false) };
 }
 
 /**

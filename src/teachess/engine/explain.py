@@ -8,12 +8,13 @@ reason shows up the text says so instead of making one up. Nothing here calls th
 the reasons that involve no material. `Explanation.marks` says what to draw on the board.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 import chess
 
 from teachess.engine.lines import (
+    SHOWN_PLIES,
     VALUES,
     Capture,
     Line,
@@ -77,6 +78,11 @@ _ALLOWED: dict[Motif, Reason] = {
     "trapped": "allows_trap",
 }
 
+# Mates and perpetual checks are only clear at the end of the line.
+_WHOLE_LINE: frozenset[Reason] = frozenset(
+    {"allows_mate", "missed_mate", "allows_draw", "missed_draw"}
+)
+
 MIN_LOSS = 1  # pawns
 HUMAN_MATE = 5  # longer forced mates are beyond what a person is expected to see
 
@@ -91,6 +97,8 @@ class Explanation:
     line: str  # SAN line that proves it ("" if there is none)
     moves: int | None  # moves until the point is reached (1: straight away)
     marks: Marks | None = None  # what to draw on the board
+    start: chess.Board | None = None  # board where the line below starts
+    steps: tuple[chess.Move, ...] = ()  # moves to play on the board, up to the point
 
     @property
     def reveals_best(self) -> bool:
@@ -107,7 +115,20 @@ class Explanation:
         }
         if marks:
             result["marks"] = self.marks.to_dict() if self.marks else None
+            result["sequence"] = self._sequence()
         return result
+
+    def _sequence(self) -> dict[str, Any] | None:
+        """The line move by move, with every board, to follow it to the end."""
+        if self.start is None or not self.steps:
+            return None
+        board = self.start.copy(stack=False)
+        steps = []
+        for move in self.steps:
+            san = board.san(move)
+            board.push(move)
+            steps.append({"san": san, "uci": move.uci(), "fen": board.fen()})
+        return {"start_fen": self.start.fen(), "steps": steps}
 
 
 def explain_analysis(move: MoveAnalysis) -> Explanation | None:
@@ -132,7 +153,34 @@ def explain_move(
         return None
     refutation = follow(after(board, move), after_eval.pv)
     best = follow(board, before.pv)
+    explanation = _find_reason(board, move, before, after_eval, loss, refutation, best)
+    line = best if explanation.reveals_best else refutation
+    steps = line.moves[: _steps_to_point(explanation, line)]
+    return replace(explanation, start=line.start, steps=steps)
 
+
+def _steps_to_point(explanation: Explanation, line: Line) -> int:
+    """Moves of the line needed to see everything the text says."""
+    if explanation.reason in _WHOLE_LINE:
+        return len(line.moves)
+    # Up to the capture that settles the balance; without one, the short line of the text.
+    plies = SHOWN_PLIES if explanation.moves is None else line.reached + 1
+    marks = explanation.marks
+    if marks is not None and marks.position == "line":
+        boards = (p for p in range(len(line.moves) + 1) if line.board(p).fen() == marks.fen)
+        plies = max(plies, next(boards, 0))
+    return min(plies, len(line.moves))
+
+
+def _find_reason(
+    board: chess.Board,
+    move: chess.Move,
+    before: PositionEval,
+    after_eval: PositionEval,
+    loss: float,
+    refutation: Line,
+    best: Line,
+) -> Explanation:
     mate = _mate_for(after_eval, not board.turn)
     if mate is not None:
         return _allowed_mate(refutation, mate)
