@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
@@ -235,7 +235,9 @@ function GameLink({ game }: { game: GameRow }) {
       </span>
       <Sparkline values={game.win_curve} />
       <Pair label="Precisión" own={game.summary?.accuracy} rival={game.summary?.opponent_accuracy} />
-      <Pair label="ELO" own={game.user_elo} rival={game.opponent_elo} />
+      <Pair label="ELO" own={game.user_elo} rival={game.opponent_elo}>
+        <RatingChange change={game.rating_change} />
+      </Pair>
       <span className="game-row-end">
         <span className={blunders ? "error-text" : ""}>
           {!game.summary
@@ -253,14 +255,49 @@ function GameLink({ game }: { game: GameRow }) {
 }
 
 /** A figure of the player with the rival's underneath. */
-function Pair({ label, own, rival }: { label: string; own?: number | null; rival?: number | null }) {
+function Pair({
+  label,
+  own,
+  rival,
+  children,
+}: {
+  label: string;
+  own?: number | null;
+  rival?: number | null;
+  children?: ReactNode; // next to the player's figure
+}) {
   const text = (value?: number | null) => (value == null ? "—" : formatNumber(value, 0));
   return (
-    <span className="game-row-pair">
+    <span className={`game-row-pair${children ? " game-row-elo" : ""}`}>
       <span>
         {label} <strong>{text(own)}</strong>
+        {children}
       </span>
       <span className="muted">rival {text(rival)}</span>
+    </span>
+  );
+}
+
+/** Rating points the game gave (green triangle up) or cost (red one down). */
+function RatingChange({ change }: { change?: number | null }) {
+  if (change == null) return null;
+  if (change === 0) {
+    return (
+      <span className="rating-change muted" title="Tu ELO no cambió con esta partida">
+        =
+      </span>
+    );
+  }
+  const won = change > 0;
+  const points = Math.abs(change);
+  const text = `${won ? "Ganaste" : "Perdiste"} ${points} ${points === 1 ? "punto" : "puntos"} de ELO`;
+  return (
+    <span className={`rating-change ${won ? "rating-up" : "rating-down"}`} title={text}>
+      <svg viewBox="0 0 10 8" width="10" height="8" aria-hidden="true">
+        <path d={won ? "M5 0 10 8H0Z" : "M0 0H10L5 8Z"} fill="currentColor" />
+      </svg>
+      <span aria-hidden="true">{points}</span>
+      <span className="sr-only">{text}</span>
     </span>
   );
 }

@@ -11,13 +11,17 @@ on:
 permissions:
   contents: read
 
+concurrency:  # only the newest build matters
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   STOCKFISH_TAG: sf_19
   PYTHON_VERSION: "3.13"
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 30
     defaults:
       run:
@@ -79,7 +83,7 @@ jobs:
 
   try:
     needs: build
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 15
     defaults:
       run:

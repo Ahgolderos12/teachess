@@ -38,6 +38,7 @@ from teachess.engine.models import QUICK_DEPTH
 from teachess.ingest.models import Color, ImportedGame, Platform
 from teachess.memory.models import MAX_THOUGHT
 from teachess.patterns.filters import DAY_BLOCKS, GameFilter
+from teachess.patterns.ratings import rating_changes
 from teachess.report.builder import load_game_report, load_user_report
 
 MCP_COACH_COMMAND = "/mcp__teachess__coach"
@@ -354,8 +355,13 @@ def create_app(config: ApiConfig) -> FastAPI:
         limit: Annotated[int, Query(ge=1, le=1000)] = 500,
     ) -> dict[str, Any]:
         with backend.connection() as conn:
-            stored_games = repo.list_games(conn, username=user)[:limit]
-            rows = [serializers.game_row(g, load_game_report(conn, g.id)) for g in stored_games]
+            stored_games = repo.list_games(conn, username=user)
+            changes = rating_changes(stored_games)
+            rows = [
+                serializers.game_row(g, load_game_report(conn, g.id))
+                | {"rating_change": changes.get(g.id)}
+                for g in stored_games[:limit]
+            ]
         return {"games": rows}
 
     @app.get("/api/games/{game_id}")

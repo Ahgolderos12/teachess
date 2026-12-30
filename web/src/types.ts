@@ -52,6 +52,7 @@ export interface GameRow {
   user_color: Color;
   user_elo: number | null; // as in the PGN: after the game on Chess.com
   opponent_elo: number | null;
+  rating_change?: number | null; // points won or lost; null if unknown, only in the list
   result: string;
   user_result: UserResult;
   played_at: string | null;
