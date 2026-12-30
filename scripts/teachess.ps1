@@ -60,17 +60,12 @@ if (-not $uv) { $uv = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\astral-sh.uv_
 $options = @('--port', $Port)
 if ($NoBrowser) { $options += '--no-open-browser' }
 
-# Update the installed packages. Claude Code keeps teachess.exe open while it uses Teachess, and
-# Windows does not let uv replace an open program, but it does let us rename it out of the way.
-$exe = "$project\.venv\Scripts\teachess.exe"
-Remove-Item "$project\.venv\Scripts\teachess.exe.old-*" -ErrorAction SilentlyContinue
-& $uv sync --check --quiet 2>$null
+# Update the installed packages. Windows does not let uv replace teachess.exe while something else
+# (a Claude Code session) has it open: then only the packages it needs are updated.
+& $uv sync --quiet
 if ($LASTEXITCODE) {
-    $aside = "$exe.old-$(Get-Date -Format yyyyMMddHHmmss)"
-    if (Test-Path $exe) { Move-Item $exe $aside -ErrorAction SilentlyContinue }
-    & $uv sync --quiet
+    & $uv sync --quiet --inexact --no-install-project
     if ($LASTEXITCODE) { Write-Host 'No se han podido actualizar los componentes; abro Teachess con los que hay.' }
-    if (-not (Test-Path $exe) -and (Test-Path $aside)) { Copy-Item $aside $exe }
 }
 & $uv run --no-sync teachess serve @options
 if ($LASTEXITCODE) { Read-Host 'Teachess se ha cerrado. Pulsa Intro' }
