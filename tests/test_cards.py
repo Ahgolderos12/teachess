@@ -81,3 +81,16 @@ def test_after_an_update_the_oldest_rows_wait_their_turn(monkeypatch: Any, tmp_p
         monkeypatch.setattr(games_list, "REFRESH_SECONDS", 60)
         load_games_list(conn, None, 10)
         assert repo.get_game_cards(conn)[1][0].endswith("new code")
+
+
+def test_a_row_without_a_new_field_is_made_again(monkeypatch: Any, tmp_path: Any) -> None:
+    with repo.connect(tmp_path / "t.sqlite") as conn:
+        for name in ("a", "b"):
+            repo.insert_game(conn, replace(imported(), external_id=name))
+        load_games_list(conn, None, 10)
+        old = repo.get_game_cards(conn)
+        old[1][1].pop("slipped")
+        repo.put_game_cards(conn, [(1, *old[1]), (2, "other", old[2][1])])  # 2 goes first
+        monkeypatch.setattr(games_list, "_code_stamp", lambda: "new code")
+        monkeypatch.setattr(games_list, "REFRESH_SECONDS", -1)
+        assert all("slipped" in g for g in load_games_list(conn, None, 10)["games"])
