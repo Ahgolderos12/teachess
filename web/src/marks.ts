@@ -17,31 +17,33 @@ export const BEST_ARROW = "#155443";
 export const PLAYED_ARROW = "#c8371e";
 const ATTACK_ARROW = "#e08a00";
 
-/** Colours of each tactic, taken from the examples of Chessigma that the player sent. */
+/** Colour of each tactic, chosen to go with the green board. */
 export const MOTIF_COLORS: Record<Motif, string> = {
-  mate: "#f03e3e",
-  fork: "#3b82f6",
-  attack: "#f97316",
-  discovered: "#e5ac0c",
-  pin: "#a24bf5",
-  skewer: "#0d9488",
-  trapped: "#7c4a21",
-  defender: "#f97316",
+  mate: "#c8371e",
+  fork: "#1d5f96",
+  attack: "#d8621a",
+  discovered: "#d18f00",
+  pin: "#6f3c9b",
+  skewer: "#ad2f68",
+  trapped: "#6b4023",
+  defender: "#d8621a",
 };
 
-const TACTIC_COLORS: ReadonlySet<string> = new Set(Object.values(MOTIF_COLORS));
-
-/** Arrows of a tactic go straight, also a knight's, so that the icon is on them. */
-export const isTactic = (arrow: Arrow) => TACTIC_COLORS.has(arrow.color);
+/** An arrow the app draws. With a motive, it also frames the piece or square it aims at. */
+export interface BoardArrow extends Arrow {
+  motif?: Motif;
+  /** Piece in the way of a pin or a skewer: the arrow stops there and goes on in dots. */
+  via?: string;
+}
 
 const arrowColor = (role: MarkArrow["role"]) =>
   role === "best" ? BEST_ARROW : role === "reply" ? PLAYED_ARROW : MOTIF_COLORS[role];
 
-/** Icon of a tactic on the board, halfway between two squares or on one of them. */
+/** Seal of a tactic, beside the piece that does it and away from what it aims at. */
 export interface MotifIcon {
   motif: Motif;
-  from: string;
-  to: string;
+  square: string;
+  targets: string[];
 }
 
 const ring = (color: string, tint: string): CSSProperties => ({
@@ -60,7 +62,7 @@ const SOURCE = ring(ATTACK_ARROW, "rgba(224, 138, 0, 0.5)");
 const SOURCES: ReadonlySet<MarkSquare["role"]> = new Set(["attacker", "passed_pawn", "outpost"]);
 
 export interface Drawing {
-  arrows: Arrow[];
+  arrows: BoardArrow[];
   squareStyles: Record<string, CSSProperties>;
   icons: MotifIcon[];
 }
@@ -75,35 +77,39 @@ export function drawableMarks(explanation: Explanation | null | undefined): Expl
   return explanation && explanation.reason !== "positional" ? explanation.marks : null;
 }
 
+/** The marked square strictly between two others on the same line, if any. */
+function squareBetween(from: string, to: string, squares: MarkSquare[]): string | undefined {
+  const at = (square: string) => [square.charCodeAt(0), square.charCodeAt(1)] as const;
+  const [x1, y1] = at(from);
+  const [x2, y2] = at(to);
+  return squares.find(({ square }) => {
+    const [x, y] = at(square);
+    const along = (x - x1) * (x2 - x) + (y - y1) * (y2 - y);
+    return (x - x1) * (y2 - y1) === (y - y1) * (x2 - x1) && along > 0;
+  })?.square;
+}
+
 /**
- * Tactics have their own colour and icon and need no more than the arrow. Without one: red for
+ * Tactics have their own colour and seal and need no more than the arrow. Without one: red for
  * what the move gives away, green for what it missed, orange for the piece behind it.
  */
 export function drawMarks(marks: ExplanationMarks, missed: boolean): Drawing {
-  const tactics = marks.arrows.flatMap(({ from, to, role }) =>
-    role === "reply" || role === "best" ? [] : [{ from, to, role }],
-  );
-  const pinned = marks.squares.find((s) => s.role === "pinned")?.square;
-  const icons = new Map<string, MotifIcon>();
-  for (const { from, to, role } of tactics) {
-    // One fork, one icon: on the piece that forks. A pin has it on the piece that cannot move.
-    const on = role === "fork" ? from : role === "pin" ? pinned : undefined;
-    icons.set(`${role} ${on ?? `${from}${to}`}`, { motif: role, from: on ?? from, to: on ?? to });
-  }
+  const icons = new Map<string, MotifIcon>(); // one fork, one seal
+  const arrows = marks.arrows.map(({ from, to, role }): BoardArrow => {
+    const arrow = { startSquare: from, endSquare: to, color: arrowColor(role) };
+    if (role === "reply" || role === "best") return arrow;
+    const icon = icons.get(`${role} ${from}`) ?? { motif: role, square: from, targets: [] };
+    icon.targets.push(to);
+    icons.set(`${role} ${from}`, icon);
+    const via = role === "pin" || role === "skewer" ? squareBetween(from, to, marks.squares) : undefined;
+    return { ...arrow, motif: role, ...(via && { via }) };
+  });
   const squares = marks.squares.flatMap(({ square, role }) => {
     if (role === "king") return [[square, CHECKED] as const];
-    if (tactics.length) return [];
+    if (icons.size) return [];
     return [[square, SOURCES.has(role) ? SOURCE : missed ? CHANCE : DANGER] as const];
   });
-  return {
-    arrows: marks.arrows.map(({ from, to, role }) => ({
-      startSquare: from,
-      endSquare: to,
-      color: arrowColor(role),
-    })),
-    squareStyles: Object.fromEntries(squares),
-    icons: [...icons.values()],
-  };
+  return { arrows, squareStyles: Object.fromEntries(squares), icons: [...icons.values()] };
 }
 
 /** Squares of the move just played along a line. */
@@ -140,7 +146,7 @@ export interface ShownLine {
   at: number;
 }
 
-const arrow = (uci: string | null, color: string): Arrow[] => {
+const arrow = (uci: string | null, color: string): BoardArrow[] => {
   const squares = uciSquares(uci);
   return squares ? [{ startSquare: squares[0], endSquare: squares[1], color }] : [];
 };
@@ -152,20 +158,20 @@ function firstBlow(explanation: Explanation): Motif | null {
   return created && created.motif !== "attack" ? created.motif : null;
 }
 
-/** An arrow for the next move of a line, with the colour and icon of what it sets up. */
+/** An arrow for the next move of a line, with the colour and seal of what it sets up. */
 function nextMove(uci: string, motif: Motif | null, missed: boolean): Drawing {
   const squares = uciSquares(uci);
   if (!squares) return NOTHING;
   const color = missed ? BEST_ARROW : motif ? MOTIF_COLORS[motif] : PLAYED_ARROW;
   return {
-    arrows: arrow(uci, color),
+    arrows: arrow(uci, color).map((a) => (motif ? { ...a, motif } : a)),
     squareStyles: {},
-    icons: motif ? [{ motif, from: squares[0], to: squares[1] }] : [],
+    icons: motif ? [{ motif, square: squares[0], targets: [squares[1]] }] : [],
   };
 }
 
 /** The explanation on the board after `step` moves of its line; null: where its motive shows. */
-function showReason(explanation: Explanation, step: number | null, played: Arrow[]) {
+function showReason(explanation: Explanation, step: number | null, played: BoardArrow[]) {
   const { sequence, reveals_best } = explanation;
   const marks = drawableMarks(explanation);
   if (!sequence) {

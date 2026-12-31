@@ -87,9 +87,11 @@ describe("board of a move", () => {
     };
     const good = { ...move, failed: false, explanation: null, created };
     const { arrows, squareStyles, icons } = showMove(good, "game");
-    expect(arrows).toEqual([{ startSquare: "b5", endSquare: "e8", color: MOTIF_COLORS.pin }]);
+    expect(arrows).toEqual([
+      { startSquare: "b5", endSquare: "e8", color: MOTIF_COLORS.pin, motif: "pin", via: "c6" },
+    ]);
     expect(squareStyles).toEqual({});
-    expect(icons).toEqual([{ motif: "pin", from: "c6", to: "c6" }]); // on the piece that is pinned
+    expect(icons).toEqual([{ motif: "pin", square: "b5", targets: ["e8"] }]);
     expect(showMove(good, "best").squareStyles).toEqual({}); // that board is another one
   });
 
@@ -121,11 +123,11 @@ describe("board of a move", () => {
     expect(showMove(forked, "why")).toMatchObject({
       position: "after",
       arrows: [{ startSquare: "d5", endSquare: "b4", color: MOTIF_COLORS.fork }],
-      icons: [{ motif: "fork", from: "d5", to: "b4" }],
+      icons: [{ motif: "fork", square: "d5", targets: ["b4"] }],
     });
     const hit = showMove(forked, "why", 1);
     expect(hit.arrows).toHaveLength(2);
-    expect(hit.icons).toEqual([{ motif: "fork", from: "b4", to: "b4" }]); // one for the whole fork
+    expect(hit.icons).toEqual([{ motif: "fork", square: "b4", targets: ["a6", "c2"] }]); // one for the whole fork
   });
 
   it("can follow Stockfish's line when no motive was found, without opening it alone", () => {

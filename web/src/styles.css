@@ -2872,37 +2872,63 @@ textarea {
   isolation: isolate; /* its arrows stay below the menu of the phone */
 }
 
-.board-tactics {
+/* The pieces stand on the arrows of the app. */
+.board-frame [data-piece] > svg {
+  position: relative;
+  z-index: 2;
+}
+
+.board-arrows {
   position: absolute;
   inset: 0;
-  z-index: 20;
+  z-index: 1;
   pointer-events: none;
 }
 
-.board-tactics path {
-  opacity: 0.88;
-  stroke: rgba(23, 32, 28, 0.75);
-  stroke-width: 0.02;
+.board-corners {
+  fill: none;
+  stroke-width: 0.075;
+  stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-/* What an arrow shows: a fork, a pin, a threat of mate... */
-.board-motif {
+/* From a pinned piece to the one behind it. */
+.board-dots {
+  stroke-width: 0.13;
+  stroke-linecap: round;
+  stroke-dasharray: 0.001 0.24;
+}
+
+/* Which tactic it is: a fork, a pin, a threat of mate... */
+.board-seal {
   position: absolute;
   z-index: 21; /* over the arrows of react-chessboard */
   width: 5.4%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  padding: 0.7%;
-  border-radius: 50%;
-  border: 1.5px solid rgba(23, 32, 28, 0.75);
+  display: grid;
+  place-items: center;
+  color: var(--highlight);
   pointer-events: none;
 }
 
-.board-motif svg {
+.board-seal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: rotate(45deg);
+  border-radius: 21%;
+  background: var(--accent-strong);
+}
+
+.board-seal svg {
+  position: relative;
   display: block;
-  width: 100%;
-  height: 100%;
+  width: 84%;
+}
+
+.board-seal .glyph-gap {
+  fill: var(--accent-strong);
 }
 
 .board-badge {

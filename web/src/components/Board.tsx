@@ -1,13 +1,13 @@
 import { Chess, type Square } from "chess.js";
 import { type ComponentProps, type CSSProperties, type JSX, useEffect, useMemo, useRef, useState } from "react";
-import { type Arrow, Chessboard, defaultArrowOptions } from "react-chessboard";
+import { Chessboard, defaultArrowOptions } from "react-chessboard";
 
 import { badgePosition } from "../badges";
 import { sideToMove } from "../format";
-import { isTactic, MOTIF_COLORS, type MotifIcon } from "../marks";
+import type { BoardArrow, MotifIcon } from "../marks";
 import { play, soundOf } from "../sound";
-import type { Badge, Color } from "../types";
-import { MotifGlyph } from "./MotifGlyph";
+import type { Badge } from "../types";
+import { BoardArrows, MotifSeal } from "./BoardArrows";
 import { MoveBadge } from "./MoveBadge";
 
 type BoardOptions = NonNullable<ComponentProps<typeof Chessboard>["options"]>;
@@ -96,37 +96,7 @@ const LOOK: BoardOptions = {
   darkSquareNotationStyle: { color: INK },
 };
 
-/** Centre of a square, in squares from the top left corner of the board. */
-function centre(square: string, orientation: Color): [x: number, y: number] {
-  const file = square.charCodeAt(0) - 97;
-  const rank = Number(square[1]) - 1;
-  return orientation === "white" ? [file + 0.5, 7.5 - rank] : [7.5 - file, rank + 0.5];
-}
-
-/** Point halfway between two squares, in % of the board. */
-function middle(from: string, to: string, orientation: Color): { left: string; top: string } {
-  const [[x1, y1], [x2, y2]] = [centre(from, orientation), centre(to, orientation)];
-  return { left: `${((x1 + x2) / 2) * 12.5}%`, top: `${((y1 + y2) / 2) * 12.5}%` };
-}
-
-const SHAFT = 0.09; // half its width, in squares
-const HEAD = 0.21;
-
-/** A straight arrow with an outline, from the edge of a piece to the centre of the other. */
-function TacticArrow({ arrow, orientation }: { arrow: Arrow; orientation: Color }) {
-  const [x1, y1] = centre(arrow.startSquare, orientation);
-  const [x2, y2] = centre(arrow.endSquare, orientation);
-  const length = Math.hypot(x2 - x1, y2 - y1);
-  const neck = length - 0.36;
-  const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
-  return (
-    <path
-      transform={`translate(${x1} ${y1}) rotate(${angle})`}
-      d={`M0.3 ${-SHAFT}H${neck}V${-HEAD}L${length} 0L${neck} ${HEAD}V${SHAFT}H0.3z`}
-      fill={arrow.color}
-    />
-  );
-}
+const NO_ARROWS: BoardArrow[] = [];
 
 /** Where a piece can go: a dot on empty squares, a ring on captures. */
 function moveStyles(fen: string, from: string): Record<string, CSSProperties> {
@@ -153,15 +123,16 @@ export function Board({
     BoardOptions,
     | "allowDrawingArrows"
     | "allowDragging"
+    | "arrows"
     | "canDragPiece"
     | "onPieceDrag"
     | "onPieceDragCancel"
     | "onPieceDrop"
     | "onSquareClick"
     | "position"
-  > & { position: string }; // a full FEN
+  > & { position: string; arrows?: BoardArrow[] }; // `position` is a full FEN
   badge?: { square: string; badge: Badge | null } | null; // verdict pinned to a square; null: on its way
-  icons?: MotifIcon[]; // what the arrows show
+  icons?: MotifIcon[]; // seals of the tactics the arrows show
   /** Plays a move, by dragging or with two clicks; false if it cannot be. Without it, only a look. */
   onMove?: (from: string, to: string) => boolean;
 }) {
@@ -189,15 +160,13 @@ export function Board({
 
   const orientation = options.boardOrientation ?? "white";
   const position = badge && badgePosition(badge.square, orientation, BADGE_SIZE);
-  const arrows = options.arrows ?? [];
-  const tactics = arrows.filter(isTactic);
   return (
     <div className="board-frame">
       <Chessboard
         options={{
           ...LOOK,
           ...options,
-          arrows: arrows.filter((arrow) => !isTactic(arrow)),
+          arrows: NO_ARROWS, // the library only draws the player's own
           squareStyles,
           allowDragging: onMove !== undefined,
           canDragPiece: ({ piece }) => piece.pieceType[0] === turn,
@@ -216,21 +185,9 @@ export function Board({
           },
         }}
       />
-      {tactics.length > 0 && (
-        <svg className="board-tactics" viewBox="0 0 8 8" aria-hidden="true">
-          {tactics.map((arrow) => (
-            <TacticArrow key={`${arrow.startSquare}${arrow.endSquare}`} arrow={arrow} orientation={orientation} />
-          ))}
-        </svg>
-      )}
-      {icons.map(({ motif, from, to }) => (
-        <span
-          key={`${motif}${from}${to}`}
-          className="board-motif"
-          style={{ ...middle(from, to, orientation), background: MOTIF_COLORS[motif] }}
-        >
-          <MotifGlyph motif={motif} />
-        </span>
+      <BoardArrows arrows={options.arrows ?? NO_ARROWS} fen={fen} orientation={orientation} />
+      {icons.map((icon) => (
+        <MotifSeal key={`${icon.motif}${icon.square}`} icon={icon} orientation={orientation} />
       ))}
       {badge && position && (
         <div

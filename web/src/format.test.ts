@@ -15,6 +15,7 @@ import {
   standing,
   syncProgressKey,
   uciSquares,
+  pieceAt,
 } from "./format";
 import type { Job, SyncResult, SyncStatus } from "./types";
 
@@ -180,5 +181,12 @@ describe("today page", () => {
     expect(standing(90)).toBe("ibas ganando");
     expect(standing(50)).toBe("la partida estaba igualada");
     expect(standing(10)).toBe("estabas perdiendo");
+  });
+});
+
+describe("pieceAt", () => {
+  it("reads one square of a FEN", () => {
+    const fen = "4k3/1p3ppp/p7/1N6/8/8/PP3PPP/4K3 b - - 1 1";
+    expect(["b5", "b7", "h7", "a8", "c5"].map((s) => pieceAt(fen, s))).toEqual(["N", "p", "p", null, null]);
   });
 });
