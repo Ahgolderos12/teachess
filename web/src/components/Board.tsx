@@ -1,10 +1,12 @@
 import { Chess, type Square } from "chess.js";
 import { type ComponentProps, type CSSProperties, type JSX, useMemo, useState } from "react";
-import { Chessboard, defaultArrowOptions } from "react-chessboard";
+import { type Arrow, Chessboard, defaultArrowOptions } from "react-chessboard";
 
 import { badgePosition } from "../badges";
 import { sideToMove } from "../format";
-import type { Badge } from "../types";
+import { isTactic, MOTIF_COLORS, type MotifIcon } from "../marks";
+import type { Badge, Color } from "../types";
+import { MotifGlyph } from "./MotifGlyph";
 import { MoveBadge } from "./MoveBadge";
 
 type BoardOptions = NonNullable<ComponentProps<typeof Chessboard>["options"]>;
@@ -42,27 +44,38 @@ export const SHAPES: Record<string, [body: string, detail: string]> = {
   ],
 };
 
-function piece(white: boolean, [body, detail]: [string, string]) {
+/**
+ * A piece within its 45×45 square. White ones have a thick dark outline; black ones, a light
+ * rim, which is what sets them apart from the dark squares.
+ */
+export function PieceShape({ type, white }: { type: string; white: boolean }) {
+  const [body, detail] = SHAPES[type]!;
+  return (
+    <g strokeLinejoin="round" strokeLinecap="round">
+      {!white && <path d={body} fill="none" stroke="#fff" strokeWidth="4" />}
+      <path d={body} fill={white ? "#fff" : INK} stroke={INK} strokeWidth={white ? 2.3 : 1.6} />
+      {detail && <path d={detail} fill="none" stroke={white ? INK : LIGHT} strokeWidth="1.8" />}
+    </g>
+  );
+}
+
+function piece(type: string, white: boolean) {
   return (props?: { svgStyle?: CSSProperties }): JSX.Element => (
     <svg
       viewBox="0 0 45 45"
       width="100%"
       height="100%"
       style={props?.svgStyle}
-      strokeWidth="1.6"
-      strokeLinejoin="round"
-      strokeLinecap="round"
     >
-      <path d={body} fill={white ? "#fff" : INK} stroke={INK} />
-      {detail && <path d={detail} fill="none" stroke={white ? INK : LIGHT} />}
+      <PieceShape type={type} white={white} />
     </svg>
   );
 }
 
 const PIECES = Object.fromEntries(
-  Object.entries(SHAPES).flatMap(([type, shape]) => [
-    [`w${type}`, piece(true, shape)],
-    [`b${type}`, piece(false, shape)],
+  Object.keys(SHAPES).flatMap((type) => [
+    [`w${type}`, piece(type, true)],
+    [`b${type}`, piece(type, false)],
   ]),
 );
 
@@ -86,6 +99,38 @@ const LOOK: BoardOptions = {
   darkSquareNotationStyle: { color: INK },
 };
 
+/** Centre of a square, in squares from the top left corner of the board. */
+function centre(square: string, orientation: Color): [x: number, y: number] {
+  const file = square.charCodeAt(0) - 97;
+  const rank = Number(square[1]) - 1;
+  return orientation === "white" ? [file + 0.5, 7.5 - rank] : [7.5 - file, rank + 0.5];
+}
+
+/** Point halfway between two squares, in % of the board. */
+function middle(from: string, to: string, orientation: Color): { left: string; top: string } {
+  const [[x1, y1], [x2, y2]] = [centre(from, orientation), centre(to, orientation)];
+  return { left: `${((x1 + x2) / 2) * 12.5}%`, top: `${((y1 + y2) / 2) * 12.5}%` };
+}
+
+const SHAFT = 0.09; // half its width, in squares
+const HEAD = 0.21;
+
+/** A straight arrow with an outline, from the edge of a piece to the centre of the other. */
+function TacticArrow({ arrow, orientation }: { arrow: Arrow; orientation: Color }) {
+  const [x1, y1] = centre(arrow.startSquare, orientation);
+  const [x2, y2] = centre(arrow.endSquare, orientation);
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  const neck = length - 0.36;
+  const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+  return (
+    <path
+      transform={`translate(${x1} ${y1}) rotate(${angle})`}
+      d={`M0.3 ${-SHAFT}H${neck}V${-HEAD}L${length} 0L${neck} ${HEAD}V${SHAFT}H0.3z`}
+      fill={arrow.color}
+    />
+  );
+}
+
 /** Where a piece can go: a dot on empty squares, a ring on captures. */
 function moveStyles(fen: string, from: string): Record<string, CSSProperties> {
   try {
@@ -104,6 +149,7 @@ function moveStyles(fen: string, from: string): Record<string, CSSProperties> {
 export function Board({
   options,
   badge,
+  icons = [],
   onMove,
 }: {
   options: Omit<
@@ -118,6 +164,7 @@ export function Board({
     | "position"
   > & { position: string }; // a full FEN
   badge?: { square: string; badge: Badge | null } | null; // verdict pinned to a square; null: on its way
+  icons?: MotifIcon[]; // what the arrows show
   /** Plays a move, by dragging or with two clicks; false if it cannot be. Without it, only a look. */
   onMove?: (from: string, to: string) => boolean;
 }) {
@@ -137,13 +184,17 @@ export function Board({
   }, [options.squareStyles, fen, selected]);
   const pick = (square: string | null) => setPicked(square ? { square, scene } : null);
 
-  const position = badge && badgePosition(badge.square, options.boardOrientation ?? "white", BADGE_SIZE);
+  const orientation = options.boardOrientation ?? "white";
+  const position = badge && badgePosition(badge.square, orientation, BADGE_SIZE);
+  const arrows = options.arrows ?? [];
+  const tactics = arrows.filter(isTactic);
   return (
     <div className="board-frame">
       <Chessboard
         options={{
           ...LOOK,
           ...options,
+          arrows: arrows.filter((arrow) => !isTactic(arrow)),
           squareStyles,
           allowDragging: onMove !== undefined,
           canDragPiece: ({ piece }) => piece.pieceType[0] === turn,
@@ -162,6 +213,22 @@ export function Board({
           },
         }}
       />
+      {tactics.length > 0 && (
+        <svg className="board-tactics" viewBox="0 0 8 8" aria-hidden="true">
+          {tactics.map((arrow) => (
+            <TacticArrow key={`${arrow.startSquare}${arrow.endSquare}`} arrow={arrow} orientation={orientation} />
+          ))}
+        </svg>
+      )}
+      {icons.map(({ motif, from, to }) => (
+        <span
+          key={`${motif}${from}${to}`}
+          className="board-motif"
+          style={{ ...middle(from, to, orientation), background: MOTIF_COLORS[motif] }}
+        >
+          <MotifGlyph motif={motif} />
+        </span>
+      ))}
       {badge && position && (
         <div
           className="board-badge"

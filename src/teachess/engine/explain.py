@@ -13,9 +13,11 @@ from typing import Any, Literal
 
 import chess
 
+from teachess.engine.created import CreatedMotif, created_tactic, tactics_to_draw
 from teachess.engine.lines import (
     SHOWN_PLIES,
     VALUES,
+    ArrowRole,
     Capture,
     Line,
     Marks,
@@ -83,6 +85,13 @@ _WHOLE_LINE: frozenset[Reason] = frozenset(
     {"allows_mate", "missed_mate", "allows_draw", "missed_draw"}
 )
 
+# Told even when no material falls soon. Pins are weighed with the other positional reasons.
+_ALLOWED_BLOW: dict[CreatedMotif, Reason] = {
+    "fork": "allows_fork",
+    "discovered": "allows_discovered",
+    "skewer": "allows_skewer",
+}
+
 MIN_LOSS = 1  # pawns
 HUMAN_MATE = 5  # longer forced mates are beyond what a person is expected to see
 
@@ -126,8 +135,10 @@ class Explanation:
         steps = []
         for move in self.steps:
             san = board.san(move)
+            drawn = tactics_to_draw(board, move, good=True)
             board.push(move)
-            steps.append({"san": san, "uci": move.uci(), "fen": board.fen()})
+            created = drawn.to_dict() if drawn else None
+            steps.append({"san": san, "uci": move.uci(), "fen": board.fen(), "created": created})
         return {"start_fen": self.start.fen(), "steps": steps}
 
 
@@ -252,7 +263,7 @@ def _allowed_mate(line: Line, mate: int) -> Explanation:
         text = f"Permite un mate forzado, aunque largo ({mate} jugadas)."
     else:
         text = "Permite mate en una jugada." if mate == 1 else f"Permite mate en {mate} jugadas."
-    marks = _line_marks(line, "after", _king_square(line.start, line.start.turn))
+    marks = _line_marks(line, "after", _king_square(line.start, line.start.turn), "mate")
     return Explanation("allows_mate", text, line.shown(), mate, marks)
 
 
@@ -272,13 +283,16 @@ def _king_square(board: chess.Board, attacker: chess.Color) -> chess.Square | No
 
 
 def _line_marks(
-    line: Line, position: Literal["before", "after"], king: chess.Square | None = None
+    line: Line,
+    position: Literal["before", "after"],
+    king: chess.Square | None = None,
+    reply: ArrowRole = "reply",
 ) -> Marks | None:
     """First move of a line on its starting position."""
     if not line.moves:
         return None
     first = line.moves[0]
-    role: Literal["best", "reply"] = "best" if position == "before" else "reply"
+    role: ArrowRole = "best" if position == "before" else reply
     squares: tuple[tuple[chess.Square, SquareRole], ...]
     squares = () if king is None else ((king, "king"),)
     return Marks(position, line.start.fen(), ((first.from_square, first.to_square, role),), squares)
@@ -490,6 +504,14 @@ def _positional(context: Context, loss: float, lost: int) -> Explanation:
         if lost >= MIN_LOSS:
             text = _sentence(text.removeprefix("No pierde material, pero "))
         return Explanation(finding.reason, text, line, None, finding.marks)
+    if lost < MIN_LOSS and context.refutation.moves:
+        # No material falls soon, but the best reply is a blow of its own.
+        start, reply = context.refutation.start, context.refutation.moves[0]
+        blow = created_tactic(start, reply)
+        if blow is not None and blow.motif in _ALLOWED_BLOW:
+            text = f"Permite {start.san(reply)}. {blow.text}"
+            marks = _line_marks(context.refutation, "after")
+            return Explanation(_ALLOWED_BLOW[blow.motif], text, shown, None, marks)
     text = FALLBACK if lost < MIN_LOSS else FALLBACK_LOST_ANYWAY
     return Explanation("positional", text, shown, None, _line_marks(context.refutation, "after"))
 

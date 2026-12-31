@@ -11,12 +11,21 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Partidas, Aperturas y carga instantánea (2026-12-30)
+
+- [x] Partidas y Aperturas rediseñadas, tablas ordenables, secciones cargadas de antemano y logo reducido. Decisiones en `CLAUDE.md`.
+- [x] Aprobadas y fusionadas en `claude/project-thread-thdtvr` (PR #27).
+- [ ] Comprobar los tiempos en el PC del usuario, con sus partidas.
+- [x] El mismo repaso a Progreso, Hoy y Teacher (decisiones en `CLAUDE.md`).
+- [ ] Que el usuario vea la muestra de esas tres y, si le gusta, fusionarlas.
+
 ## Versión web sin servidor para los amigos (2026-12-30, en la PR #10)
 
 - [x] El programa entero corre en el navegador (`npm run build:browser`, `src/teachess/browser.py`, `web/src/local/`). Probado en Chromium, escritorio y tamaño móvil, con Chess.com simulado.
 - [x] Chess.com y Lichess dejan descargar partidas desde otra página: comprobado con `fetch` en el PC del usuario (falta repetirlo desde una dirección pública).
 - [ ] Que el usuario la vea; probarla en un móvil de verdad y en Safari y Firefox.
-- [ ] Publicarla (GitHub Pages u otro alojamiento gratuito), solo con su visto bueno. GitHub Actions no arrancaba ningún trabajo del repositorio ese día.
+- [x] Publicada el 2026-12-30 en https://ahgolderos12.github.io/teachess/ (aprobado por el usuario). Para publicar una versión nueva: probarla y subir el número de `packaging/web-release.txt`. El entorno `github-pages` permite `main` y `claude/project-thread-thdtvr`; otra rama necesita su regla.
+- [ ] Probarla en un iPhone de verdad y con partidas reales de Chess.com y Lichess.
 - El instalador de Windows queda guardado, sin probar en un Windows.
 
 ## Rediseño «Verde torneo» (terminado, en la PR #6)
@@ -51,7 +60,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 ## Tablero y variantes (2026-12-30, lista del usuario en Notion)
 
 - [x] Flechas del jugador en amarillo, movimientos posibles en todos los tableros, secuencia completa en «¿Por qué?», flecha constante de la mejor jugada y variantes en la lista de jugadas. Decisiones en `CLAUDE.md`.
-- [ ] Clavadas y demás dibujadas como en Chessigma: el usuario tiene que pasar capturas de cómo las dibuja.
+- [x] Clavadas y demás dibujadas como en Chessigma, con sus seis capturas de referencia (2026-12-31).
 - [ ] Que el usuario lo pruebe con sus partidas.
 
 ## Análisis rápido (hilo 4, primer paso)

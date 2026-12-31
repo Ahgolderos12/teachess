@@ -255,6 +255,32 @@ function ClockChart({
   );
 }
 
+type Outcome = "taken" | "lost" | "punished" | "spared" | "missed" | "last";
+
+const CROSS = "M4.5 4.5l7 7M11.5 4.5l-7 7";
+
+/** What came of a chance: its words, whether it went well for the player, and its icon (16×16). */
+const OUTCOMES: Record<Outcome, { label: string; tone: "good" | "bad" | "luck" | "plain"; icon: string }> = {
+  taken: { label: "Aprovechada", tone: "good", icon: "M3.5 8.5l3 3 6-7" },
+  lost: { label: "Se te escapó", tone: "bad", icon: CROSS },
+  missed: { label: "Estaba ahí", tone: "bad", icon: CROSS },
+  punished: { label: "Te lo castigó", tone: "bad", icon: "M8 3v6M8 12.6v.1" },
+  spared: { label: "No lo vio", tone: "luck", icon: "M2.5 6.5c3 4 8 4 11 0M5 9l-1 2M8 9.6V12M11 9l1 2" },
+  last: { label: "Última jugada", tone: "plain", icon: "M4 8h8" },
+};
+
+function OutcomeTag({ outcome }: { outcome: Outcome }) {
+  const { label, tone, icon } = OUTCOMES[outcome];
+  return (
+    <span className={`outcome-tag outcome-${tone}`}>
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d={icon} />
+      </svg>
+      {label}
+    </span>
+  );
+}
+
 function TacticsBlock({
   game,
   tactics,
@@ -266,18 +292,18 @@ function TacticsBlock({
 }) {
   const taken = (t: TacticSeen) => t.kind === "allowed" && t.punished === true;
   const chances = tactics.filter((t) => !t.by_user && t.kind === "allowed");
-  const groups: [string, TacticSeen[], (t: TacticSeen) => string][] = [
+  const groups: [string, TacticSeen[], (t: TacticSeen) => Outcome][] = [
     [
       "Lo que te permitió tu rival",
       chances,
-      (t) => (taken(t) ? "aprovechada" : t.punished === false ? "se te escapó" : "última jugada"),
+      (t) => (taken(t) ? "taken" : t.punished === false ? "lost" : "last"),
     ],
     [
       "Lo que permitiste tú",
       tactics.filter((t) => t.by_user && t.kind === "allowed"),
-      (t) => (taken(t) ? "te lo castigó" : t.punished === false ? "no lo vio" : "última jugada"),
+      (t) => (taken(t) ? "punished" : t.punished === false ? "spared" : "last"),
     ],
-    ["Lo que dejaste pasar", tactics.filter((t) => t.by_user && t.kind === "missed"), () => "estaba ahí"],
+    ["Lo que dejaste pasar", tactics.filter((t) => t.by_user && t.kind === "missed"), () => "missed"],
   ];
   const shown = groups.filter(([, items]) => items.length > 0);
   return (
@@ -303,7 +329,7 @@ function TacticsBlock({
                   <button type="button" onClick={() => onSelect(t.ply)} title={move.analysis?.explanation?.text}>
                     <strong>{t.theme}</strong>
                     <Moves text={`${move.label}${move.san}`} />
-                    <span className="muted">{outcome(t)}</span>
+                    <OutcomeTag outcome={outcome(t)} />
                   </button>
                 </li>
               );

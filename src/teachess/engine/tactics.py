@@ -99,7 +99,7 @@ def _fork(line: Line, ply: int, key: Capture) -> Tactic | None:
         *_LEADS["fork"],
         f"{san} amenaza {both}",
         f"{san} amenazaba {both}",
-        tuple((move.to_square, square, "attack") for square in targets),
+        tuple((move.to_square, square, "fork") for square in targets),
         ((move.to_square, "attacker"), *((square, "target") for square in targets)),
     )
 
@@ -138,7 +138,7 @@ def _discovered(line: Line, ply: int, key: Capture) -> Tactic | None:
             *_LEADS["discovered_check"],
             f"con {san}, {behind} da jaque y la pieza que se mueve ataca {target}",
             f"con {san}, {behind} daba jaque y la pieza que se movía atacaba {target}",
-            ((checkers[0], king, "attack"), (move.to_square, key.square, "attack")),
+            ((checkers[0], king, "discovered"), (move.to_square, key.square, "attack")),
             ((checkers[0], "attacker"), (king, "king"), (key.square, "target")),
         )
     if capturer == move.to_square or played.piece_type_at(capturer) not in _SLIDERS:
@@ -158,7 +158,7 @@ def _discovered(line: Line, ply: int, key: Capture) -> Tactic | None:
         *_LEADS["discovered"],
         f"al apartarse {mover} ({san}), {behind} ataca {target}",
         f"al apartarse {mover} ({san}), {behind} atacaba {target}",
-        ((capturer, key.square, "attack"),),
+        ((capturer, key.square, "discovered"),),
         ((capturer, "attacker"), (key.square, "target")),
     )
 
@@ -186,7 +186,7 @@ def _skewer(line: Line, ply: int, key: Capture) -> Tactic | None:
         *_LEADS["skewer"],
         f"{san} ataca {names[0]} y, detrás, {names[1]}",
         f"{san} atacaba {names[0]} y, detrás, {names[1]}",
-        ((attacker, key.square, "attack"),),
+        ((attacker, key.square, "skewer"),),
         ((attacker, "attacker"), (front, "target"), (key.square, "target")),
     )
 
@@ -268,7 +268,7 @@ def _defender(line: Line, ply: int, key: Capture) -> Tactic | None:
         *_LEADS["defender"],
         f"{san} quita {defender}, que defendía {victim}",
         f"{san} quitaba {defender}, que defendía {victim}",
-        ((move.from_square, move.to_square, "attack"),),
+        ((move.from_square, move.to_square, "defender"),),
         ((taken.square, "defender"), (key.square, "target")),
     )
 
@@ -290,7 +290,7 @@ def _trapped(line: Line, ply: int, key: Capture) -> Tactic | None:
         *_LEADS["trapped"],
         f"{san} ataca {to_name(victim)}, que no tiene ninguna casilla segura",
         f"{san} atacaba {to_name(victim)}, que no tenía ninguna casilla segura",
-        ((move.to_square, key.square, "attack"),),
+        ((move.to_square, key.square, "trapped"),),
         ((move.to_square, "attacker"), (key.square, "target")),
     )
 

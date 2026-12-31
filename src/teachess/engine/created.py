@@ -26,7 +26,7 @@ from teachess.engine.lines import (
 )
 from teachess.engine.tactics import fork_targets, is_trapped, pin_at
 
-CreatedMotif = Literal["fork", "discovered", "pin", "skewer", "trapped"]
+CreatedMotif = Literal["mate", "fork", "discovered", "pin", "skewer", "trapped", "attack"]
 
 _SLIDERS = (chess.BISHOP, chess.ROOK, chess.QUEEN)
 
@@ -42,7 +42,7 @@ class Created:
 
 
 def created_tactic(board: chess.Board, move: chess.Move) -> Created | None:
-    """What `move`, played on `board`, has just set up against the other side."""
+    """The main tactic that `move`, played on `board`, has just set up against the other side."""
     played = after(board, move)
     if played.is_game_over():
         return None
@@ -55,11 +55,98 @@ def created_tactic(board: chess.Board, move: chess.Move) -> Created | None:
     )
 
 
-def _fork(board: chess.Board, played: chess.Board, move: chess.Move) -> Created | None:
+def tactics_to_draw(board: chess.Board, move: chess.Move, *, good: bool) -> Created | None:
+    """Everything `move` has just set up, in one drawing: threats of mate, forks, attacks...
+
+    Plain attacks only count in a `good` move: a bad one that attacks something would look right.
+    """
+    played = after(board, move)
+    if played.is_game_over():
+        return None
+    found = [
+        _mate_threat(board, played, move),
+        _fork(board, played, move, pawns=True),
+        _discovered(board, played, move),
+        _pin(board, played),
+        _own_pin(board, played, move),
+        _skewer(board, played, move),
+        _trapped(board, played, move),
+        *(_attacks(board, played, move) if good else ()),
+    ]
+    kept: list[Created] = []
+    taken: set[chess.Square] = set()  # a piece is only shown in the most serious of its troubles
+    for tactic in found:
+        if tactic is None:
+            continue
+        aims = {target for _, target, _ in tactic.marks.arrows}
+        aims |= {square for square, role in tactic.marks.squares if role == "target"}
+        if aims <= taken:
+            continue
+        kept.append(tactic)
+        taken |= aims
+    if not kept:
+        return None
+    arrows = [arrow for tactic in kept for arrow in tactic.marks.arrows]
+    squares = dict(square for tactic in reversed(kept) for square in tactic.marks.squares)
+    text = " ".join(tactic.text for tactic in kept)
+    return _created(kept[0].motif, text, played, arrows, list(squares.items()))
+
+
+def _mate_threat(board: chess.Board, played: chess.Board, move: chess.Move) -> Created | None:
+    """If the other side did nothing, the next move would be mate. It was not so before."""
+    if played.is_check() or not _safe(played, move.to_square):
+        return None
+    waiting = _passed(played)
+    mates = list(_mates_in_one(waiting))
+    if not mates or (not board.is_check() and any(_mates_in_one(board))):
+        return None
+    mate = next((m for m in mates if m.from_square == move.to_square), mates[0])
+    return _created(
+        "mate",
+        f"Amenaza de mate: {waiting.san(mate)}.",
+        played,
+        [(mate.from_square, mate.to_square, "mate")],
+        [(mate.from_square, "attacker")],
+    )
+
+
+def _mates_in_one(board: chess.Board) -> Iterator[chess.Move]:
+    for move in board.legal_moves:
+        if board.gives_check(move) and after(board, move).is_checkmate():
+            yield move
+
+
+def _attacks(board: chess.Board, played: chess.Board, move: chess.Move) -> Iterator[Created]:
+    """The piece that moved goes for something, a loose pawn included, that was not in danger."""
+    attacker = move.to_square
+    if not _safe(played, attacker):
+        return
+    for target in played.attacks(attacker) & played.occupied_co[played.turn]:
+        if played.piece_type_at(target) == chess.KING or not _threatened(played, target):
+            continue
+        if not board.is_check() and exchange(board, target) > 0:
+            continue
+        names = name_at(played, attacker), to_name(name_at(played, target))
+        yield _created(
+            "attack",
+            f"Ataque: {names[0]} amenaza {names[1]}.",
+            played,
+            [(attacker, target, "attack")],
+            [(attacker, "attacker"), (target, "target")],
+        )
+
+
+def _fork(
+    board: chess.Board, played: chess.Board, move: chess.Move, *, pawns: bool = False
+) -> Created | None:
+    """`pawns`: next to a piece, a loose pawn is a target too."""
     attacker = move.to_square
     if not _safe(played, attacker):
         return None
     targets = [s for s in fork_targets(board, move) if _threatened(played, s)]
+    if pawns and targets:
+        loose = played.attacks(attacker) & played.pieces(chess.PAWN, played.turn)
+        targets += [s for s in loose if _threatened(played, s)]
     old = [s for s in targets if s in board.attacks(move.from_square)]
     if len(targets) < 2 or len(old) == len(targets):
         return None
@@ -68,8 +155,14 @@ def _fork(board: chess.Board, played: chess.Board, move: chess.Move) -> Created 
         "fork",
         f"Ataque doble: {name_at(played, attacker)} ataca {names}.",
         played,
-        [(attacker, square, "attack") for square in targets],
-        [(attacker, "attacker"), *((square, "target") for square in targets)],
+        [(attacker, square, "fork") for square in targets],
+        [
+            (attacker, "attacker"),
+            *(
+                (square, "king" if played.piece_type_at(square) == chess.KING else "target")
+                for square in targets
+            ),
+        ],
     )
 
 
@@ -95,7 +188,7 @@ def _discovered(board: chess.Board, played: chess.Board, move: chess.Move) -> Cr
                 "discovered",
                 text,
                 played,
-                [(slider, target, "attack")],
+                [(slider, target, "discovered")],
                 [(slider, "attacker"), (target, "king" if check else "target")],
             )
     return None
@@ -120,6 +213,27 @@ def _pin(board: chess.Board, played: chess.Board) -> Created | None:
             [(pin.pinner, "attacker"), (square, "pinned"), (pin.behind, "target")],
         )
     return None
+
+
+def _own_pin(board: chess.Board, played: chess.Board, move: chess.Move) -> Created | None:
+    """The piece that moved has just stepped into a pin, e.g. to block a check."""
+    pin = pin_at(played, move.to_square)
+    if pin is None or exchange(_passed(played), pin.pinner) > 0:
+        return None
+    piece = played.piece_type_at(move.to_square)
+    if piece is None or piece == chess.PAWN:
+        return None
+    before = pin_at(board, move.from_square)
+    if before is not None and before.behind == pin.behind:
+        return None
+    return _created(
+        "pin",
+        f"Clavada: {name_at(played, pin.pinned)} queda {agree(piece, 'clavado')} "
+        f"contra {name_at(played, pin.behind)}.",
+        played,
+        [(pin.pinner, pin.behind, "pin")],
+        [(pin.pinner, "attacker"), (pin.pinned, "pinned"), (pin.behind, "target")],
+    )
 
 
 def _skewer(board: chess.Board, played: chess.Board, move: chess.Move) -> Created | None:
@@ -148,7 +262,7 @@ def _skewer(board: chess.Board, played: chess.Board, move: chess.Move) -> Create
                 "skewer",
                 f"Enfilada: {name_at(played, attacker)} ataca {names[0]} y, detrás, {names[1]}.",
                 played,
-                [(attacker, behind, "attack")],
+                [(attacker, behind, "skewer")],
                 [(attacker, "attacker"), (front, "target"), (behind, "target")],
             )
     return None
@@ -165,7 +279,7 @@ def _trapped(board: chess.Board, played: chess.Board, move: chess.Move) -> Creat
                 "trapped",
                 f"Pieza atrapada: {name_at(played, square)} no tiene ninguna casilla segura.",
                 played,
-                [(move.to_square, square, "attack")],
+                [(move.to_square, square, "trapped")],
                 [(move.to_square, "attacker"), (square, "target")],
             )
     return None

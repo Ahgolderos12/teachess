@@ -29,7 +29,19 @@ NAMES = {
 }
 FEMININE = {chess.ROOK, chess.QUEEN}
 
-ArrowRole = Literal["reply", "best", "attack", "pin"]
+# The move answered or missed, or the tactic an arrow shows: each has its colour and icon.
+ArrowRole = Literal[
+    "reply",
+    "best",
+    "mate",
+    "fork",
+    "attack",
+    "discovered",
+    "pin",
+    "skewer",
+    "trapped",
+    "defender",
+]
 SquareRole = Literal[
     "attacker", "target", "pinned", "defender", "king", "weak_pawn", "passed_pawn", "outpost"
 ]

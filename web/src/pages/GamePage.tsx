@@ -2,6 +2,7 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState }
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
+import { refreshCached } from "../cache";
 import { clocksAt, formatClock } from "../clock";
 import { EvalBar, MoveList, WinChart } from "../components/analysis";
 import { Board, PieceIcon } from "../components/Board";
@@ -272,6 +273,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
             <div className="board">
               <Board
                 badge={badge}
+                icons={shown?.icons}
                 options={{
                   id: "teachess-board",
                   position: boardFen,
@@ -404,7 +406,6 @@ function judgedMove(move: GameMove): JudgedMove {
     failed: analysis !== null && analysis.classification !== "ok",
     explanation: analysis?.explanation ?? null,
     created: move.created,
-    against: !move.by_user,
   };
 }
 
@@ -445,7 +446,10 @@ function ImportedGameActions({ game, reload }: { game: GameDetail; reload: () =>
             className="link-button error-text"
             disabled={busy}
             onClick={() =>
-              run(api.deleteGame(game.id), () => navigate(`/games${state?.list ?? ""}`, { replace: true }))
+              run(api.deleteGame(game.id), () => {
+                refreshCached("games:");
+                navigate(`/games${state?.list ?? ""}`, { replace: true });
+              })
             }
           >
             Sí, eliminar

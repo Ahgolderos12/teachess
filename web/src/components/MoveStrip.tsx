@@ -70,14 +70,14 @@ function MoveText({ move, game, shown }: { move: GameMove; game: GameDetail; sho
             text={shortExplanation(a.explanation.text)}
           />
         ) : created ? (
-          created
+          <Moves text={created} color={move.color} />
         ) : (
           !tried && game.book?.exit_ply === move.ply && (
             <Moves text={bookExitText(game.book)} color={move.color} />
           )
         )}
       </p>
-      {a?.explanation && created && <p>{created}</p>}
+      {a?.explanation && created && <p><Moves text={created} color={move.color} /></p>}
     </>
   );
 }

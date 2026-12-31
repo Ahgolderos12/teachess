@@ -1,6 +1,7 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { api, onSignedOut } from "./api";
+import { clearCache } from "./cache";
 import { Alert, Loading } from "./components/common";
 import { SignInPage } from "./pages/SignInPage";
 import type { Session } from "./types";
@@ -17,7 +18,14 @@ const AuthContext = createContext<AuthContextValue>({
 
 /** Shows the app, or the sign-in screen first when Teachess is published with accounts. */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setKnownSession] = useState<Session | null>(null);
+  const person = useRef<string | null | undefined>(undefined);
+  const setSession = useCallback((next: Session) => {
+    const username = next.user?.username ?? null;
+    if (person.current !== username) clearCache();
+    person.current = username;
+    setKnownSession(next);
+  }, []);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -28,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setError(null);
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
-  }, []);
+  }, [setSession]);
 
   useEffect(load, [load]);
   // The session can end while the app is open: expired, or the password was changed elsewhere.

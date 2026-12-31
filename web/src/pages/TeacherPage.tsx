@@ -11,7 +11,9 @@ import { Examples } from "../components/TeacherPanel";
 import { ThoughtForm } from "../components/ThoughtForm";
 import { useDailyExercises } from "../exercises";
 import { PHASE_LABELS } from "../format";
-import { type AsyncState, useAsync } from "../hooks";
+import { type AsyncState } from "../hooks";
+import { findingText } from "../progress";
+import { useSection } from "../sections";
 import { useStatus } from "../status";
 import { useTeacherChat } from "../teacherChat";
 import type { PlayerMemory, SaidThought, Supposition } from "../types";
@@ -36,7 +38,8 @@ export function TeacherPage() {
 
 function Teacher({ user }: { user: string }) {
   const { today, exercise, position, answer, next } = useDailyExercises(user);
-  const memory = useAsync(() => api.memory(user), [user]);
+  const memory = useSection("memory", user);
+  const { enabled } = useTeacherChat();
   const { hash } = useLocation();
   const ready = memory.data !== null && today.data !== null;
   useEffect(() => {
@@ -45,7 +48,7 @@ function Teacher({ user }: { user: string }) {
 
   const phase = today.data?.focus.phase;
   return (
-    <div className="today">
+    <div className="today teacher-page">
       <header className="teacher-band teacher-band-small">
         <TeacherIcon />
         <div>
@@ -53,27 +56,31 @@ function Teacher({ user }: { user: string }) {
           <p>Yo pregunto primero, y Stockfish comprueba cada jugada.</p>
         </div>
       </header>
-      <Talk />
-      {today.error && <Alert kind="error">{today.error}</Alert>}
-      {!today.data ? (
-        !today.error && <Loading />
-      ) : exercise ? (
-        <ExerciseCard
-          key={exercise.id}
-          exercise={exercise}
-          position={position}
-          onAnswered={answer}
-          onThought={memory.reload}
-          onNext={next}
-        />
-      ) : (
-        <section>
-          <h2>No quedan ejercicios por hoy</h2>
-          <p>
-            Vuelve mañana, o practica una de <Link to="/games">tus partidas</Link>.
-          </p>
-        </section>
-      )}
+      <div className={enabled ? "class-layout" : undefined}>
+        <div className="class-board">
+          {today.error && <Alert kind="error">{today.error}</Alert>}
+          {!today.data ? (
+            !today.error && <Loading />
+          ) : exercise ? (
+            <ExerciseCard
+              key={exercise.id}
+              exercise={exercise}
+              position={position}
+              onAnswered={answer}
+              onThought={memory.reload}
+              onNext={next}
+            />
+          ) : (
+            <section>
+              <h2>No quedan ejercicios por hoy</h2>
+              <p>
+                Vuelve mañana, o practica una de <Link to="/games">tus partidas</Link>.
+              </p>
+            </section>
+          )}
+        </div>
+        <Talk />
+      </div>
       <Memory user={user} memory={memory} />
     </div>
   );
@@ -83,7 +90,7 @@ function Teacher({ user }: { user: string }) {
 function Memory({ user, memory }: { user: string; memory: AsyncState<PlayerMemory> }) {
   const { data, error, reload } = memory;
   return (
-    <section id="memoria" className="ruled ruled-strong">
+    <section id="memoria" className="memory-section">
       <div>
         <h2>Lo que recuerdo de ti</h2>
         <p className="muted">Puedes cambiarlo o borrarlo cuando quieras.</p>
@@ -92,15 +99,15 @@ function Memory({ user, memory }: { user: string; memory: AsyncState<PlayerMemor
       {!data ? (
         !error && <Loading />
       ) : (
-        <div className="columns-3 memory">
-          <div>
+        <div className="memory">
+          <div className="memory-said">
             <h3>Lo que me has dicho</h3>
             {data.said.length === 0 && (
               <p className="muted">Aún nada. Te preguntaré en cada ejercicio.</p>
             )}
             <SaidList said={data.said} onChange={reload} />
           </div>
-          <div>
+          <div className="memory-measured">
             <h3>Lo que mide Stockfish</h3>
             {data.measured.length === 0 && (
               <p className="muted">Necesito más partidas analizadas para ver patrones.</p>
@@ -108,11 +115,11 @@ function Memory({ user, memory }: { user: string; memory: AsyncState<PlayerMemor
             {data.measured.map((m) => (
               <div key={m.kind} className="memory-item">
                 <strong>{m.title}</strong>
-                <p>{m.text}</p>
+                <p>{findingText(m.text)}</p>
               </div>
             ))}
           </div>
-          <div>
+          <div className="memory-supposed">
             <h3>Lo que supongo yo</h3>
             {data.supposed.length === 0 && (
               <p className="muted">Todavía no tengo datos para suponer nada.</p>
@@ -268,14 +275,12 @@ function Talk() {
   if (!enabled) return null; // it would run on somebody else's subscription
   const fail = (err: unknown) => setProblem(err instanceof Error ? err.message : String(err));
   return (
-    <section id="clase" className="ruled ruled-strong teacher-chat">
-      <div>
+    <section id="clase" className="class-chat">
+      <header>
         <h2>Habla conmigo</h2>
-        <p className="muted">
-          Pregúntame lo que quieras de tu juego. Conozco tus partidas y lo que me has contado, y
-          compruebo las jugadas con Stockfish.
-        </p>
-      </div>
+        <p>Conozco tus partidas y lo que me has contado, y compruebo las jugadas con Stockfish.</p>
+      </header>
+      <div className="class-chat-body">
       {choices.length > 1 && (
         <div className="teacher-choice">
           <span className="muted small">Responde</span>
@@ -323,6 +328,7 @@ function Talk() {
           ))}
         </div>
       )}
+      </div>
       <TeacherForm />
       {available && ai === "openrouter" && (
         <p className="muted small">

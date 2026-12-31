@@ -125,6 +125,7 @@ def test_import_then_analyse_in_one_job(client: TestClient) -> None:
     assert game["opening"] == "Scholar's Mate"
     assert game["rating_change"] is None  # the PGN does not state it
     assert game["summary"]["counts"] == {"inaccuracy": 0, "mistake": 0, "blunder": 1}
+    assert game["moment"]["move"] == "3...Nf6" and game["moment"]["badge"] == "blunder"
     assert ok(client.get("/api/games", params={"user": "nobody"}))["games"] == []
     assert ok(client.get("/api/status"))["users"] == ["alice"]
 
@@ -301,8 +302,14 @@ def test_game_insights_and_openings(client: TestClient) -> None:
     insights = ok(client.get(f"/api/games/{game['id']}/insights"))
     assert set(insights) == {"opening", "phases", "time", "tactics"}
     assert insights["opening"]["record"]["games"] >= 1
-    openings = ok(client.get("/api/users/alice/openings"))["openings"]
-    assert sum(o["games"] for o in openings) >= 1
+    page = ok(client.get("/api/users/alice/openings"))
+    assert sum(o["games"] for o in page["openings"]) >= 1
+    assert all(o["decided_early"] <= o["games"] for o in page["openings"])
+    [speed, *_] = page["time_classes"]
+    same = ok(client.get(f"/api/users/alice/openings?time_class={speed}"))
+    assert same["openings"] and same["time_classes"] == page["time_classes"]
+    other = "daily" if speed != "daily" else "bullet"
+    assert ok(client.get(f"/api/users/alice/openings?time_class={other}"))["openings"] == []
     assert client.get("/api/users/nadie/openings").status_code == 404
 
 
@@ -341,7 +348,7 @@ def test_user_today(client: TestClient) -> None:
     assert exercise["fen"] == FEN_BEFORE_NF6 and exercise["best_san"] == "g6"
     answer = {"fen": exercise["fen"], "move": exercise["best_uci"], "game_id": exercise["game_id"]}
     assert ok(client.post("/api/engine/move", json=answer))["is_best"] is True
-    assert page["recent"][0]["opponent"] == "Bob"
+    assert page["streak"] == 0 and len(page["week"]) == 7
     assert client.get("/api/users/nobody/today").status_code == 404
 
 
@@ -355,7 +362,7 @@ def test_exercise_answers_are_remembered(client: TestClient) -> None:
     explanation = wrong["evaluation"]["explanation"]
     assert explanation["reason"] == "allows_mate"
     assert explanation["marks"]["position"] == "after"
-    assert explanation["marks"]["arrows"] == [{"from": "h5", "to": "f7", "role": "reply"}]
+    assert explanation["marks"]["arrows"] == [{"from": "h5", "to": "f7", "role": "mate"}]
     assert explanation["marks"]["squares"] == [{"square": "e8", "role": "king"}]
     # Trying again the same day is allowed, but the failure stays.
     right = ok(client.post("/api/exercises/answers", json={**target, "move": "g6"}))

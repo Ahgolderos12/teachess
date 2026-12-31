@@ -65,6 +65,31 @@ export interface GameRow {
   analyzed_depth: number | null;
   summary: GameSummary | null;
   win_curve: number[]; // player's win probability, empty until analysed
+  termination: string;
+  full_moves: number;
+  final_fen: string;
+  moment: GameMoment | null; // null: not analysed, or no serious error decided it
+  badges: Partial<Record<Badge, number>>; // the player's notable moves
+  slipped: boolean; // the player was clearly winning and did not win
+}
+
+/** The move that decided a game (src/teachess/patterns/cards.py). */
+export interface GameMoment {
+  ply: number;
+  move: string; // "23...Nxe5"
+  uci: string;
+  fen: string; // after the move
+  by_user: boolean;
+  badge: Badge;
+  why: string | null;
+  names_best: boolean; // `why` names the best move, not the reply
+  win_before: number; // player's win probability (0-100)
+  win_after: number;
+}
+
+export interface GameList {
+  games: GameRow[];
+  average_accuracy: number | null; // null with several players or too few games
 }
 
 export interface Evaluation {
@@ -89,7 +114,7 @@ export interface Explanation {
 /** Moves from where the line starts until everything the text says has happened. */
 export interface ExplanationSequence {
   start_fen: string; // before the move if `reveals_best`, else after it
-  steps: { san: string; uci: string; fen: string }[];
+  steps: { san: string; uci: string; fen: string; created: CreatedTactic | null }[];
 }
 
 /** Arrows and squares that show an explanation on the board (src/teachess/engine/lines.py). */
@@ -102,9 +127,12 @@ export interface ExplanationMarks {
   squares: MarkSquare[];
 }
 
-/** Tactic a move has just set up, good or bad (src/teachess/engine/created.py). */
+/** What an arrow shows, each with its colour and icon as on Chessigma. */
+export type Motif = "mate" | "fork" | "attack" | "discovered" | "pin" | "skewer" | "trapped" | "defender";
+
+/** What a move has just set up, in one drawing (src/teachess/engine/created.py). */
 export interface CreatedTactic {
-  motif: "fork" | "discovered" | "pin" | "skewer" | "trapped";
+  motif: Motif; // the main one
   text: string;
   marks: ExplanationMarks; // always on the board after the move
 }
@@ -113,7 +141,7 @@ export interface MarkArrow {
   from: string;
   to: string;
   /** `attack` starts where the piece stands after the `reply` or `best` arrow, if there is one. */
-  role: "reply" | "best" | "attack" | "pin";
+  role: "reply" | "best" | Motif;
 }
 
 export interface MarkSquare {
@@ -165,7 +193,10 @@ export interface GameMove {
   pending?: "first" | "refining";
 }
 
-export interface GameDetail extends GameRow {
+/** What only the list of games carries. */
+type ListOnly = "termination" | "full_moves" | "final_fen" | "moment" | "badges" | "slipped";
+
+export interface GameDetail extends Omit<GameRow, ListOnly> {
   /** Rating the play of each side was worth in this game; null without enough moves. */
   game_ratings: { own: number | null; rival: number | null } | null;
   start_fen: string;
@@ -235,8 +266,14 @@ export interface PlayerOpening extends ResultRecord {
   opening: string;
   color: Color;
   accuracy: number | null;
+  decided_early: number; // not won because of a mistake before move 16
   line: OpeningMove[];
   recent: { game_id: number; opponent: string; outcome: "win" | "draw" | "loss"; played_at: string | null }[];
+}
+
+export interface OpeningList {
+  time_classes: string[]; // of every game, whatever the filter
+  openings: PlayerOpening[];
 }
 
 export interface GameExercises {
@@ -481,6 +518,18 @@ export interface PlayerStats {
   }[];
 }
 
+/** A game that shows a pattern; the position is there when a single move does. */
+export interface Evidence {
+  game_id: number;
+  opponent: string;
+  user_color: Color;
+  move?: string; // "32.Qb3"
+  fen_before?: string;
+  classification?: Classification;
+  win_loss_pct?: number;
+  win_after_pct?: number;
+}
+
 export interface Finding {
   kind: string;
   title: string;
@@ -488,7 +537,7 @@ export interface Finding {
   lesson: string;
   points_lost: number;
   games_affected: number;
-  evidence: { game_id: number; move?: string }[];
+  evidence: Evidence[];
 }
 
 export interface Diagnosis {
@@ -535,13 +584,8 @@ export interface Today {
   exercises: Exercise[];
   progress: { done: number; solved: number; scheduled: number; next_review: string | null };
   focus: { phase: Phase | null; games: number; by_phase: Record<Phase, PhaseRate> };
-  recent: {
-    game_id: number;
-    opponent: string;
-    opening: string | null;
-    outcome: Outcome | null;
-    win_curve: number[];
-  }[];
+  week: { day: string; done: number; solved: number }[]; // the last seven days, today last
+  streak: number; // days in a row
 }
 
 export interface SyncResult {

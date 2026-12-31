@@ -9,7 +9,7 @@ import chess.pgn
 from teachess.db.repository import StoredGame
 from teachess.engine.badges import analysis_badge
 from teachess.engine.book import book_exit
-from teachess.engine.created import created_tactic
+from teachess.engine.created import tactics_to_draw
 from teachess.engine.explain import explain_analysis
 from teachess.engine.level import mistake_level
 from teachess.engine.models import MoveAnalysis, PositionEval
@@ -100,7 +100,11 @@ def game_detail(
         fen_before = board.fen()
         turn = board.turn
         san = board.san(node.move)
-        created = created_tactic(board, node.move)
+        analysed = by_ply.get(ply)
+        if analysed is not None and analysed.uci != node.move.uci():
+            analysed = None
+        good = analysed is not None and analysed.classification == "ok"
+        created = tactics_to_draw(board, node.move, good=good)
         board.push(node.move)
         entry: dict[str, Any] = {
             "ply": ply,
@@ -115,8 +119,7 @@ def game_detail(
             "created": created.to_dict() if created else None,
             "analysis": None,
         }
-        analysed = by_ply.get(ply)
-        if analysed is not None and analysed.uci == node.move.uci():
+        if analysed is not None:
             entry["label"] = move_label(analysed)
             entry["analysis"] = _move_analysis(
                 analysed,
