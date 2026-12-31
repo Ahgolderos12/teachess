@@ -31,6 +31,8 @@ from teachess.api.sync import SyncBusyError, SyncService
 from teachess.api.teacher_chat import Screen, TeacherAI, TeacherChat
 from teachess.coach.backend import CoachBackend
 from teachess.coach.claude_code import ClaudeCode, TeacherError
+from teachess.coach.openrouter import OpenRouter
+from teachess.coach.toolbox import coach_tools
 from teachess.coach.tools import ToolInputError
 from teachess.config import Effort
 from teachess.db import repository as repo
@@ -75,6 +77,7 @@ class ApiConfig:
     processor: Processor | None = None  # shared between the accounts of a published Teachess
     updater: Updater | None = None  # only the installed program updates itself from the web
     # A web page has no threads, sockets nor processes: browser.py does these its own way.
+    in_page: bool = False
     once: Callable[[tuple[str, ...], Callable[[], Any]], Any] = lambda _, step: step()
     analyse_games: Callable[..., dict[str, Any]] = analyse_games
     start_sync: Callable[[SyncService], None] = SyncService.start
@@ -113,6 +116,15 @@ class EvaluateRequest(BaseModel):
 class MoveRequest(EvaluateRequest):
     move: str = Field(max_length=10)
     quick: bool = False  # a first answer at once; the full depth is asked for afterwards
+
+
+class SignInRequest(BaseModel):
+    callback_url: str = Field(max_length=500)
+
+
+class SignInCode(BaseModel):
+    code: str = Field(min_length=1, max_length=2000)
+    verifier: str = Field(min_length=1, max_length=200)
 
 
 class TeacherAIRequest(BaseModel):
@@ -294,12 +306,8 @@ def create_app(config: ApiConfig) -> FastAPI:
     )
     openrouter = None
     if config.teacher_enabled and "openrouter" in config.teacher_ais:
-        # Imported here: the browser version has no «mcp» package.
-        from teachess.coach.mcp_server import build_server
-        from teachess.coach.openrouter import OpenRouter
-
         openrouter = OpenRouter(
-            config.db_path.parent, lambda: build_server(backend), config.http_client
+            config.db_path.parent, coach_tools(backend), config.http_client, config.once
         )
     ais: dict[str, TeacherAI] = {}
     if config.teacher_enabled and "claude" in config.teacher_ais:
@@ -308,7 +316,7 @@ def create_app(config: ApiConfig) -> FastAPI:
         )
     if openrouter is not None:
         ais["openrouter"] = openrouter
-    teacher = TeacherChat(backend, ais) if ais else None
+    teacher = TeacherChat(backend, ais, not config.in_page, config.once) if ais else None
 
     def teacher_ai() -> str:
         """Who answers now: what the player chose, if it can still be chosen."""
@@ -675,17 +683,31 @@ def create_app(config: ApiConfig) -> FastAPI:
             repo.set_ui_state(conn, TEACHER_AI_KEY, {"ai": body.ai})
         return teacher_info()
 
-    if openrouter is not None:
+    if openrouter is not None and config.in_page:
+
+        @app.post("/api/teacher/connection")
+        def start_connection_in_page(body: SignInRequest) -> dict[str, str]:
+            url, verifier = openrouter.authorize_url(body.callback_url)
+            return {"url": url, "verifier": verifier}
+
+        @app.post("/api/teacher/connection/code")
+        def finish_connection_in_page(body: SignInCode) -> dict[str, Any]:
+            try:
+                openrouter.connect(body.code, body.verifier)
+            except TeacherError as exc:
+                raise HTTPException(502, str(exc)) from None
+            return teacher_info()
+
+    if openrouter is not None and not config.in_page:
 
         @app.post("/api/teacher/connection", dependencies=[Depends(own_page)])
         def start_connection(request: Request) -> dict[str, str]:
             """Where to sign in to OpenRouter, which only comes back to «localhost»."""
             port = f":{request.url.port}" if request.url.port else ""
-            return {
-                "url": openrouter.authorize_url(
-                    f"http://localhost{port}/api/teacher/connection/callback"
-                )
-            }
+            url, _ = openrouter.authorize_url(
+                f"http://localhost{port}/api/teacher/connection/callback"
+            )
+            return {"url": url}
 
         @app.get("/api/teacher/connection/callback")
         def finish_connection(request: Request, code: str = "") -> RedirectResponse:
@@ -699,6 +721,8 @@ def create_app(config: ApiConfig) -> FastAPI:
             port = f":{request.url.port}" if request.url.port else ""
             home = f"http://127.0.0.1{port}" if request.url.hostname == "localhost" else ""
             return RedirectResponse(f"{home}/teacher?ia={result}", status_code=303)
+
+    if openrouter is not None:
 
         @app.delete("/api/teacher/connection", dependencies=[Depends(own_page)])
         def end_connection() -> dict[str, bool]:

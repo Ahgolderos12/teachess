@@ -9,7 +9,11 @@ import {
   useState,
 } from "react";
 
+import { useNavigate } from "react-router-dom";
+
 import { api, askTeacher } from "./api";
+import { IN_BROWSER } from "./local/client";
+import { comeBack } from "./local/signIn";
 import { useStatus } from "./status";
 import { useTeacher } from "./teacher";
 import type { CoachEvent, TeacherBoard, TeacherInfo } from "./types";
@@ -83,6 +87,7 @@ const TeacherChatContext = createContext<TeacherChatValue>({
 export function TeacherChatProvider({ children }: { children: ReactNode }) {
   const { status } = useStatus();
   const { move, exercise } = useTeacher();
+  const navigate = useRef(useNavigate()); // the first one: a new one comes with every page
   const [info, setInfo] = useState<TeacherInfo | null>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [busy, setBusy] = useState(false);
@@ -97,7 +102,12 @@ export function TeacherChatProvider({ children }: { children: ReactNode }) {
       .catch(() => setInfo({ enabled: false, available: false, ai: "claude", choices: [] }));
   }, []);
   useEffect(() => {
-    if (ready) refresh();
+    if (!ready) return;
+    if (!IN_BROWSER) return refresh();
+    void comeBack().then((connected) => {
+      refresh();
+      if (connected !== null) navigate.current(`/teacher?ia=${connected ? "conectada" : "error"}`);
+    });
   }, [ready, refresh]);
 
   const screen = useMemo(
