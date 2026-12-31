@@ -17,9 +17,13 @@ export function AccuracyDuel({ game }: { game: GameDetail }) {
   return (
     <div className="duel">
       <div className="duel-figures">
-        <strong className="duel-own">{formatNumber(own)}</strong>
+        <span>
+          <strong className="duel-own">{formatNumber(own)}</strong> Tú
+        </span>
         <h2>Precisión</h2>
-        <strong className="duel-rival">{formatNumber(rival)}</strong>
+        <span>
+          Rival <strong className="duel-rival">{formatNumber(rival)}</strong>
+        </span>
       </div>
       <div className="duel-track" aria-hidden="true">
         {average !== null && <span className="duel-average" style={{ left: x(average) }} />}
@@ -56,9 +60,13 @@ export function GameRatings({ game }: { game: GameDetail }) {
       className="duel-figures"
       title="A qué ELO se pareció el juego de cada uno en esta partida. Es una estimación: compara la precisión con la habitual a su nivel."
     >
-      <strong className="duel-own">{figure(own)}</strong>
+      <span>
+        <strong className="duel-own">{figure(own)}</strong>
+      </span>
       <h2>ELO de la partida</h2>
-      <strong className="duel-rival">{figure(rival)}</strong>
+      <span>
+        <strong className="duel-rival">{figure(rival)}</strong>
+      </span>
     </div>
   );
 }

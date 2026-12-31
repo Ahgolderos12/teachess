@@ -354,13 +354,13 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
               />
             </section>
             <div className="game-verdicts">
+              <AccuracyDuel game={game} />
               <BadgeCounts
                 moves={moves}
                 user={game.user_color}
                 current={current}
                 onSelect={(ply) => goTo(ply, true)}
               />
-              <AccuracyDuel game={game} />
               <GameRatings game={game} />
             </div>
           </>
