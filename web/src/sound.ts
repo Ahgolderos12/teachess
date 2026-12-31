@@ -109,6 +109,7 @@ export function play(sound: Sound) {
   // Browsers only allow sound after a click or a key: before it, the board stays silent.
   if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   context ??= new AudioContext();
-  if (context.state === "suspended") void context.resume();
+  // "suspended", or "interrupted" on an iPhone after a call or another app.
+  if (context.state !== "running") void context.resume();
   schedule(context, sound, context.currentTime + 0.005);
 }
