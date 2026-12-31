@@ -2139,7 +2139,7 @@ textarea {
 @container game (min-width: 1100px) {
   .game-layout {
     /* What the window needs besides the board: heading, players, buttons and gaps. */
-    --around-board: 172px;
+    --around-board: 178px;
     --board-width: clamp(420px, calc(100dvh - var(--around-board)), 46cqw);
     grid-template:
       "board chart moves" auto
@@ -3022,18 +3022,20 @@ textarea {
 .game-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 18px;
+  gap: 8px 24px;
   margin: 0;
+  line-height: 1.3;
+}
+
+.game-facts dt {
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .game-facts dd {
   margin: 0;
-  color: var(--muted);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.game-facts strong {
-  color: var(--text);
 }
 
 .outside-link {
@@ -3042,7 +3044,7 @@ textarea {
   gap: 8px;
   min-height: 40px;
   padding: 0 14px;
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--surface-2);
   color: var(--text);
   font-weight: 600;
@@ -3055,46 +3057,45 @@ textarea {
 
 .opening-anchor {
   position: relative;
-  display: inline-block;
+  display: inline-flex;
 }
 
 .opening-chip {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 3px 14px 3px 4px;
+  gap: 12px;
+  padding: 4px 16px 4px 4px;
   border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--text);
+  background: var(--rail);
+  color: #fff;
   text-decoration: none;
   transition: background-color 0.15s;
 }
 
 a.opening-chip:hover {
-  background: var(--accent-soft);
+  background: var(--accent);
 }
 
 .opening-chip-board {
   flex: none;
-  width: 34px;
+  width: 42px;
   border-radius: 5px;
   overflow: hidden;
 }
 
 .opening-chip-text {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 10px;
-  line-height: 1.25;
+  flex-direction: column;
+  line-height: 1.3;
 }
 
 .opening-chip-text span {
-  color: var(--muted);
+  color: var(--rail-text);
+  font-size: 0.85rem;
 }
 
 .opening-chip-arrow {
-  color: var(--accent);
+  color: var(--highlight);
   transition: transform 0.15s;
 }
 

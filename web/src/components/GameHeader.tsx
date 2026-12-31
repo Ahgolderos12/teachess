@@ -10,7 +10,7 @@ const RESULTS: Record<GameDetail["user_result"], string> = {
   win: "Victoria",
   loss: "Derrota",
   draw: "Tablas",
-  unknown: "Sin resultado",
+  unknown: "Sin dato",
 };
 
 export function GameHeader({
@@ -42,18 +42,20 @@ export function GameHeader({
       />
       <dl className="game-facts">
         <div>
-          <dt className="sr-only">Resultado</dt>
-          <dd>
-            <strong>{RESULTS[game.user_result]}</strong> con {game.user_color === "white" ? "blancas" : "negras"}
-          </dd>
+          <dt>Resultado</dt>
+          <dd>{RESULTS[game.user_result]}</dd>
         </div>
         <div>
-          <dt className="sr-only">Fecha</dt>
+          <dt>Fecha</dt>
           <dd>{formatDate(game.played_at)}</dd>
         </div>
         <div>
-          <dt className="sr-only">Ritmo</dt>
+          <dt>Ritmo</dt>
           <dd>{formatTimeControl(game.time_control)}</dd>
+        </div>
+        <div>
+          <dt>Jugaste con</dt>
+          <dd>{game.user_color === "white" ? "Blancas" : "Negras"}</dd>
         </div>
       </dl>
       {game.url && (
