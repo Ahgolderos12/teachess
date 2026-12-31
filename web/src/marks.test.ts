@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BEST_ARROW, drawableMarks, drawMarks, firstView, type JudgedMove, PLAYED_ARROW, showMove, triedMove, withBestArrow } from "./marks";
+import { BEST_ARROW, drawableMarks, drawMarks, firstView, MOTIF_COLORS, type JudgedMove, PLAYED_ARROW, showMove, triedMove, withBestArrow } from "./marks";
 import type { CreatedTactic, Explanation, ExplanationMarks, MoveEvaluation } from "./types";
 
 const HANGING: ExplanationMarks = {
@@ -86,19 +86,18 @@ describe("board of a move", () => {
       },
     };
     const good = { ...move, failed: false, explanation: null, created };
-    const mine = showMove(good, "game");
-    expect(mine.arrows).toMatchObject([{ startSquare: "b5", endSquare: "e8" }]);
-    expect(mine.squareStyles.c6!.boxShadow).toContain(BEST_ARROW);
-    const rival = showMove({ ...good, against: true }, "game");
-    expect(rival.squareStyles.c6!.boxShadow).toContain(PLAYED_ARROW);
+    const { arrows, squareStyles, icons } = showMove(good, "game");
+    expect(arrows).toEqual([{ startSquare: "b5", endSquare: "e8", color: MOTIF_COLORS.pin }]);
+    expect(squareStyles).toEqual({});
+    expect(icons).toEqual([{ motif: "pin", from: "c6", to: "c6" }]); // on the piece that is pinned
     expect(showMove(good, "best").squareStyles).toEqual({}); // that board is another one
   });
 
   it("follows the explanation to the piece that falls", () => {
     const steps = [
-      { san: "axb5", uci: "a6b5", fen: "one" },
-      { san: "Ke2", uci: "e1e2", fen: "two" },
-      { san: "b4", uci: "b5b4", fen: "three" },
+      { san: "axb5", uci: "a6b5", fen: "one", created: null },
+      { san: "Ke2", uci: "e1e2", fen: "two", created: null },
+      { san: "b4", uci: "b5b4", fen: "three", created: null },
     ];
     const told = { ...move, explanation: explain({ sequence: { start_fen: HANGING.fen, steps } }) };
     expect(showMove(told, "why")).toMatchObject({ fen: HANGING.fen, position: "after", line: { at: 0 } });
@@ -109,8 +108,28 @@ describe("board of a move", () => {
     expect(showMove(told, "why", 9)).toMatchObject({ fen: "three", arrows: [] });
   });
 
+  it("shows a blow coming on the board after the mistake, and what it hits one step later", () => {
+    const arrows: ExplanationMarks["arrows"] = [
+      { from: "b4", to: "a6", role: "fork" },
+      { from: "b4", to: "c2", role: "fork" },
+    ];
+    const marks: ExplanationMarks = { ...HANGING, position: "line", fen: "one", arrows, squares: [] };
+    const created: CreatedTactic = { motif: "fork", text: "Ataque doble", marks };
+    const sequence = { start_fen: HANGING.fen, steps: [{ san: "Nb4", uci: "d5b4", fen: "one", created }] };
+    const forked = { ...move, explanation: explain({ reason: "allows_fork", marks, sequence }) };
+    expect(firstView(forked.explanation)).toBe("why");
+    expect(showMove(forked, "why")).toMatchObject({
+      position: "after",
+      arrows: [{ startSquare: "d5", endSquare: "b4", color: MOTIF_COLORS.fork }],
+      icons: [{ motif: "fork", from: "d5", to: "b4" }],
+    });
+    const hit = showMove(forked, "why", 1);
+    expect(hit.arrows).toHaveLength(2);
+    expect(hit.icons).toEqual([{ motif: "fork", from: "b4", to: "b4" }]); // one for the whole fork
+  });
+
   it("can follow Stockfish's line when no motive was found, without opening it alone", () => {
-    const sequence = { start_fen: HANGING.fen, steps: [{ san: "axb5", uci: "a6b5", fen: "one" }] };
+    const sequence = { start_fen: HANGING.fen, steps: [{ san: "axb5", uci: "a6b5", fen: "one", created: null }] };
     const vague = { ...move, explanation: explain({ reason: "positional", sequence }) };
     expect(firstView(vague.explanation)).toBe("game");
     expect(showMove(vague, "why")).toMatchObject({ view: "why", squareStyles: {}, line: { at: 0 } });

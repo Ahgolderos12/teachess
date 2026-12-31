@@ -2742,6 +2742,39 @@ textarea {
   isolation: isolate; /* its arrows stay below the menu of the phone */
 }
 
+.board-tactics {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.board-tactics path {
+  opacity: 0.88;
+  stroke: rgba(23, 32, 28, 0.75);
+  stroke-width: 0.02;
+  stroke-linejoin: round;
+}
+
+/* What an arrow shows: a fork, a pin, a threat of mate... */
+.board-motif {
+  position: absolute;
+  z-index: 21; /* over the arrows of react-chessboard */
+  width: 5.4%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  padding: 0.7%;
+  border-radius: 50%;
+  border: 1.5px solid rgba(23, 32, 28, 0.75);
+  pointer-events: none;
+}
+
+.board-motif svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .board-badge {
   position: absolute;
   z-index: 5;

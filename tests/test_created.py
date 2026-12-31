@@ -3,7 +3,7 @@
 import chess
 import pytest
 
-from teachess.engine.created import Created, created_tactic
+from teachess.engine.created import Created, created_tactic, tactics_to_draw
 
 
 def created(fen: str, san: str) -> Created | None:
@@ -77,3 +77,39 @@ def test_a_fork_by_a_piece_that_can_be_taken_does_not_count() -> None:
 
 def test_nothing_to_draw_in_a_quiet_move() -> None:
     assert created(chess.STARTING_FEN, "e4") is None
+
+
+def drawn(fen: str, san: str, *, good: bool = True) -> list[tuple[str, str, str]]:
+    """Arrows of a move: (from, to, what it shows)."""
+    board = chess.Board(fen)
+    result = tactics_to_draw(board, board.parse_san(san), good=good)
+    arrows = result.to_dict()["marks"]["arrows"] if result else []
+    return [(arrow["from"], arrow["to"], arrow["role"]) for arrow in arrows]
+
+
+# The positions the player sent as examples of what to draw.
+MATE_THREAT = "r2qkbnr/ppp2ppp/2np4/4p3/2B1P3/3P1b1P/PPP2PP1/RNBQK2R w KQkq - 0 6"
+FORK = "r2qkb1r/ppp2ppp/2np1n2/4p3/2B1P3/3P1Q1P/PPP2PP1/RNB2RK1 b kq - 3 7"
+ATTACK = "r2qkbnr/ppp2ppp/2np4/4p3/2B1P1b1/3P1N2/PPP2PPP/RNBQK2R w KQkq - 0 5"
+DISCOVERED = "r3k2r/1ppn1pb1/p7/3pPR1p/2BP2pP/2P3P1/PqN1Q3/R5K1 w kq d6 0 20"
+PIN = "rnbqkbnr/pppp3p/6p1/4Q3/4P3/8/PPP2PPP/RNB1KBNR b KQkq - 0 4"
+
+
+def test_draws_each_tactic_like_the_examples() -> None:
+    assert drawn(MATE_THREAT, "Qxf3") == [("f3", "f7", "mate")]
+    assert drawn(FORK, "Nd4") == [("d4", "f3", "fork"), ("d4", "c2", "fork")]
+    assert drawn(ATTACK, "h3") == [("h3", "g4", "attack")]
+    assert drawn(DISCOVERED, "exd6+") == [("e2", "e8", "discovered"), ("d6", "c7", "attack")]
+    assert drawn(PIN, "Be7") == [("e5", "e8", "pin")]  # it steps into the pin itself
+
+
+def test_only_good_moves_show_a_plain_attack() -> None:
+    assert drawn(ATTACK, "h3", good=False) == []
+    assert drawn(FORK, "Nd4", good=False) != []
+
+
+def test_a_threat_that_was_already_there_is_not_news() -> None:
+    board = chess.Board(MATE_THREAT)
+    for san in ("Qxf3", "a6"):
+        board.push_san(san)
+    assert tactics_to_draw(board, board.parse_san("a3"), good=True) is None

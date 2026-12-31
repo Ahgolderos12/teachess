@@ -185,10 +185,12 @@ def test_marks_match_the_board_they_are_drawn_on(case: dict[str, Any]) -> None:
         assert reached.fen() == drawn.fen()
     replied = drawn.copy()
     for origin, target, role in marks.arrows:
-        if role in ("best", "reply"):
+        if role in ("best", "reply", "mate"):
             assert any((m.from_square, m.to_square) == (origin, target) for m in drawn.legal_moves)
             replied.push(chess.Move(origin, target))
-        elif role == "attack":  # from where the piece stands once the drawn move is played
+        elif role == "defender":  # takes it
+            assert target in drawn.attacks(origin)
+        elif role != "pin":  # from where the piece stands once the drawn move is played
             between = chess.SquareSet.between(origin, target) & replied.occupied
             assert target in replied.attacks(origin) or len(between) == 1  # skewered
         else:
@@ -262,6 +264,14 @@ def test_positional_pin() -> None:
     # Too small a defect to be the reason of a blunder.
     result = explain(fen, "d2d3", best, line("c8g4", "d3d4", "e8e7"), 40)
     assert result.reason == "positional"
+
+
+def test_a_discovered_check_explains_a_mistake_even_without_losing_material() -> None:
+    fen = "r2r4/3n2R1/pk6/1p1K3p/3P2pP/1B2N3/P7/2R5 w - - 0 40"
+    result = explain(fen, "d5d6", line("e3f5"), line("d7c5", "d6e5", "c5b3"), 35)
+    assert result.reason == "allows_discovered"
+    first = result.to_dict()["sequence"]["steps"][0]["created"]
+    assert first["marks"]["arrows"][0] == {"from": "d8", "to": "d6", "role": "discovered"}
 
 
 def test_trading_when_behind() -> None:

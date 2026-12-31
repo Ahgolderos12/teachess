@@ -114,7 +114,7 @@ export interface Explanation {
 /** Moves from where the line starts until everything the text says has happened. */
 export interface ExplanationSequence {
   start_fen: string; // before the move if `reveals_best`, else after it
-  steps: { san: string; uci: string; fen: string }[];
+  steps: { san: string; uci: string; fen: string; created: CreatedTactic | null }[];
 }
 
 /** Arrows and squares that show an explanation on the board (src/teachess/engine/lines.py). */
@@ -127,9 +127,12 @@ export interface ExplanationMarks {
   squares: MarkSquare[];
 }
 
-/** Tactic a move has just set up, good or bad (src/teachess/engine/created.py). */
+/** What an arrow shows, each with its colour and icon as on Chessigma. */
+export type Motif = "mate" | "fork" | "attack" | "discovered" | "pin" | "skewer" | "trapped" | "defender";
+
+/** What a move has just set up, in one drawing (src/teachess/engine/created.py). */
 export interface CreatedTactic {
-  motif: "fork" | "discovered" | "pin" | "skewer" | "trapped";
+  motif: Motif; // the main one
   text: string;
   marks: ExplanationMarks; // always on the board after the move
 }
@@ -138,7 +141,7 @@ export interface MarkArrow {
   from: string;
   to: string;
   /** `attack` starts where the piece stands after the `reply` or `best` arrow, if there is one. */
-  role: "reply" | "best" | "attack" | "pin";
+  role: "reply" | "best" | Motif;
 }
 
 export interface MarkSquare {

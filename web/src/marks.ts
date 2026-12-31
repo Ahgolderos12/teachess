@@ -9,6 +9,7 @@ import type {
   ExplanationMarks,
   MarkArrow,
   MarkSquare,
+  Motif,
   MoveEvaluation,
 } from "./types";
 
@@ -16,12 +17,32 @@ export const BEST_ARROW = "#155443";
 export const PLAYED_ARROW = "#c8371e";
 const ATTACK_ARROW = "#e08a00";
 
-const ARROW_COLORS: Record<MarkArrow["role"], string> = {
-  best: BEST_ARROW,
-  reply: PLAYED_ARROW,
-  attack: ATTACK_ARROW,
-  pin: ATTACK_ARROW,
+/** Colours of each tactic, taken from the examples of Chessigma that the player sent. */
+export const MOTIF_COLORS: Record<Motif, string> = {
+  mate: "#f03e3e",
+  fork: "#3b82f6",
+  attack: "#f97316",
+  discovered: "#e5ac0c",
+  pin: "#a24bf5",
+  skewer: "#0d9488",
+  trapped: "#7c4a21",
+  defender: "#f97316",
 };
+
+const TACTIC_COLORS: ReadonlySet<string> = new Set(Object.values(MOTIF_COLORS));
+
+/** Arrows of a tactic go straight, also a knight's, so that the icon is on them. */
+export const isTactic = (arrow: Arrow) => TACTIC_COLORS.has(arrow.color);
+
+const arrowColor = (role: MarkArrow["role"]) =>
+  role === "best" ? BEST_ARROW : role === "reply" ? PLAYED_ARROW : MOTIF_COLORS[role];
+
+/** Icon of a tactic on the board, halfway between two squares or on one of them. */
+export interface MotifIcon {
+  motif: Motif;
+  from: string;
+  to: string;
+}
 
 const ring = (color: string, tint: string): CSSProperties => ({
   boxShadow: `inset 0 0 0 4px ${color}`,
@@ -29,6 +50,10 @@ const ring = (color: string, tint: string): CSSProperties => ({
 });
 const DANGER = ring(PLAYED_ARROW, "rgba(200, 55, 30, 0.5)");
 const CHANCE = ring(BEST_ARROW, "rgba(21, 84, 67, 0.5)");
+/** The king under attack glows, like in most chess sites. */
+const CHECKED: CSSProperties = {
+  backgroundImage: "radial-gradient(circle, rgba(240, 40, 40, 0.95) 15%, rgba(240, 40, 40, 0) 75%)",
+};
 const SOURCE = ring(ATTACK_ARROW, "rgba(224, 138, 0, 0.5)");
 
 /** Pieces that do the harm; every other role is a piece that suffers it. */
@@ -37,7 +62,10 @@ const SOURCES: ReadonlySet<MarkSquare["role"]> = new Set(["attacker", "passed_pa
 export interface Drawing {
   arrows: Arrow[];
   squareStyles: Record<string, CSSProperties>;
+  icons: MotifIcon[];
 }
+
+const NOTHING: Drawing = { arrows: [], squareStyles: {}, icons: [] };
 
 /**
  * Marks of an explanation worth drawing. A move that only "makes the position worse" has no
@@ -47,26 +75,35 @@ export function drawableMarks(explanation: Explanation | null | undefined): Expl
   return explanation && explanation.reason !== "positional" ? explanation.marks : null;
 }
 
-/** Red for what the move gives away, green for what it missed, orange for the piece behind it. */
+/**
+ * Tactics have their own colour and icon and need no more than the arrow. Without one: red for
+ * what the move gives away, green for what it missed, orange for the piece behind it.
+ */
 export function drawMarks(marks: ExplanationMarks, missed: boolean): Drawing {
+  const tactics = marks.arrows.flatMap(({ from, to, role }) =>
+    role === "reply" || role === "best" ? [] : [{ from, to, role }],
+  );
+  const pinned = marks.squares.find((s) => s.role === "pinned")?.square;
+  const icons = new Map<string, MotifIcon>();
+  for (const { from, to, role } of tactics) {
+    // One fork, one icon: on the piece that forks. A pin has it on the piece that cannot move.
+    const on = role === "fork" ? from : role === "pin" ? pinned : undefined;
+    icons.set(`${role} ${on ?? `${from}${to}`}`, { motif: role, from: on ?? from, to: on ?? to });
+  }
+  const squares = marks.squares.flatMap(({ square, role }) => {
+    if (role === "king") return [[square, CHECKED] as const];
+    if (tactics.length) return [];
+    return [[square, SOURCES.has(role) ? SOURCE : missed ? CHANCE : DANGER] as const];
+  });
   return {
     arrows: marks.arrows.map(({ from, to, role }) => ({
       startSquare: from,
       endSquare: to,
-      color: ARROW_COLORS[role],
+      color: arrowColor(role),
     })),
-    squareStyles: Object.fromEntries(
-      marks.squares.map(({ square, role }) => [
-        square,
-        SOURCES.has(role) ? SOURCE : missed ? CHANCE : DANGER,
-      ]),
-    ),
+    squareStyles: Object.fromEntries(squares),
+    icons: [...icons.values()],
   };
-}
-
-/** What the move has just set up: the pieces it hits in red if they are the player's, else green. */
-function drawCreated(created: CreatedTactic | null | undefined, against: boolean): Drawing {
-  return created ? drawMarks(created.marks, !against) : { arrows: [], squareStyles: {} };
 }
 
 /** Squares of the move just played along a line. */
@@ -84,7 +121,6 @@ export interface JudgedMove {
   failed: boolean;
   explanation: Explanation | null;
   created?: CreatedTactic | null;
-  against?: boolean; // played by the rival
 }
 
 export interface Shown extends Drawing {
@@ -109,29 +145,67 @@ const arrow = (uci: string | null, color: string): Arrow[] => {
   return squares ? [{ startSquare: squares[0], endSquare: squares[1], color }] : [];
 };
 
+/** The tactic, other than a plain attack, that the first move of an explanation sets up. */
+function firstBlow(explanation: Explanation): Motif | null {
+  const created = explanation.sequence?.steps[0]?.created;
+  if (explanation.reason === "missed_mate" || explanation.reason === "allows_mate") return "mate";
+  return created && created.motif !== "attack" ? created.motif : null;
+}
+
+/** An arrow for the next move of a line, with the colour and icon of what it sets up. */
+function nextMove(uci: string, motif: Motif | null, missed: boolean): Drawing {
+  const squares = uciSquares(uci);
+  if (!squares) return NOTHING;
+  const color = missed ? BEST_ARROW : motif ? MOTIF_COLORS[motif] : PLAYED_ARROW;
+  return {
+    arrows: arrow(uci, color),
+    squareStyles: {},
+    icons: motif ? [{ motif, from: squares[0], to: squares[1] }] : [],
+  };
+}
+
 /** The explanation on the board after `step` moves of its line; null: where its motive shows. */
 function showReason(explanation: Explanation, step: number | null, played: Arrow[]) {
   const { sequence, reveals_best } = explanation;
   const marks = drawableMarks(explanation);
-  const fens = sequence ? [sequence.start_fen, ...sequence.steps.map((s) => s.fen)] : [];
-  const marked = marks ? fens.indexOf(marks.fen) : -1;
-  const at = Math.min(step ?? Math.max(0, marked), Math.max(0, fens.length - 1));
-  const line = sequence && { startFen: sequence.start_fen, sans: sequence.steps.map((s) => s.san), at };
-  const start = reveals_best ? "before" : "after";
-  if (marks && (at === marked || !sequence)) {
-    const drawing = drawMarks(marks, reveals_best);
-    const arrows = marks.position === "before" ? [...drawing.arrows, ...played] : drawing.arrows;
-    return { fen: marks.fen, position: marks.position, line, ...drawing, arrows };
+  if (!sequence) {
+    const drawing = drawMarks(marks!, reveals_best);
+    return { fen: marks!.fen, position: marks!.position, line: null, ...drawing };
   }
-  // Elsewhere: the move just played and, if it is the turn of whoever profits, the next one.
-  const next = at % 2 === 0 ? sequence!.steps[at] : undefined;
-  const last = uciSquares(sequence!.steps[at - 1]?.uci) ?? [];
+  const { steps } = sequence;
+  const fens = [sequence.start_fen, ...steps.map((s) => s.fen)];
+  const marked = marks ? fens.indexOf(marks.fen) : -1;
+  const blow = firstBlow(explanation);
+  // A blow of the very next move is best seen coming, on the board where it is still possible.
+  const at = Math.min(step ?? (blow ? 0 : Math.max(0, marked)), steps.length);
+  const start = reveals_best ? "before" : "after";
+  const next = steps[at];
+  const drawings: Drawing[] = [];
+  if (at === 0 && next && blow) drawings.push(nextMove(next.uci, blow, reveals_best));
+  else if (marks && at === marked) drawings.push(drawMarks(marks, reveals_best));
+  else {
+    const last = uciSquares(steps[at - 1]?.uci) ?? [];
+    const created = steps[at - 1]?.created;
+    drawings.push({ ...NOTHING, squareStyles: Object.fromEntries(last.map((s) => [s, LAST_STEP])) });
+    if (created) drawings.push(drawMarks(created.marks, reveals_best));
+    // The next move, if it is the turn of whoever profits and nothing else is on show.
+    else if (next && at % 2 === 0) {
+      const motif = next.created && next.created.motif !== "attack" ? next.created.motif : null;
+      drawings.push(nextMove(next.uci, motif, reveals_best));
+    }
+  }
+  // What makes the square of the king or the piece that falls stand out stays at the start.
+  if (at === 0 && marks && at === marked && blow) {
+    drawings.unshift({ ...NOTHING, squareStyles: drawMarks(marks, reveals_best).squareStyles });
+  }
+  const position = at === 0 ? start : "line";
   return {
     fen: fens[at]!,
-    position: at === 0 ? (start as "before" | "after") : ("line" as const),
-    line,
-    arrows: arrow(next?.uci ?? null, reveals_best ? BEST_ARROW : PLAYED_ARROW),
-    squareStyles: Object.fromEntries(last.map((square) => [square, LAST_STEP])),
+    position: position as ExplanationMarks["position"],
+    line: { startFen: sequence.start_fen, sans: steps.map((s) => s.san), at },
+    arrows: [...drawings.flatMap((d) => d.arrows), ...(position === "before" ? played : [])],
+    squareStyles: Object.assign({}, ...drawings.map((d) => d.squareStyles)) as Drawing["squareStyles"],
+    icons: drawings.flatMap((d) => d.icons),
   };
 }
 
@@ -161,18 +235,21 @@ export function showMove(move: JudgedMove, asked: View, step: number | null = nu
   }
   if (asked === "best" && canBest) {
     const arrows = [...played, ...arrow(move.bestUci, BEST_ARROW)];
-    return { ...can, view: "best", fen: move.fenBefore, position: "before", line: null, arrows, squareStyles: {} };
+    return { ...can, view: "best", fen: move.fenBefore, position: "before", line: null, ...NOTHING, arrows };
   }
-  return { ...can, view: "game", fen: move.fenAfter, position: "after", line: null, ...drawCreated(move.created, move.against ?? false) };
+  return { ...can, view: "game", fen: move.fenAfter, position: "after", line: null, ...(move.created ? drawMarks(move.created.marks, false) : NOTHING) };
 }
 
 /**
- * How a move is first shown. The reason is drawn at once if it is on the same board; going
+ * How a move is first shown. The reason is drawn at once if it is on the same board, where a
+ * blow of the very next move is also seen coming; going
  * straight to a critical moment also opens it when it takes another board.
  */
 export function firstView(explanation: Explanation | null | undefined, critical = false): View {
+  if (!explanation) return "game"; // a good move: nothing went wrong
   const marks = drawableMarks(explanation);
-  if (marks && (critical || marks.position === "after")) return "why";
+  const coming = marks && !explanation!.reveals_best && firstBlow(explanation!);
+  if (marks && (critical || marks.position === "after" || coming)) return "why";
   return critical ? "best" : "game";
 }
 
