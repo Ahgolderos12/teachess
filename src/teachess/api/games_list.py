@@ -50,13 +50,16 @@ def load_games_list(
     changes = rating_changes(stored, complete)
     known = repo.get_game_cards(conn)
     started = time.monotonic()
-    rows, made = [], []
+    rows: list[dict[str, Any]] = []
+    made: list[tuple[int, str, dict[str, Any]]] = []
     for game in stored[:limit]:
         data = _data_stamp(game, versions.get(game.id, 0))
         stamp = f"{data}:{_code_stamp()}"
         old_stamp, row = known.get(game.id, ("", {}))
         late = time.monotonic() - started > REFRESH_SECONDS
-        if old_stamp != stamp and not (late and old_stamp.startswith(f"{data}:")):
+        # A row without the same fields as today's would break the page.
+        usable = old_stamp.startswith(f"{data}:") and (not made or made[-1][2].keys() == row.keys())
+        if old_stamp != stamp and not (late and usable):
             row = _row(conn, game)
             made.append((game.id, stamp, row))
         rows.append(row | {"rating_change": changes.get(game.id)})

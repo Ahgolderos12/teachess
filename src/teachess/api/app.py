@@ -441,7 +441,9 @@ def create_app(config: ApiConfig) -> FastAPI:
         waiting = False
         if config.stockfish_configured:
             refiner.prefer(game_id)
-            waiting = any(work[0] == game_id for work in background_work())
+            waiting = any(
+                work[0] == game_id and not refiner.failed(work) for work in background_work()
+            )
         if waiting:
             start_refining()
         return {**detail, **backend.game_overview(game_id), "refining": waiting}

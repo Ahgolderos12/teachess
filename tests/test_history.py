@@ -193,6 +193,19 @@ def test_only_the_opened_game_goes_beyond_the_limits(
         assert depths() == [18, 18, 18, 12, 12, *[None] * 6, 18]
 
 
+def test_a_game_that_cannot_be_analysed_is_not_waited_for(tmp_path: Path, site: ChessCom) -> None:
+    class Broken:
+        def analyse(self, board: chess.Board, depth: int) -> PositionEval:
+            raise RuntimeError("engine died")
+
+    make_history(tmp_path, site).start()
+    config = web(tmp_path, site, open_engine=lambda: nullcontext(Broken()))
+    with TestClient(create_app(config)) as client:
+        client.get("/api/games/1")
+        game = client.get("/api/games/1").json()
+        assert (game["analyzed_depth"], game["refining"]) == (None, False)
+
+
 def test_in_the_browser(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("anyio.to_thread.run_sync", browser._inline)
     monkeypatch.setattr("teachess.api.sync.STARTUP_DELAY_SECONDS", 0.0)

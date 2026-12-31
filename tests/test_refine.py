@@ -49,9 +49,11 @@ def test_a_failing_game_is_skipped(jobs: JobManager) -> None:
             raise RuntimeError("engine died")
         done.set()
 
-    Refiner(jobs, lambda: [(2, 18), (1, 18)], refine).start()
+    refiner = Refiner(jobs, lambda: [(2, 18), (1, 18)], refine)
+    refiner.start()
     assert done.wait(WAIT)
     assert order == [2, 1]
+    assert refiner.failed((2, 18)) and not refiner.failed((1, 18))
 
 
 def test_it_waits_while_the_player_waits(jobs: JobManager) -> None:

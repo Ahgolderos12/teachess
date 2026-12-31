@@ -61,6 +61,7 @@ class Refiner:
         self._again = False  # games were added while the job was finishing
         self._preferred: int | None = None
         self._remaining = 0
+        self._failed: set[Work] = set()
 
     def start(self) -> None:
         """Refine everything outstanding. No-op if already on it."""
@@ -82,6 +83,11 @@ class Refiner:
     def preferred(self) -> int | None:
         with self._cond:
             return self._preferred
+
+    def failed(self, work: Work) -> bool:
+        """It was tried since Teachess opened, and could not be done."""
+        with self._cond:
+            return work in self._failed
 
     def stop(self) -> None:
         with self._cond:
@@ -134,6 +140,8 @@ class Refiner:
                     raise
                 except Exception:  # noqa: BLE001 - one bad game must not block the rest
                     log.exception("Game %s could not be refined", game_id)
+                    with self._cond:
+                        self._failed.add(work)
         except RefineStopped:
             self._idle()
         except JobInterrupted:
