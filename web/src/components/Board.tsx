@@ -1,10 +1,11 @@
 import { Chess, type Square } from "chess.js";
-import { type ComponentProps, type CSSProperties, type JSX, useMemo, useState } from "react";
+import { type ComponentProps, type CSSProperties, type JSX, useEffect, useMemo, useRef, useState } from "react";
 import { type Arrow, Chessboard, defaultArrowOptions } from "react-chessboard";
 
 import { badgePosition } from "../badges";
 import { sideToMove } from "../format";
 import { isTactic, MOTIF_COLORS, type MotifIcon } from "../marks";
+import { play, soundOf } from "../sound";
 import type { Badge, Color } from "../types";
 import { MotifGlyph } from "./MotifGlyph";
 import { MoveBadge } from "./MoveBadge";
@@ -90,7 +91,8 @@ const LOOK: BoardOptions = {
   arrowOptions: {
     ...defaultArrowOptions,
     colors: { ...defaultArrowOptions.colors, default: YELLOW },
-    opacity: 0.85,
+    opacity: 0.95,
+    arrowStartOffset: 0.3, // from the edge of the piece, not over it
   },
   pieces: PIECES,
   lightSquareStyle: { backgroundColor: LIGHT },
@@ -169,6 +171,12 @@ export function Board({
   onMove?: (from: string, to: string) => boolean;
 }) {
   const fen = options.position;
+  const heard = useRef(fen);
+  useEffect(() => {
+    const sound = soundOf(heard.current, fen);
+    heard.current = fen;
+    if (sound) play(sound);
+  }, [fen]);
   // A new position or drawing starts afresh, without the piece picked before.
   const scene = `${fen} ${JSON.stringify(options.arrows ?? [])}`;
   const [picked, setPicked] = useState<{ square: string; scene: string } | null>(null);
