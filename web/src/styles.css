@@ -2777,7 +2777,7 @@ textarea {
 
 .board-badge {
   position: absolute;
-  z-index: 5;
+  z-index: 22; /* over the arrows and their icons */
   pointer-events: none;
   border-radius: 50%;
   box-shadow: 0 1px 3px rgba(23, 32, 28, 0.45);
