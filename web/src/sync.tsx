@@ -21,6 +21,8 @@ interface SyncContextValue {
   refresh: () => void; // look now: an analysis just left games to refine
 }
 
+const LIST_EVERY = 20; // games analysed in the background between two reloads of a whole list
+
 const SyncContext = createContext<SyncContextValue>({
   sync: null,
   error: null,
@@ -63,7 +65,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       .catch((err: unknown) => setError(messageOf(err)));
   }, [refresh]);
 
-  useKeyChange(syncProgressKey(sync), reloadStatus);
+  useKeyChange(syncProgressKey(sync, LIST_EVERY), reloadStatus);
 
   const running = sync?.job?.status === "running" || sync?.job?.status === "queued";
   return (
@@ -78,6 +80,11 @@ export const useSync = () => useContext(SyncContext);
 /** Calls `onProgress` whenever a game is imported, analysed or refined, or the sync ends. */
 export function useSyncProgress(onProgress: () => void) {
   useKeyChange(syncProgressKey(useSync().sync), onProgress);
+}
+
+/** The same for a page with every game: less often while there is a long queue. */
+export function useSyncListProgress(onProgress: () => void) {
+  useKeyChange(syncProgressKey(useSync().sync, LIST_EVERY), onProgress);
 }
 
 /** Calls `onNewData` when a sync ends with something new, and when the last game is refined. */

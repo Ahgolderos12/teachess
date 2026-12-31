@@ -132,6 +132,7 @@ describe("sync polling", () => {
     job: null,
     users: {},
     refining: 0,
+    history: null,
     ...over,
   });
 
@@ -146,6 +147,16 @@ describe("sync polling", () => {
     expect(syncProgressKey(sync({ job: job("done", 3), refining: 1 }))).not.toBe(refining);
   });
 
+  it("moves in steps for the lists while the queue is long", () => {
+    const key = (refining: number, history: number | null = null) =>
+      syncProgressKey(sync({ refining, history }), 20);
+    expect(key(1399)).toBe(key(1385));
+    expect(key(1380)).not.toBe(key(1381));
+    expect(key(3)).not.toBe(key(2));
+    expect(key(0, 100)).toBe(key(0, 180));
+    expect(key(0, 200)).not.toBe(key(0, 180));
+  });
+
   it("polls fast while running and wakes up for the next sync", () => {
     expect(nextSyncPollMs(sync({ job: job("running", 3) }), 1000)).toBe(1500);
     expect(nextSyncPollMs(sync({ next_run_at: 1005 }), 1000)).toBe(5500);
@@ -153,6 +164,7 @@ describe("sync polling", () => {
     expect(nextSyncPollMs(sync({ next_run_at: 99_000 }), 1000)).toBe(60_000);
     expect(nextSyncPollMs(null, 1000)).toBe(60_000);
     expect(nextSyncPollMs(sync({ refining: 2, next_run_at: 99_000 }), 1000)).toBe(1500);
+    expect(nextSyncPollMs(sync({ history: 0, next_run_at: 99_000 }), 1000)).toBe(1500);
   });
 });
 

@@ -179,7 +179,7 @@ export function ImportPage() {
       {status && !account && (
         <>
           <h2>Tus usuarios</h2>
-          <p className="muted">Teachess descarga y analiza sus partidas nuevas sin que tengas que pedirlo.</p>
+          <p className="muted">Teachess descarga y analiza todas sus partidas, también las antiguas, sin que tengas que pedirlo.</p>
           <PlayersForm
             key={`${own?.chesscom}-${own?.lichess}`}
             players={own}

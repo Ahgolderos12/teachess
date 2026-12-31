@@ -17,7 +17,7 @@ import {
 import { useSection } from "../sections";
 import type { Direction } from "../sorting";
 import { useStatus } from "../status";
-import { useSync, useSyncProgress } from "../sync";
+import { useSync, useSyncListProgress } from "../sync";
 import type { AnalysisResult, GameRow, Job } from "../types";
 
 const FILTERS: Record<string, { label: string; test: (game: GameRow) => boolean }> = {
@@ -31,6 +31,7 @@ const FILTERS: Record<string, { label: string; test: (game: GameRow) => boolean 
 const HINTS: Record<string, string> = {
   slipped: "Llegaste a tener una posición ganadora y no ganaste.",
 };
+const HIDE_KEY = "teachess.hideUnanalysed"; // remembered by the browser
 const PAGE = 20; // cards shown at first and added each time
 
 export function GamesPage() {
@@ -59,8 +60,9 @@ export function GamesPage() {
   const [search, setSearch] = useState(query);
   useEffect(() => setSearch((typed) => (typed.trim() === query ? typed : query)), [query]);
   const games = useSection("games", user);
-  const { running: syncing, refresh: refreshSync } = useSync();
-  useSyncProgress(games.reload);
+  const { sync, running: syncing, refresh: refreshSync } = useSync();
+  useSyncListProgress(games.reload);
+  const [hide, setHide] = useState(() => localStorage.getItem(HIDE_KEY) === "1");
   const [job, setJob] = useState<Job<AnalysisResult> | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -81,8 +83,9 @@ export function GamesPage() {
     }
   };
 
+  const listed = hide ? all.filter((g) => g.analyzed_depth !== null) : all;
   const shown = sortGames(
-    searchGames(all.filter(FILTERS[filter]!.test), query),
+    searchGames(listed.filter(FILTERS[filter]!.test), query),
     sort,
     direction,
   );
@@ -126,7 +129,7 @@ export function GamesPage() {
               </select>
             </label>
           )}
-          {status?.stockfish && pending.length > 0 && analysisTarget && !job && !syncing && (
+          {status?.stockfish && pending.length > 0 && analysisTarget && !job && !syncing && !sync?.refining && (
             <button type="button" className="button" onClick={analysePending}>
               Analizar pendientes ({pending.length})
             </button>
@@ -171,7 +174,7 @@ export function GamesPage() {
           )}
           <div className="choices game-filters" role="group" aria-label="Qué partidas ver">
             {Object.entries(FILTERS).map(([key, { label, test }]) => {
-              const count = all.filter(test).length;
+              const count = listed.filter(test).length;
               if (count === 0 && key !== filter && key !== "all") return null;
               return (
                 <button
@@ -226,6 +229,19 @@ export function GamesPage() {
             >
               {directionLabel(sort, direction)}
             </button>
+            {pending.length > 0 && (
+              <button
+                type="button"
+                className="choice"
+                aria-pressed={hide}
+                onClick={() => {
+                  localStorage.setItem(HIDE_KEY, hide ? "0" : "1");
+                  setHide(!hide);
+                }}
+              >
+                Ocultar sin analizar <span className="choice-count">{pending.length}</span>
+              </button>
+            )}
             <span className="muted" role="status">
               {shown.length} {shown.length === 1 ? "partida" : "partidas"}
             </span>

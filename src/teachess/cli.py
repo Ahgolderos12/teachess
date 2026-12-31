@@ -24,6 +24,7 @@ from teachess.accounts import tailscale
 from teachess.accounts.backup import BackupService
 from teachess.accounts.store import AccountError, AccountStore
 from teachess.api.app import ApiConfig, create_app
+from teachess.api.history import HISTORY_GAMES
 from teachess.api.hosted import create_hosted_app, invitation_url, public_origin
 from teachess.api.jobs import JobError
 from teachess.api.refine import Processor
@@ -345,6 +346,7 @@ def web_config(settings: Settings, allowed_hosts: list[str]) -> ApiConfig:
         static_dir=WEB_DIST,
         allowed_hosts=allowed_hosts,
         sync_hours=settings.sync_hours,
+        history_games=HISTORY_GAMES,
         teacher_model=settings.teacher_model,
         analysis_workers=settings.analysis_workers,
     )

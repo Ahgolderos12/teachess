@@ -27,6 +27,8 @@ import chess
 import httpx
 
 BROWSER_DEPTH = 12  # what a phone does in seconds per game
+HISTORY_GAMES = 1000  # everything is kept in memory and in the browser's storage
+ANALYSED_GAMES = 200  # about ten minutes in the background; the others, when opened
 CHUNK_POSITIONS = 4  # consecutive positions for the same engine: they share its memory
 RATE_LIMIT_WAIT_SECONDS = 60.0
 
@@ -68,7 +70,7 @@ if sys.platform == "emscripten":
 
 from teachess.api import services  # noqa: E402 - after adapting the libraries
 from teachess.api.app import ApiConfig, create_app  # noqa: E402
-from teachess.api.jobs import JobManager  # noqa: E402
+from teachess.api.jobs import JobInterrupted, JobManager  # noqa: E402
 from teachess.api.sync import SyncService  # noqa: E402
 from teachess.db import repository as repo  # noqa: E402
 from teachess.db.schema import SCHEMA_VERSION  # noqa: E402
@@ -90,7 +92,7 @@ class Answers:
 _answers: ContextVar[Answers] = ContextVar("answers")
 
 
-class Pending(BaseException):
+class Pending(JobInterrupted):
     """Only the page can go on. Not an Exception, so that no `except Exception` keeps it."""
 
 
@@ -158,6 +160,8 @@ class Runtime:
                 allowed_hosts=["*"],
                 job_manager=JobManager(_TaskExecutor(self)),
                 sync_hours=6,
+                history_games=HISTORY_GAMES,
+                background_games=ANALYSED_GAMES,
                 teacher_enabled=False,
                 once=self._once,
                 analyse_games=self._analyse_games,

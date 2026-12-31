@@ -11,6 +11,12 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Todas las partidas, no solo 50 (2026-12-31)
+
+- [x] El historial entero se descarga y analiza en segundo plano, en el PC y en la versión web. Decisiones en `CLAUDE.md`.
+- [x] Opción «Ocultar sin analizar» en Partidas.
+- [ ] Comprobarlo con el historial real del usuario y publicar la versión web.
+
 ## Partidas, Aperturas y carga instantánea (2026-12-30)
 
 - [x] Partidas y Aperturas rediseñadas, tablas ordenables, secciones cargadas de antemano y logo reducido. Decisiones en `CLAUDE.md`.

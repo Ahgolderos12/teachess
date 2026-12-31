@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -9,7 +10,7 @@ from typing import Any
 
 from teachess.db.schema import migrate
 from teachess.engine.models import ANALYSIS_VERSION, ENGINE_LINES, MoveAnalysis, PositionEval
-from teachess.ingest.models import Color, ImportedGame
+from teachess.ingest.models import Color, ImportedGame, Platform
 from teachess.ingest.pgn_file import same_game
 from teachess.memory.models import Thought
 from teachess.training.review import Attempt
@@ -172,6 +173,33 @@ def list_outdated_games(conn: sqlite3.Connection, depth: int) -> list[int]:
     return [row["id"] for row in rows]
 
 
+def list_pending_games(
+    conn: sqlite3.Connection, usernames: Sequence[str], newest: int | None = None
+) -> list[int]:
+    """Games without analysis, newest first; `newest`: only among that many games."""
+    marks = ", ".join("?" * len(usernames))
+    rows = conn.execute(
+        f"SELECT id, analyzed_depth FROM games WHERE username IN ({marks}) "
+        "ORDER BY played_at DESC, id DESC LIMIT ?",
+        (*usernames, -1 if newest is None else newest),
+    ).fetchall()
+    return [row["id"] for row in rows if row["analyzed_depth"] is None]
+
+
+def list_newest_games(conn: sqlite3.Connection, limit: int) -> list[int]:
+    rows = conn.execute("SELECT id FROM games ORDER BY played_at DESC, id DESC LIMIT ?", (limit,))
+    return [row["id"] for row in rows]
+
+
+def list_external_ids(conn: sqlite3.Connection, platform: Platform, username: str) -> set[str]:
+    """The games of a player already downloaded from a platform."""
+    rows = conn.execute(
+        "SELECT external_id FROM games WHERE platform = ? AND username = ? COLLATE NOCASE",
+        (platform, username),
+    )
+    return {row["external_id"] for row in rows}
+
+
 def list_usernames(conn: sqlite3.Connection) -> list[str]:
     """Players with imported games, most recently played first."""
     rows = conn.execute(
@@ -201,6 +229,26 @@ def _row_to_game(row: sqlite3.Row) -> StoredGame:
         imported_at=row["imported_at"],
         analyzed_depth=row["analyzed_depth"],
     )
+
+
+# --- rows of the games list, already worked out ---------------------------------
+
+
+def get_game_cards(conn: sqlite3.Connection) -> dict[int, tuple[str, dict[str, Any]]]:
+    """Stamp and row by game id."""
+    rows = conn.execute("SELECT game_id, stamp, row FROM game_cards")
+    return {row["game_id"]: (row["stamp"], json.loads(row["row"])) for row in rows}
+
+
+def put_game_cards(
+    conn: sqlite3.Connection, cards: Sequence[tuple[int, str, dict[str, Any]]]
+) -> None:
+    """Cards of games deleted meanwhile are left out."""
+    with conn:
+        conn.executemany(
+            "INSERT OR REPLACE INTO game_cards SELECT id, ?, ? FROM games WHERE id = ?",
+            [(stamp, json.dumps(row), game_id) for game_id, stamp, row in cards],
+        )
 
 
 # --- move analysis -----------------------------------------------------------
@@ -304,10 +352,8 @@ def _row_to_move(row: sqlite3.Row) -> MoveAnalysis:
         san=row["san"],
         uci=row["uci"],
         fen_before=row["fen_before"],
-        eval_before=replace(
-            _columns_to_eval(row, "before"),
-            second_cp=row["before_second_cp"],
-            second_mate=row["before_second_mate"],
+        eval_before=_columns_to_eval(
+            row, "before", row["before_second_cp"], row["before_second_mate"]
         ),
         eval_after=_columns_to_eval(row, "after"),
         best_move_san=row["best_move_san"],
@@ -323,13 +369,20 @@ def _eval_to_columns(e: PositionEval) -> tuple[Any, ...]:
     return (e.cp, e.mate, e.best_move, " ".join(e.pv), e.depth)
 
 
-def _columns_to_eval(row: sqlite3.Row, prefix: str) -> PositionEval:
+def _columns_to_eval(
+    row: sqlite3.Row,
+    prefix: str,
+    second_cp: int | None = None,
+    second_mate: int | None = None,
+) -> PositionEval:
     return PositionEval(
         cp=row[f"{prefix}_cp"],
         mate=row[f"{prefix}_mate"],
         best_move=row[f"{prefix}_best"],
         pv=tuple(row[f"{prefix}_pv"].split()),
         depth=row[f"{prefix}_depth"],
+        second_cp=second_cp,
+        second_mate=second_mate,
     )
 
 

@@ -168,9 +168,7 @@ class CoachBackend:
             moves = repo.get_move_analysis(conn, game_id) if stored else []
             if stored is None or not moves:
                 raise ToolInputError(f"La partida {game_id} no está analizada.")
-            games = repo.list_games(conn, username=stored.game.username)
-        # The opening's record only needs the headers, so the rest go without their analysis.
-        every = [build_game_facts(g, None) for g in games]
+            every = load_facts(conn, stored.game.username)
         return game_insights(build_game_facts(stored, moves), moves, every)
 
     def openings(self, username: str | None, games: GameFilter | None = None) -> dict[str, Any]:

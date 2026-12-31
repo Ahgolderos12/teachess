@@ -7,6 +7,7 @@ judgement about a move comes from the Stockfish analysis already saved in the da
 import io
 import re
 import sqlite3
+import threading
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Literal
@@ -18,7 +19,7 @@ from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.models import MoveAnalysis
 from teachess.engine.scoring import MISTAKE_WIN, win_percent
-from teachess.report.builder import mover, opening_name
+from teachess.report.builder import mover, opening_name, pgn_headers
 
 Outcome = Literal["win", "draw", "loss"]
 TimeClass = Literal["bullet", "blitz", "rapid", "daily"]
@@ -114,9 +115,8 @@ class GameFacts:
 
 def build_game_facts(stored: StoredGame, moves: list[MoveAnalysis] | None) -> GameFacts:
     game = stored.game
-    pgn_game = chess.pgn.read_game(io.StringIO(game.pgn))
-    headers = pgn_game.headers if pgn_game is not None else chess.pgn.Headers()
-    final_board = pgn_game.end().board() if pgn_game is not None else chess.Board()
+    headers = pgn_headers(game.pgn)
+    final_board = _final_board(game.pgn, headers)
     base, increment = parse_time_control(game.time_control)
     user_color = chess.WHITE if game.user_color == "white" else chess.BLACK
     opening = opening_name(game.pgn)
@@ -157,12 +157,36 @@ def moves_of(
     return _user_moves(moves, rival, facts.base_seconds, facts.increment)
 
 
+def _final_board(pgn: str, headers: chess.pgn.Headers) -> chess.Board:
+    """Chess.com writes the last position in the headers: far quicker than playing the moves."""
+    try:
+        return chess.Board(headers["CurrentPosition"])
+    except (KeyError, ValueError):
+        pgn_game = chess.pgn.read_game(io.StringIO(pgn))
+        return pgn_game.end().board() if pgn_game is not None else chess.Board()
+
+
+# Facts of each game, by database and id, with what they were read from. Every page needs those
+# of all the games, and a game only changes when it is analysed again.
+_known: dict[tuple[str, int], tuple[tuple[StoredGame, int], GameFacts]] = {}
+_known_lock = threading.Lock()
+
+
 def load_facts(conn: sqlite3.Connection, username: str) -> list[GameFacts]:
     """Facts for every imported game of the player, newest first."""
+    database = conn.execute("PRAGMA database_list").fetchone()[2]
+    versions = repo.list_analysis_versions(conn)
     facts = []
-    for stored in repo.list_games(conn, username=username):
-        moves = repo.get_move_analysis(conn, stored.id) if stored.analyzed_depth else None
-        facts.append(build_game_facts(stored, moves))
+    with _known_lock:  # several pages ask at once: the first one does the work
+        for stored in repo.list_games(conn, username=username):
+            source = (stored, versions.get(stored.id, 0))
+            known = _known.get((database, stored.id)) if database else None
+            if known is None or known[0] != source:
+                moves = repo.get_move_analysis(conn, stored.id) if stored.analyzed_depth else None
+                known = (source, build_game_facts(stored, moves))
+                if database:
+                    _known[database, stored.id] = known
+            facts.append(known[1])
     return estimate_pre_game_ratings(facts)
 
 
