@@ -12,6 +12,8 @@ import pytest
 from teachess import browser
 from teachess.browser import Runtime, check_copy
 from teachess.db import repository as repo
+from tests.test_openrouter import stream
+from tests.test_openrouter import use as call
 
 PGN = """[Event "Live Chess"]
 [Site "Chess.com"]
@@ -43,6 +45,8 @@ class FakePage:
         self.broken = broken
         self.evaluated: list[str] = []
         self.downloaded: list[str] = []
+        self.posted: list[dict[str, str]] = []
+        self.answers: list[dict[str, Any]] = []  # of the Teacher's AI, in order
 
     async def evaluate(self, request: str) -> str:
         await asyncio.sleep(0)
@@ -67,8 +71,12 @@ class FakePage:
 
     async def download(self, request: str) -> str:
         await asyncio.sleep(0)
-        url = json.loads(request)["url"]
+        asked = json.loads(request)
+        url = asked["url"]
         self.downloaded.append(url)
+        if "body" in asked:
+            self.posted.append(asked)
+            return json.dumps(self.answers.pop(0))
         if url not in self.urls:
             raise RuntimeError("Failed to fetch")
         status, body = self.urls[url]
@@ -177,6 +185,74 @@ def test_a_broken_engine_ends_the_job(tmp_path: Path) -> None:
         assert (await ask(runtime, "POST", "/api/engine/evaluate", request))[0] == 503
 
     in_page(tmp_path, FakePage(broken=True), use)
+
+
+def test_the_free_ai_answers_without_a_server(tmp_path: Path) -> None:
+    page = FakePage()
+
+    def says(*deltas: dict[str, Any]) -> dict[str, Any]:
+        return {"status": 200, "body": stream(*deltas).text}
+
+    async def question(runtime: Runtime, chat: str, text: str) -> list[dict[str, Any]]:
+        path = f"/api/teacher/chats/{chat}/messages"
+        body = {"text": text, "screen": {"game_id": 1, "ply": 3}}
+        status, events = await runtime.request("POST", path, json.dumps(body))
+        assert status == 200
+        return [json.loads(line[6:]) for line in events.splitlines() if line]
+
+    async def use(runtime: Runtime) -> None:
+        body = {"platform": "pgn", "user": "ana", "pgn": PGN, "analyze": True}
+        await finish(runtime, (await ask(runtime, "POST", "/api/imports", body))[1])
+        _, info = await ask(runtime, "GET", "/api/teacher")
+        assert info == {
+            "enabled": True,
+            "available": False,
+            "ai": "openrouter",
+            "choices": ["openrouter"],
+        }
+
+        home = "https://example.com/teachess/"
+        _, leave = await ask(runtime, "POST", "/api/teacher/connection", {"callback_url": home})
+        assert "callback_url=https%3A%2F%2Fexample.com%2Fteachess%2F" in leave["url"]
+        code = {"code": "c", "verifier": leave["verifier"]}
+        page.answers = [{"status": 403, "body": ""}, {"status": 200, "body": '{"key": "k"}'}]
+        assert (await ask(runtime, "POST", "/api/teacher/connection/code", code))[0] == 502
+        _, info = await ask(runtime, "POST", "/api/teacher/connection/code", code)
+        assert info["available"] is True
+        assert json.loads(page.posted[-1]["body"])["code_verifier"] == leave["verifier"]
+
+        # It writes in the memory, shows two boards, evaluates a new position and answers. The
+        # code runs again after each step, but nothing is written, shown or asked for twice.
+        thought = '{"game_id": 1, "move_number": 2, "color": "white", "text": "Quería espacio"}'
+        after_e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+        page.answers = [
+            says(call("save_player_thought", thought)),
+            says(call("show_position", json.dumps({"fen": chess.STARTING_FEN}))),
+            says(call("show_position", json.dumps({"fen": after_e4}))),
+            says(call("evaluate_position", json.dumps({"fen": after_e4}))),
+            says({"content": "Mira h4."}),
+        ]
+        page.posted.clear()
+        evaluated = len(page.evaluated)
+        _, chat = await ask(runtime, "POST", "/api/teacher/chats")
+        events = await question(runtime, chat["chat_id"], "¿Por qué falla?")
+        boards = [e["board"]["fen"] for e in events if e["type"] == "board"]
+        assert boards == [chess.STARTING_FEN, after_e4]
+        assert [e["text"] for e in events if e["type"] == "text"] == ["Mira h4."]
+        assert events[-1]["type"] == "done"
+        assert len(page.posted) == 5 and len(page.evaluated) == evaluated + 1
+        assert {asked["authorization"] for asked in page.posted} == {"Bearer k"}
+        _, memory = await ask(runtime, "GET", "/api/users/ana/memory")
+        assert [said["text"] for said in memory["said"]] == ["Quería espacio"]
+
+        # Full: it says so at once instead of making the player wait.
+        page.answers = [{"status": 429, "body": ""}]
+        events = await question(runtime, chat["chat_id"], "¿Y ahora?")
+        assert events[-1]["type"] == "error" and "llena" in events[-1]["message"]
+        page.answers = [says({"content": "Sí."})]
+        assert (await question(runtime, chat["chat_id"], "¿Y ahora?"))[-1]["type"] == "done"
+
+    in_page(tmp_path, page, use)
 
 
 def test_check_copy(tmp_path: Path) -> None:

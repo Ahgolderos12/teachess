@@ -27,6 +27,8 @@ import chess
 import httpx
 
 BROWSER_DEPTH = 12  # what a phone does in seconds per game
+HISTORY_GAMES = 1000  # everything is kept in memory and in the browser's storage
+ANALYSED_GAMES = 200  # about ten minutes in the background; the others, when opened
 CHUNK_POSITIONS = 4  # consecutive positions for the same engine: they share its memory
 RATE_LIMIT_WAIT_SECONDS = 60.0
 
@@ -38,7 +40,7 @@ class Host(Protocol):
 
     def evaluate(self, request: str) -> Any: ...  # {"positions": [UCI position], "depth": n}
 
-    def download(self, request: str) -> Any: ...  # {"url": ..., "accept": ...}
+    def download(self, request: str) -> Any: ...  # {"url", "accept"[, "body", ...]}
 
 
 async def _inline(func: Callable[..., Any], *args: Any, **_: Any) -> Any:
@@ -68,7 +70,7 @@ if sys.platform == "emscripten":
 
 from teachess.api import services  # noqa: E402 - after adapting the libraries
 from teachess.api.app import ApiConfig, create_app  # noqa: E402
-from teachess.api.jobs import JobManager  # noqa: E402
+from teachess.api.jobs import JobInterrupted, JobManager  # noqa: E402
 from teachess.api.sync import SyncService  # noqa: E402
 from teachess.db import repository as repo  # noqa: E402
 from teachess.db.schema import SCHEMA_VERSION  # noqa: E402
@@ -82,7 +84,7 @@ from teachess.ingest import http  # noqa: E402
 class Answers:
     """What one request or job has already got from the page, and the steps it has finished."""
 
-    downloads: dict[tuple[str, str], httpx.Response | Exception] = field(default_factory=dict)
+    downloads: dict[tuple[str, ...], httpx.Response | Exception] = field(default_factory=dict)
     steps: dict[tuple[Any, ...], Any] = field(default_factory=dict)
     engine_error: RuntimeError | None = None
 
@@ -90,7 +92,7 @@ class Answers:
 _answers: ContextVar[Answers] = ContextVar("answers")
 
 
-class Pending(BaseException):
+class Pending(JobInterrupted):
     """Only the page can go on. Not an Exception, so that no `except Exception` keeps it."""
 
 
@@ -101,9 +103,11 @@ class NeedsPositions(Pending):
 
 
 class NeedsDownload(Pending):
-    def __init__(self, url: str, accept: str):
-        self.url = url
-        self.accept = accept
+    def __init__(self, url: str, accept: str, body: str = "", authorization: str = ""):
+        self.key = (url, accept, body)
+        self.request = {"url": url, "accept": accept}
+        if body:  # a question to the Teacher's AI, or connecting it
+            self.request |= {"body": body, "authorization": authorization}
 
 
 class PageEngine:
@@ -131,10 +135,15 @@ class PageTransport(httpx.BaseTransport):
     """
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
-        key = (str(request.url), request.headers.get("Accept", "*/*"))
-        answer = _answers.get().downloads.get(key)
+        needed = NeedsDownload(
+            str(request.url),
+            request.headers.get("Accept", "*/*"),
+            request.read().decode(),
+            request.headers.get("Authorization", ""),
+        )
+        answer = _answers.get().downloads.get(needed.key)
         if answer is None:
-            raise NeedsDownload(*key)
+            raise needed
         if isinstance(answer, Exception):
             raise answer
         return httpx.Response(answer.status_code, headers=answer.headers, content=answer.content)
@@ -158,7 +167,10 @@ class Runtime:
                 allowed_hosts=["*"],
                 job_manager=JobManager(_TaskExecutor(self)),
                 sync_hours=6,
-                teacher_enabled=False,
+                history_games=HISTORY_GAMES,
+                background_games=ANALYSED_GAMES,
+                teacher_ais=("openrouter",),
+                in_page=True,
                 once=self._once,
                 analyse_games=self._analyse_games,
                 start_sync=self._start_sync,
@@ -230,11 +242,11 @@ class Runtime:
             answers.engine_error = RuntimeError(f"Stockfish ha fallado: {failure}")
 
     async def _download(self, needed: NeedsDownload, answers: Answers) -> None:
-        key = (needed.url, needed.accept)
-        request = json.dumps({"url": needed.url, "accept": needed.accept})
+        key = needed.key
+        request = json.dumps(needed.request)
         try:
             answer = json.loads(await self._host.download(request))
-            if answer["status"] == 429:
+            if answer["status"] == 429 and "body" not in needed.request:
                 await asyncio.sleep(RATE_LIMIT_WAIT_SECONDS)
                 answer = json.loads(await self._host.download(request))
         except Exception as exc:  # noqa: BLE001 - whatever the browser says, there is no answer

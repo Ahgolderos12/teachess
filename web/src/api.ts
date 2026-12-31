@@ -149,7 +149,12 @@ export const api = {
   teacher: () => request<TeacherInfo>("/api/teacher"),
   chooseTeacher: (ai: TeacherAI) =>
     request<TeacherInfo>("/api/teacher", { method: "PUT", body: JSON.stringify({ ai }) }),
-  connectTeacher: () => post<{ url: string }>("/api/teacher/connection", {}),
+  connectTeacher: (callbackUrl?: string) =>
+    post<{ url: string; verifier?: string }>("/api/teacher/connection", {
+      callback_url: callbackUrl,
+    }),
+  finishTeacherConnection: (code: string, verifier: string) =>
+    post<TeacherInfo>("/api/teacher/connection/code", { code, verifier }),
   disconnectTeacher: () => request<unknown>("/api/teacher/connection", { method: "DELETE" }),
   createTeacherChat: () => post<{ chat_id: string }>("/api/teacher/chats", {}),
   syncNow: () => post<Job<SyncResult>>("/api/sync", {}),

@@ -1,4 +1,5 @@
-"""Background refinement: redo quick or outdated analyses at full depth, one game at a time.
+"""Background analysis, one game at a time: older games without one, and quick or outdated
+ones redone at full depth.
 
 It gives way to whatever the player is waiting for: while a quick analysis runs, the workers
 stop before their next position. The game the player has open goes first.
@@ -10,9 +11,11 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from teachess.api.jobs import JobError, JobManager, Progress
+from teachess.api.jobs import JobError, JobInterrupted, JobManager, Progress
 
 log = logging.getLogger(__name__)
+
+Work = tuple[int, int]  # game id and depth
 
 
 class RefineStopped(Exception):
@@ -44,8 +47,8 @@ class Refiner:
     def __init__(
         self,
         jobs: JobManager,
-        outdated: Callable[[], list[int]],  # games to refine, most recent first
-        refine: Callable[[int, Callable[[], None]], Any],  # game id, checkpoint
+        outdated: Callable[[], list[Work]],  # what is left, most urgent first
+        refine: Callable[[int, int, Callable[[], None]], Any],  # game id, depth, checkpoint
         processor: Processor | None = None,
     ):
         self._jobs = jobs
@@ -58,6 +61,7 @@ class Refiner:
         self._again = False  # games were added while the job was finishing
         self._preferred: int | None = None
         self._remaining = 0
+        self._failed: set[Work] = set()
 
     def start(self) -> None:
         """Refine everything outstanding. No-op if already on it."""
@@ -74,6 +78,16 @@ class Refiner:
         """The player is looking at this game: refine it next."""
         with self._cond:
             self._preferred = game_id
+
+    @property
+    def preferred(self) -> int | None:
+        with self._cond:
+            return self._preferred
+
+    def failed(self, work: Work) -> bool:
+        """It was tried since Teachess opened, and could not be done."""
+        with self._cond:
+            return work in self._failed
 
     def stop(self) -> None:
         with self._cond:
@@ -113,20 +127,25 @@ class Refiner:
 
     def _run(self, _: Progress) -> dict[str, Any]:
         refined = 0
-        attempted: set[int] = set()  # never retry a failing game within the same run
+        attempted: set[Work] = set()  # never retry a failing game within the same run
         try:
-            while (game_id := self._next(attempted)) is not None:
-                attempted.add(game_id)
+            while (work := self._next(attempted)) is not None:
+                attempted.add(work)
+                game_id, depth = work
                 try:
                     with self._turn():
-                        self._refine(game_id, self._checkpoint)
+                        self._refine(game_id, depth, self._checkpoint)
                     refined += 1
                 except (JobError, RefineStopped):  # no engine, or shutting down
                     raise
                 except Exception:  # noqa: BLE001 - one bad game must not block the rest
                     log.exception("Game %s could not be refined", game_id)
+                    with self._cond:
+                        self._failed.add(work)
         except RefineStopped:
             self._idle()
+        except JobInterrupted:
+            raise
         except BaseException:
             self._idle()
             raise
@@ -136,18 +155,18 @@ class Refiner:
         with self._cond:
             self._active = False
 
-    def _next(self, attempted: set[int]) -> int | None:
+    def _next(self, attempted: set[Work]) -> Work | None:
         """The next game, or None (and no longer active) when nothing is left."""
         while True:
             with self._cond:
                 if self._stopped:
                     raise RefineStopped
                 self._again = False
-            ids = [i for i in self._outdated() if i not in attempted]
+            left = [work for work in self._outdated() if work not in attempted]
             with self._cond:
-                self._remaining = len(ids)
-                if ids:
-                    return self._preferred if self._preferred in ids else ids[0]
+                self._remaining = len(left)
+                if left:
+                    return next((work for work in left if work[0] == self._preferred), left[0])
                 if not self._again:
                     self._active = False
                     return None

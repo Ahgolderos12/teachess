@@ -4,6 +4,7 @@ import io
 import sqlite3
 from collections import Counter
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 import chess
 import chess.pgn
@@ -159,18 +160,22 @@ def format_eval(evaluation: PositionEval) -> str:
     return f"{cp / 100:+.2f}"
 
 
+@lru_cache(maxsize=8192)
+def pgn_headers(pgn: str) -> chess.pgn.Headers:
+    """The headers of a PGN, without reading its moves. Shared: do not change them."""
+    return chess.pgn.read_headers(io.StringIO(pgn)) or chess.pgn.Headers({})
+
+
 def ratings(pgn: str) -> tuple[int | None, int | None]:
     """White's and Black's rating in the PGN headers (post-game on Chess.com)."""
-    headers = chess.pgn.read_headers(io.StringIO(pgn)) or chess.pgn.Headers()
+    headers = pgn_headers(pgn)
     white, black = (headers.get(key, "") for key in ("WhiteElo", "BlackElo"))
     return (int(white) if white.isdigit() else None, int(black) if black.isdigit() else None)
 
 
 def opening_name(pgn: str) -> str | None:
     """Opening name from the PGN headers (Lichess `Opening`, Chess.com `ECOUrl`, or ECO)."""
-    headers = chess.pgn.read_headers(io.StringIO(pgn))
-    if headers is None:
-        return None
+    headers = pgn_headers(pgn)
     name = headers.get("Opening")
     if name:
         return name

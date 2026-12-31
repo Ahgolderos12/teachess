@@ -616,7 +616,8 @@ export interface SyncStatus {
   checked_at: number | null; // last look, not shown as a job, that found no new games
   job: Job<SyncResult> | null;
   users: Partial<Record<Platform, string>>;
-  refining: number; // games with a quick analysis still to be redone at full depth
+  refining: number; // games still to be analysed, or redone at full depth, in the background
+  history: number | null; // older games downloaded so far; null when not at it
 }
 
 export type TeacherAI = "claude" | "openrouter";

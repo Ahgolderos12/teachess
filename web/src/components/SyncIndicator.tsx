@@ -9,15 +9,18 @@ function relative(seconds: number): string {
   return `${Math.round(abs / 86_400)} d`;
 }
 
-const REFINING_TITLE = "Ya puedes ver las partidas: se repasan más a fondo en segundo plano";
+const REFINING_TITLE = "Puedes seguir usando Teachess: lo que tú pidas va primero";
 
 /** Menu footer: last automatic sync with Chess.com/Lichess and a button to sync now. */
 export function SyncIndicator() {
   const { sync: status, error, running, syncNow } = useSync();
   if (!status) return null;
-  const refining = status.refining
-    ? `Afinando el análisis de ${status.refining} partida${status.refining === 1 ? "" : "s"}…`
-    : null;
+  const refining =
+    status.history !== null
+      ? `Descargando tus partidas antiguas${status.history ? ` (${status.history})` : ""}…`
+      : status.refining
+        ? `Analizando ${status.refining} partida${status.refining === 1 ? "" : "s"} en segundo plano…`
+        : null;
   if (!status.configured) {
     return refining ? (
       <div className="sync">

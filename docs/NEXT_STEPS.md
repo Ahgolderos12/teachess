@@ -11,10 +11,16 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Todas las partidas, no solo 50 (2026-12-31)
+
+- [x] El historial entero se descarga y analiza en segundo plano, en el PC y en la versión web. Decisiones en `CLAUDE.md`.
+- [x] Opción «Ocultar sin analizar» en Partidas.
+- [ ] Comprobarlo con el historial real del usuario y publicar la versión web.
+
 ## Análisis en una sola pantalla (2026-12-31)
 
 - [x] Notas del usuario en Notion y sus comentarios sobre la muestra, en `claude/project-thread-ekzmsm`. Decisiones en `CLAUDE.md`.
-- [ ] Su visto bueno, y entonces fusionar en `claude/project-thread-thdtvr` y llevarlo a su PC.
+- [x] Pidió subirlo el 2026-12-31. Se junta en `claude/project-thread-thdtvr` y se publica en la web.
 - [ ] Calibrar `scoring.game_rating` con la puntuación que le da Chess.com en algunas partidas.
 
 ## Partidas, Aperturas y carga instantánea (2026-12-30)
@@ -32,6 +38,9 @@
 - [ ] Que el usuario la vea; probarla en un móvil de verdad y en Safari y Firefox.
 - [x] Publicada el 2026-12-30 en https://ahgolderos12.github.io/teachess/ (aprobado por el usuario). Para publicar una versión nueva: probarla y subir el número de `packaging/web-release.txt`. El entorno `github-pages` permite `main` y `claude/project-thread-thdtvr`; otra rama necesita su regla.
 - [ ] Probarla en un iPhone de verdad y con partidas reales de Chess.com y Lichess.
+- [x] Chat del Teacher con la IA gratuita, cada persona con su cuenta de OpenRouter (2026-12-31). Probado en Chromium con un OpenRouter simulado.
+- [x] OpenRouter admite llamadas desde cualquier página web (CORS `*`, comprobado el 2026-12-31 desde el PC del usuario, sin clave).
+- [ ] Probar ese chat una vez en la página publicada, con una cuenta real.
 - El instalador de Windows queda guardado, sin probar en un Windows.
 
 ## Rediseño «Verde torneo» (terminado, en la PR #6)

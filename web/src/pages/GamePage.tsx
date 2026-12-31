@@ -52,6 +52,12 @@ export function GamePage() {
   useSyncProgress(() => {
     if (game.data?.analyzed_depth === null || game.data?.refining) game.reload();
   });
+  // Opening an old game puts it first in the queue: follow it from now on.
+  const { refresh } = useSync();
+  const refining = game.data?.refining;
+  useEffect(() => {
+    if (refining) refresh();
+  }, [refining, refresh]);
 
   if (game.error) {
     return (
@@ -249,6 +255,10 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
                 }
               }}
             />
+          ) : game.refining ? (
+            <Alert kind="info">
+              <span className="spinner spinner-small" aria-hidden="true" /> Analizando esta partida…
+            </Alert>
           ) : (
             <Alert kind="info">
               Esta partida no está analizada.{" "}

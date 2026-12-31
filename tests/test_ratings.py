@@ -76,3 +76,9 @@ def test_lichess_states_the_change_and_other_pgns_have_none() -> None:
         stored(3, 1, 1000, platform="pgn"),
     ]
     assert rating_changes(games) == {1: -6}
+
+
+def test_a_complete_history_has_no_gaps() -> None:
+    games = [stored(1, 0, 1000), *(stored(100 - h, h, 1000 + h) for h in range(1, 51))]
+    assert 99 not in rating_changes(games)
+    assert rating_changes(games, {"me"})[99] == 1

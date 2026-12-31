@@ -59,7 +59,15 @@ class _Chat:
 
 
 class TeacherChat:
-    def __init__(self, backend: CoachBackend, ais: Mapping[str, TeacherAI]):
+    def __init__(
+        self,
+        backend: CoachBackend,
+        ais: Mapping[str, TeacherAI],
+        threads: bool = True,
+        once: Callable[[tuple[str, ...], Callable[[], Any]], Any] = lambda _, step: step(),
+    ):
+        self._threads = threads  # a page has none: there the answer comes all at once
+        self._once = once
         self._backend = backend
         self._ais = ais
         self._chats: OrderedDict[str, _Chat] = OrderedDict()
@@ -88,22 +96,31 @@ class TeacherChat:
         if not chat.busy.acquire(blocking=False):
             raise SessionBusyError
         events: queue.Queue[object] = queue.Queue()
-        threading.Thread(
-            target=self._answer, args=(chat, text, screen, events), daemon=True, name="teacher"
-        ).start()
+        if self._threads:
+            threading.Thread(
+                target=self._answer, args=(chat, text, screen, events), daemon=True, name="teacher"
+            ).start()
+        else:
+            self._answer(chat, text, screen, events)
         return sse(events)
 
     def _answer(
         self, chat: _Chat, text: str, screen: Screen | None, events: "queue.Queue[object]"
     ) -> None:
+        boards = 0
+
         def tool_done(name: str) -> None:
+            nonlocal boards
             if name == "show_position":
-                events.put({"type": "board", "board": self._backend.teacher_board()})
+                boards += 1
+                board = self._once(("board", str(boards)), self._backend.teacher_board)
+                events.put({"type": "board", "board": board})
 
         try:
             chat.ai.ask(
                 chat.conversation,
-                self._message(chat, text, screen),
+                # Once: a tool may change what is known of the move on screen.
+                self._once(("question",), lambda: self._message(chat, text, screen)),
                 on_text=lambda chunk: events.put({"type": "text", "text": chunk}),
                 on_tool=lambda name: events.put({"type": "tool", "name": name}),
                 on_tool_done=tool_done,
