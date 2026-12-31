@@ -1,5 +1,8 @@
+import { useSyncExternalStore } from "react";
+
 import { lineSteps } from "../format";
 import type { Shown, ShownLine, View } from "../marks";
+import { isMuted, onMutedChange, setMuted } from "../sound";
 import { MoveBadge } from "./MoveBadge";
 import { Moves } from "./Moves";
 
@@ -39,6 +42,24 @@ function LineSteps({ line, onStep }: { line: ShownLine; onStep: (at: number) => 
         ▶
       </button>
     </div>
+  );
+}
+
+/** Turns the sound of every board on or off. */
+function SoundButton() {
+  const muted = useSyncExternalStore(onMutedChange, isMuted);
+  return (
+    <button
+      type="button"
+      className="icon-button"
+      aria-label={muted ? "Activar el sonido de las jugadas" : "Silenciar las jugadas"}
+      title={muted ? "Activar el sonido de las jugadas" : "Silenciar las jugadas"}
+      onClick={() => setMuted(!muted)}
+    >
+      <svg className="arrow-icon" viewBox="0 0 16 16" aria-hidden="true">
+        <path d={`M2 6v4h2.5L8 13V3L4.5 6z${muted ? "M11 6l4 4M15 6l-4 4" : "M11 5.8a3.4 3.4 0 0 1 0 4.4M13 3.6a6.4 6.4 0 0 1 0 8.8"}`} />
+      </svg>
+    </button>
   );
 }
 
@@ -88,6 +109,7 @@ export function BoardViews({
         <MoveBadge badge="best" size={18} />
         Mejor
       </button>
+      <SoundButton />
       {shown?.line && <LineSteps line={shown.line} onStep={onStep} />}
     </>
   );
