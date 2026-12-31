@@ -81,7 +81,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 
 - [x] Flechas del jugador en amarillo, movimientos posibles en todos los tableros, secuencia completa en «¿Por qué?», flecha constante de la mejor jugada y variantes en la lista de jugadas. Decisiones en `CLAUDE.md`.
 - [x] Clavadas y demás dibujadas como en Chessigma, con sus seis capturas de referencia (2026-12-31).
-- [x] Flechas con diseño propio, «Estela», en lugar de las de Chessigma (2026-12-31).
+- [x] Flechas con diseño propio, de líneas paralelas, en lugar de las de Chessigma; también las que dibuja el jugador (2026-12-31).
 - [ ] Que el usuario lo pruebe con sus partidas.
 
 ## Análisis rápido (hilo 4, primer paso)

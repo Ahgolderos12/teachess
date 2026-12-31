@@ -13,20 +13,20 @@ import type {
   MoveEvaluation,
 } from "./types";
 
-export const BEST_ARROW = "#155443";
-export const PLAYED_ARROW = "#c8371e";
+export const BEST_ARROW = "#3fae7c";
+export const PLAYED_ARROW = "#ec4a2f";
 const ATTACK_ARROW = "#e08a00";
 
-/** Colour of each tactic, chosen to go with the green board. */
+/** Colour of each tactic, light enough to stand out between the dark lines of its arrow. */
 export const MOTIF_COLORS: Record<Motif, string> = {
-  mate: "#c8371e",
-  fork: "#1d5f96",
-  attack: "#d8621a",
-  discovered: "#d18f00",
-  pin: "#6f3c9b",
-  skewer: "#ad2f68",
-  trapped: "#6b4023",
-  defender: "#d8621a",
+  mate: "#ec4a2f",
+  fork: "#4a9be8",
+  attack: "#f5872e",
+  discovered: "#fccb43",
+  pin: "#ab6fe0",
+  skewer: "#ec5f9b",
+  trapped: "#b9794a",
+  defender: "#f5872e",
 };
 
 /** An arrow the app draws. With a motive, it also frames the piece or square it aims at. */

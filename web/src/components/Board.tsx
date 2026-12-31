@@ -1,13 +1,13 @@
 import { Chess, type Square } from "chess.js";
 import { type ComponentProps, type CSSProperties, type JSX, useEffect, useMemo, useRef, useState } from "react";
-import { Chessboard, defaultArrowOptions } from "react-chessboard";
+import { Chessboard, ChessboardProvider, defaultArrowOptions } from "react-chessboard";
 
 import { badgePosition } from "../badges";
 import { sideToMove } from "../format";
 import type { BoardArrow, MotifIcon } from "../marks";
 import { play, soundOf } from "../sound";
 import type { Badge } from "../types";
-import { BoardArrows, MotifSeal } from "./BoardArrows";
+import { BoardArrows, MotifSeal, OwnArrows } from "./BoardArrows";
 import { MoveBadge } from "./MoveBadge";
 
 type BoardOptions = NonNullable<ComponentProps<typeof Chessboard>["options"]>;
@@ -17,6 +17,7 @@ const INK = "#17201c";
 const LIGHT = "#eef1dd";
 const DARK = "#6f9c7c";
 const YELLOW = "#fccb43";
+const OWN_ARROW = "#fbdc80"; // a soft yellow, apart from the tactics
 
 const SELECTED: CSSProperties = { boxShadow: `inset 0 0 0 4px ${YELLOW}` };
 const TARGET: CSSProperties = {
@@ -82,12 +83,11 @@ export function PieceIcon({ code }: { code: string }) {
 }
 
 const LOOK: BoardOptions = {
-  // The player's own arrows (right button): on every board, in Teachess yellow.
+  // The player's own arrows (right button), on every board. `OwnArrows` draws them.
   allowDrawingArrows: true,
   arrowOptions: {
     ...defaultArrowOptions,
-    colors: { ...defaultArrowOptions.colors, default: YELLOW },
-    opacity: 0.85,
+    colors: { ...defaultArrowOptions.colors, default: OWN_ARROW },
   },
   pieces: PIECES,
   lightSquareStyle: { backgroundColor: LIGHT },
@@ -162,11 +162,11 @@ export function Board({
   const position = badge && badgePosition(badge.square, orientation, BADGE_SIZE);
   return (
     <div className="board-frame">
-      <Chessboard
+      <ChessboardProvider
         options={{
           ...LOOK,
           ...options,
-          arrows: NO_ARROWS, // the library only draws the player's own
+          arrows: NO_ARROWS, // `BoardArrows` draws the app's
           squareStyles,
           allowDragging: onMove !== undefined,
           canDragPiece: ({ piece }) => piece.pieceType[0] === turn,
@@ -184,8 +184,11 @@ export function Board({
             }
           },
         }}
-      />
-      <BoardArrows arrows={options.arrows ?? NO_ARROWS} fen={fen} orientation={orientation} />
+      >
+        <Chessboard />
+        <BoardArrows arrows={options.arrows ?? NO_ARROWS} fen={fen} orientation={orientation} />
+        <OwnArrows fen={fen} orientation={orientation} />
+      </ChessboardProvider>
       {icons.map((icon) => (
         <MotifSeal key={`${icon.motif}${icon.square}`} icon={icon} orientation={orientation} />
       ))}
