@@ -1,10 +1,11 @@
 import { Chess, type Square } from "chess.js";
-import { type ComponentProps, type CSSProperties, type JSX, useMemo, useState } from "react";
+import { type ComponentProps, type CSSProperties, type JSX, useEffect, useMemo, useRef, useState } from "react";
 import { type Arrow, Chessboard, defaultArrowOptions } from "react-chessboard";
 
 import { badgePosition } from "../badges";
 import { sideToMove } from "../format";
 import { isTactic, MOTIF_COLORS, type MotifIcon } from "../marks";
+import { play, soundOf } from "../sound";
 import type { Badge, Color } from "../types";
 import { MotifGlyph } from "./MotifGlyph";
 import { MoveBadge } from "./MoveBadge";
@@ -44,27 +45,38 @@ export const SHAPES: Record<string, [body: string, detail: string]> = {
   ],
 };
 
-function piece(white: boolean, [body, detail]: [string, string]) {
+/**
+ * A piece within its 45×45 square. White ones have a thick dark outline; black ones, a light
+ * rim, which is what sets them apart from the dark squares.
+ */
+export function PieceShape({ type, white }: { type: string; white: boolean }) {
+  const [body, detail] = SHAPES[type]!;
+  return (
+    <g strokeLinejoin="round" strokeLinecap="round">
+      {!white && <path d={body} fill="none" stroke="#fff" strokeWidth="4" />}
+      <path d={body} fill={white ? "#fff" : INK} stroke={INK} strokeWidth={white ? 2.3 : 1.6} />
+      {detail && <path d={detail} fill="none" stroke={white ? INK : LIGHT} strokeWidth="1.8" />}
+    </g>
+  );
+}
+
+function piece(type: string, white: boolean) {
   return (props?: { svgStyle?: CSSProperties }): JSX.Element => (
     <svg
       viewBox="0 0 45 45"
       width="100%"
       height="100%"
       style={props?.svgStyle}
-      strokeWidth="1.6"
-      strokeLinejoin="round"
-      strokeLinecap="round"
     >
-      <path d={body} fill={white ? "#fff" : INK} stroke={INK} />
-      {detail && <path d={detail} fill="none" stroke={white ? INK : LIGHT} />}
+      <PieceShape type={type} white={white} />
     </svg>
   );
 }
 
 const PIECES = Object.fromEntries(
-  Object.entries(SHAPES).flatMap(([type, shape]) => [
-    [`w${type}`, piece(true, shape)],
-    [`b${type}`, piece(false, shape)],
+  Object.keys(SHAPES).flatMap((type) => [
+    [`w${type}`, piece(type, true)],
+    [`b${type}`, piece(type, false)],
   ]),
 );
 
@@ -79,7 +91,8 @@ const LOOK: BoardOptions = {
   arrowOptions: {
     ...defaultArrowOptions,
     colors: { ...defaultArrowOptions.colors, default: YELLOW },
-    opacity: 0.85,
+    opacity: 0.95,
+    arrowStartOffset: 0.3, // from the edge of the piece, not over it
   },
   pieces: PIECES,
   lightSquareStyle: { backgroundColor: LIGHT },
@@ -158,6 +171,12 @@ export function Board({
   onMove?: (from: string, to: string) => boolean;
 }) {
   const fen = options.position;
+  const heard = useRef(fen);
+  useEffect(() => {
+    const sound = soundOf(heard.current, fen);
+    heard.current = fen;
+    if (sound) play(sound);
+  }, [fen]);
   // A new position or drawing starts afresh, without the piece picked before.
   const scene = `${fen} ${JSON.stringify(options.arrows ?? [])}`;
   const [picked, setPicked] = useState<{ square: string; scene: string } | null>(null);
