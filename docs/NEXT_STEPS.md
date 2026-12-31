@@ -11,6 +11,12 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Análisis en una sola pantalla (2026-12-31)
+
+- [x] Notas del usuario en Notion y sus comentarios sobre la muestra, en `claude/project-thread-ekzmsm`. Decisiones en `CLAUDE.md`.
+- [ ] Su visto bueno, y entonces fusionar en `claude/project-thread-thdtvr` y llevarlo a su PC.
+- [ ] Calibrar `scoring.game_rating` con la puntuación que le da Chess.com en algunas partidas.
+
 ## Partidas, Aperturas y carga instantánea (2026-12-30)
 
 - [x] Partidas y Aperturas rediseñadas, tablas ordenables, secciones cargadas de antemano y logo reducido. Decisiones en `CLAUDE.md`.
