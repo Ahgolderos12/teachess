@@ -156,6 +156,7 @@ export function ExerciseCard({
       <div className="exercise-board">
         <Board
           badge={badgeFits && attempt?.result ? { square: uciSquares(attempt.uci)![1], badge: attempt.result.badge } : null}
+          icons={thinking && !explaining ? undefined : shown?.icons}
           options={{
             id: "exercise-board",
             position: explaining ? shown.fen : (attempt?.fen ?? exercise.fen),

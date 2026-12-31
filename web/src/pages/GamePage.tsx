@@ -281,6 +281,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
             <div className="board">
               <Board
                 badge={badge}
+                icons={shown?.icons}
                 options={{
                   id: "teachess-board",
                   position: boardFen,
@@ -423,7 +424,6 @@ function judgedMove(move: GameMove): JudgedMove {
     failed: analysis !== null && analysis.classification !== "ok",
     explanation: analysis?.explanation ?? null,
     created: move.created,
-    against: !move.by_user,
   };
 }
 
@@ -598,14 +598,14 @@ function MoveStrip({
             text={shortExplanation(a.explanation.text)}
           />
         ) : created ? (
-          created
+          <Moves text={created} color={move.color} />
         ) : (
           !tried && game.book?.exit_ply === move.ply && (
             <Moves text={bookExitText(game.book)} color={move.color} />
           )
         )}
       </p>
-      {a?.explanation && created && <p>{created}</p>}
+      {a?.explanation && created && <p><Moves text={created} color={move.color} /></p>}
     </section>
   );
 }

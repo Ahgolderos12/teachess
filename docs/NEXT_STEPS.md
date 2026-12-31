@@ -60,7 +60,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 ## Tablero y variantes (2026-12-30, lista del usuario en Notion)
 
 - [x] Flechas del jugador en amarillo, movimientos posibles en todos los tableros, secuencia completa en «¿Por qué?», flecha constante de la mejor jugada y variantes en la lista de jugadas. Decisiones en `CLAUDE.md`.
-- [ ] Clavadas y demás dibujadas como en Chessigma: el usuario tiene que pasar capturas de cómo las dibuja.
+- [x] Clavadas y demás dibujadas como en Chessigma, con sus seis capturas de referencia (2026-12-31).
 - [ ] Que el usuario lo pruebe con sus partidas.
 
 ## Análisis rápido (hilo 4, primer paso)
