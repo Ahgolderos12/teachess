@@ -45,17 +45,13 @@ export const SHAPES: Record<string, [body: string, detail: string]> = {
   ],
 };
 
-/**
- * A piece within its 45×45 square. White ones have a thick dark outline; black ones, a light
- * rim, which is what sets them apart from the dark squares.
- */
+/** A piece within its 45×45 square. */
 export function PieceShape({ type, white }: { type: string; white: boolean }) {
   const [body, detail] = SHAPES[type]!;
   return (
-    <g strokeLinejoin="round" strokeLinecap="round">
-      {!white && <path d={body} fill="none" stroke="#fff" strokeWidth="4" />}
-      <path d={body} fill={white ? "#fff" : INK} stroke={INK} strokeWidth={white ? 2.3 : 1.6} />
-      {detail && <path d={detail} fill="none" stroke={white ? INK : LIGHT} strokeWidth="1.8" />}
+    <g strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
+      <path d={body} fill={white ? "#fff" : INK} stroke={INK} />
+      {detail && <path d={detail} fill="none" stroke={white ? INK : LIGHT} />}
     </g>
   );
 }
@@ -91,8 +87,7 @@ const LOOK: BoardOptions = {
   arrowOptions: {
     ...defaultArrowOptions,
     colors: { ...defaultArrowOptions.colors, default: YELLOW },
-    opacity: 0.95,
-    arrowStartOffset: 0.3, // from the edge of the piece, not over it
+    opacity: 0.85,
   },
   pieces: PIECES,
   lightSquareStyle: { backgroundColor: LIGHT },
