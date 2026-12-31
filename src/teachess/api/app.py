@@ -4,6 +4,7 @@ import sqlite3
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
@@ -23,9 +24,10 @@ from teachess.api.coach_sessions import (
     SessionBusyError,
     SessionNotFoundError,
 )
-from teachess.api.games_list import GamesList
+from teachess.api.games_list import load_games_list
+from teachess.api.history import History
 from teachess.api.jobs import JobError, JobManager, Progress
-from teachess.api.refine import Processor, Refiner
+from teachess.api.refine import Processor, Refiner, Work
 from teachess.api.services import EngineFactory, HttpClientFactory, analyse_games, import_games
 from teachess.api.sync import SyncBusyError, SyncService
 from teachess.api.teacher_chat import Screen, TeacherAI, TeacherChat
@@ -39,12 +41,15 @@ from teachess.engine.models import QUICK_DEPTH
 from teachess.ingest.models import Color, ImportedGame, Platform
 from teachess.memory.models import MAX_THOUGHT
 from teachess.patterns.filters import DAY_BLOCKS, GameFilter
+from teachess.patterns.ratings import FULL_IMPORT
 from teachess.report.builder import load_game_report, load_user_report
 from teachess.update import UpdateError, Updater
 
 MCP_COACH_COMMAND = "/mcp__teachess__coach"
 TEACHER_AI_KEY = "teacher_ai"  # ui_state: who answers in the Teacher's chat
 TeacherAIName = Literal["claude", "openrouter"]
+REFINED_GAMES = 100  # the latest ones get the full depth without being opened
+URGENT_GAMES = 20  # and these before the older games get their first analysis
 PLAYERS_KEY = "players"  # ui_state: the usernames typed in the web
 
 
@@ -64,7 +69,9 @@ class ApiConfig:
     job_manager: JobManager | None = None  # tests inject a synchronous one
     sync_hours: float = 0  # automatic import + analysis every N hours (0: manual only)
     analysis_workers: int = 1  # games analysed at the same time, one Stockfish each
-    sync_max_games: int = 50  # newest games fetched per platform on each sync
+    sync_max_games: int = FULL_IMPORT  # newest games fetched per platform on each sync
+    history_games: int = 0  # older ones downloaded afterwards, per platform (0: none)
+    background_games: int | None = None  # newest games analysed without being opened (None: all)
     teacher_command: list[str] | None = None  # tests replace Claude Code with a fake
     teacher_model: str | None = None  # Claude model of the Teacher (None: Opus)
     teacher_enabled: bool = True  # False when published: it runs on the owner's subscription
@@ -211,20 +218,40 @@ def create_app(config: ApiConfig) -> FastAPI:
     def own_names() -> list[str]:
         return [user for _, user in sync_users()]
 
-    games_list = GamesList()
+    quick_depth = min(QUICK_DEPTH, config.engine_depth)
 
-    def outdated_games() -> list[int]:
+    def background_work() -> list[Work]:
+        """The latest games at full depth, then the older ones quickly, then the rest.
+
+        Refining years of games would take the computer days: beyond the latest ones, only the
+        game the player opens is refined.
+        """
         with backend.connection() as conn:
-            return repo.list_outdated_games(conn, config.engine_depth)
+            latest = repo.list_newest_games(conn, REFINED_GAMES)
+            outdated = repo.list_outdated_games(conn, config.engine_depth)
+            old_version = repo.list_outdated_games(conn, 0)
+            unseen: list[int] = []
+            pending: list[int] = []
+            if config.history_games:
+                unseen = repo.list_pending_games(conn, own_names())
+                pending = repo.list_pending_games(conn, own_names(), config.background_games)
+        opened = refiner.preferred
+        full = config.engine_depth
+        work = [(i, full) for i in outdated if i in latest[:URGENT_GAMES] or i == opened]
+        work += [(i, quick_depth) for i in unseen if i == opened and i not in pending]
+        work += [(i, quick_depth) for i in pending]
+        work += [(i, full) for i in outdated if i in latest[URGENT_GAMES:]]
+        work += [(i, quick_depth) for i in old_version if i not in latest]
+        return list(dict.fromkeys(work))
 
     refiner = Refiner(
         jobs,
-        outdated_games,
-        lambda game_id, checkpoint: config.analyse_games(
+        background_work,
+        lambda game_id, depth, checkpoint: config.analyse_games(
             config.db_path,
             config.open_engine,
             [game_id],
-            config.engine_depth,
+            depth,
             lambda *_: None,
             config.analysis_workers,
             keep_deeper=True,
@@ -246,10 +273,14 @@ def create_app(config: ApiConfig) -> FastAPI:
                 config.db_path,
                 config.open_engine,
                 game_ids,
-                depth or min(QUICK_DEPTH, config.engine_depth),
+                depth or quick_depth,
                 progress,
                 config.analysis_workers,
             )
+
+    history = History(
+        jobs, config.db_path, config.http_client, sync_users, config.history_games, start_refining
+    )
 
     def import_step(platform: Platform, user: str, *args: Any) -> dict[str, Any]:
         imported: dict[str, Any] = config.once(
@@ -273,7 +304,10 @@ def create_app(config: ApiConfig) -> FastAPI:
                 report["new"] += imported["new"]
                 if imported["new"]:
                     sync.announce()
-                pending = _pending_games(user)
+                if config.history_games and imported["new"] >= config.sync_max_games:
+                    config.once(("reopen", platform, user), partial(history.reopen, platform, user))
+                # The older ones wait for their turn in the background.
+                pending = _pending_games(user, config.sync_max_games)
                 if pending:
                     analysed = quick_analysis(pending, progress)
                     entry["analyzed"] = analysed["analyzed"]
@@ -286,6 +320,7 @@ def create_app(config: ApiConfig) -> FastAPI:
             raise JobError(" · ".join(errors))
         if report["new"] or report["analyzed"] or not sync.quiet:
             start_refining()
+        history.start()
         progress(1, 1, "Sincronización terminada.")
         return report
 
@@ -321,6 +356,7 @@ def create_app(config: ApiConfig) -> FastAPI:
         start_refining()  # whatever was left when the server last closed
         config.start_sync(sync)
         yield
+        history.stop()
         refiner.stop()
         sync.stop()
         if teacher is not None:
@@ -385,10 +421,10 @@ def create_app(config: ApiConfig) -> FastAPI:
     @app.get("/api/games")
     def games(
         user: Annotated[str | None, Query(max_length=100)] = None,
-        limit: Annotated[int, Query(ge=1, le=1000)] = 500,
+        limit: Annotated[int, Query(ge=1, le=20_000)] = 20_000,
     ) -> dict[str, Any]:
         with backend.connection() as conn:
-            return games_list.load(conn, user, limit)
+            return load_games_list(conn, user, limit, history.complete())
 
     @app.get("/api/games/{game_id}")
     def game(game_id: int) -> dict[str, Any]:
@@ -402,10 +438,13 @@ def create_app(config: ApiConfig) -> FastAPI:
             detail = serializers.game_detail(stored, report, analysis)
         except ValueError:
             raise HTTPException(422, f"El PGN de la partida {game_id} no se puede leer.") from None
-        refining = config.stockfish_configured and game_id in outdated_games()
-        if refining:
+        waiting = False
+        if config.stockfish_configured:
             refiner.prefer(game_id)
-        return {**detail, **backend.game_overview(game_id), "refining": refining}
+            waiting = any(work[0] == game_id for work in background_work())
+        if waiting:
+            start_refining()
+        return {**detail, **backend.game_overview(game_id), "refining": waiting}
 
     def imported_by_hand(conn: sqlite3.Connection, game_id: int) -> StoredGame:
         stored = repo.get_game(conn, game_id)
@@ -598,10 +637,10 @@ def create_app(config: ApiConfig) -> FastAPI:
 
         return jobs.submit("analysis", run)
 
-    def _pending_games(username: str) -> list[int]:
+    def _pending_games(username: str, newest: int | None = None) -> list[int]:
         def find() -> list[int]:
             with backend.connection() as conn:
-                return [g.id for g in repo.list_games(conn, username=username, pending_only=True)]
+                return repo.list_pending_games(conn, [username], newest)
 
         pending: list[int] = config.once(("pending", username), find)
         return pending
@@ -612,7 +651,8 @@ def create_app(config: ApiConfig) -> FastAPI:
         return {
             **sync.status(),
             "users": dict(sync_users()),
-            "refining": refiner.remaining(),  # games being redone at full depth
+            "refining": refiner.remaining(),  # games being analysed or redone in the background
+            "history": history.downloading(),  # older games found so far
         }
 
     @app.post("/api/sync", status_code=202)

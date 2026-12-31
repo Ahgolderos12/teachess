@@ -23,7 +23,7 @@ def test_the_open_game_goes_first_and_new_ones_are_picked_up(jobs: JobManager) -
     order: list[int] = []
     done = threading.Event()
 
-    def refine(game_id: int, _: Callable[[], None]) -> None:
+    def refine(game_id: int, _depth: int, _: Callable[[], None]) -> None:
         order.append(game_id)
         todo.remove(game_id)
         if game_id == 3:
@@ -32,7 +32,7 @@ def test_the_open_game_goes_first_and_new_ones_are_picked_up(jobs: JobManager) -
         if not todo:
             done.set()
 
-    refiner = Refiner(jobs, lambda: list(todo), refine)
+    refiner = Refiner(jobs, lambda: [(i, 18) for i in todo], refine)
     refiner.prefer(1)
     refiner.start()
     assert done.wait(WAIT)
@@ -43,13 +43,13 @@ def test_a_failing_game_is_skipped(jobs: JobManager) -> None:
     order: list[int] = []
     done = threading.Event()
 
-    def refine(game_id: int, _: Callable[[], None]) -> None:
+    def refine(game_id: int, _depth: int, _: Callable[[], None]) -> None:
         order.append(game_id)
         if game_id == 2:
             raise RuntimeError("engine died")
         done.set()
 
-    Refiner(jobs, lambda: [2, 1], refine).start()
+    Refiner(jobs, lambda: [(2, 18), (1, 18)], refine).start()
     assert done.wait(WAIT)
     assert order == [2, 1]
 
@@ -57,12 +57,12 @@ def test_a_failing_game_is_skipped(jobs: JobManager) -> None:
 def test_it_waits_while_the_player_waits(jobs: JobManager) -> None:
     reached, passed = threading.Event(), threading.Event()
 
-    def refine(_: int, checkpoint: Callable[[], None]) -> None:
+    def refine(_: int, _depth: int, checkpoint: Callable[[], None]) -> None:
         reached.set()
         checkpoint()
         passed.set()
 
-    refiner = Refiner(jobs, lambda: [1], refine)
+    refiner = Refiner(jobs, lambda: [(1, 18)], refine)
     with refiner.paused():
         refiner.start()
         assert reached.wait(WAIT)
@@ -74,14 +74,14 @@ def test_it_waits_while_the_player_waits(jobs: JobManager) -> None:
 def test_stopping_interrupts_a_game(jobs: JobManager) -> None:
     reached, finished = threading.Event(), threading.Event()
 
-    def refine(_: int, checkpoint: Callable[[], None]) -> None:
+    def refine(_: int, _depth: int, checkpoint: Callable[[], None]) -> None:
         reached.set()
         try:
             checkpoint()
         finally:
             finished.set()
 
-    refiner = Refiner(jobs, lambda: [1], refine)
+    refiner = Refiner(jobs, lambda: [(1, 18)], refine)
     with refiner.paused():
         refiner.start()
         assert reached.wait(WAIT)

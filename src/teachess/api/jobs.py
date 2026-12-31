@@ -19,6 +19,10 @@ class JobError(Exception):
     """Expected failure: the message is shown to the user as is."""
 
 
+class JobInterrupted(BaseException):
+    """The job stops here and runs again from the start (browser.py): it has not ended."""
+
+
 @dataclass
 class Job:
     id: str
@@ -54,8 +58,8 @@ JobFunction = Callable[[Progress], dict[str, Any]]
 
 class JobManager:
     def __init__(self, executor: Executor | None = None):
-        # Two for what the player asks for, one for the background refinement.
-        self._executor = executor or ThreadPoolExecutor(max_workers=3, thread_name_prefix="job")
+        # Two for what the player asks for, one for the refinement and one for the old games.
+        self._executor = executor or ThreadPoolExecutor(max_workers=4, thread_name_prefix="job")
         self._jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
 

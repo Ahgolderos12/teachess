@@ -34,7 +34,7 @@ export function GameHeader({
           </svg>
           Partidas
         </Link>
-        {game.refining && (
+        {game.refining && game.analyzed_depth !== null && (
           <span className="muted small refining" role="status">
             <span className="spinner spinner-small" aria-hidden="true" /> Análisis rápido: lo estoy
             afinando y alguna insignia puede cambiar.

@@ -1,8 +1,14 @@
-"""Rows of the games list, kept in memory: a game only changes when it is analysed again."""
+"""Rows of the games list, kept in the database: a game only changes when it is analysed again."""
 
+import hashlib
 import sqlite3
+import time
+from collections.abc import Collection
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
+import teachess
 from teachess.api import serializers
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
@@ -13,34 +19,56 @@ from teachess.patterns.ratings import rating_changes
 from teachess.patterns.story import MIN_GAMES_FOR_AVERAGE
 from teachess.report.builder import build_game_report
 
-_Key = tuple[StoredGame, int]  # the game as stored and the version of its analysis
+# After an update every row has to be made again. The newest ones first; when this time is over,
+# the others are shown as they were until the next request.
+REFRESH_SECONDS = 1.0
 
 
-class GamesList:
-    def __init__(self) -> None:
-        self._rows: dict[int, tuple[_Key, dict[str, Any]]] = {}
+@lru_cache(maxsize=1)
+def _code_stamp() -> str:
+    """Changes when any code that a row depends on does."""
+    root = Path(teachess.__file__).parent
+    digest = hashlib.sha1(usedforsecurity=False)
+    for folder in ("engine", "patterns", "report", "api"):
+        for path in sorted((root / folder).glob("*.py*")):  # compiled in the browser
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
 
-    def load(self, conn: sqlite3.Connection, user: str | None, limit: int) -> dict[str, Any]:
-        """Newest first. The average only makes sense for one player with enough games."""
-        stored = repo.list_games(conn, username=user)
-        versions = repo.list_analysis_versions(conn)
-        changes = rating_changes(stored)
-        rows = [
-            self._row(conn, (g, versions.get(g.id, 0))) | {"rating_change": changes.get(g.id)}
-            for g in stored[:limit]
-        ]
-        return {"games": rows, "average_accuracy": _average(conn, stored)}
 
-    def _row(self, conn: sqlite3.Connection, key: _Key) -> dict[str, Any]:
-        game = key[0]
-        known = self._rows.get(game.id)
-        if known is not None and known[0] == key:
-            return known[1]
-        moves = repo.get_move_analysis(conn, game.id) if game.analyzed_depth is not None else []
-        report = build_game_report(game, moves) if game.analyzed_depth is not None else None
-        row = serializers.game_row(game, report) | game_card(build_game_facts(game, moves), moves)
-        self._rows[game.id] = (key, row)
-        return row
+def _data_stamp(game: StoredGame, version: int) -> str:
+    """Changes when the game or its analysis does."""
+    source = f"{game.game}|{game.analyzed_depth}|{version}"
+    return hashlib.sha1(source.encode(), usedforsecurity=False).hexdigest()[:16]
+
+
+def load_games_list(
+    conn: sqlite3.Connection, user: str | None, limit: int, complete: Collection[str] = ()
+) -> dict[str, Any]:
+    """Newest first. The average only makes sense for one player with enough games."""
+    stored = repo.list_games(conn, username=user)
+    versions = repo.list_analysis_versions(conn)
+    changes = rating_changes(stored, complete)
+    known = repo.get_game_cards(conn)
+    started = time.monotonic()
+    rows, made = [], []
+    for game in stored[:limit]:
+        data = _data_stamp(game, versions.get(game.id, 0))
+        stamp = f"{data}:{_code_stamp()}"
+        old_stamp, row = known.get(game.id, ("", {}))
+        late = time.monotonic() - started > REFRESH_SECONDS
+        if old_stamp != stamp and not (late and old_stamp.startswith(f"{data}:")):
+            row = _row(conn, game)
+            made.append((game.id, stamp, row))
+        rows.append(row | {"rating_change": changes.get(game.id)})
+    if made:
+        repo.put_game_cards(conn, made)
+    return {"games": rows, "average_accuracy": _average(conn, stored)}
+
+
+def _row(conn: sqlite3.Connection, game: StoredGame) -> dict[str, Any]:
+    moves = repo.get_move_analysis(conn, game.id) if game.analyzed_depth is not None else []
+    report = build_game_report(game, moves) if game.analyzed_depth is not None else None
+    return serializers.game_row(game, report) | game_card(build_game_facts(game, moves), moves)
 
 
 def _average(conn: sqlite3.Connection, games: list[StoredGame]) -> float | None:

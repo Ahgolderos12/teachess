@@ -1,24 +1,22 @@
 """Rating points won or lost in each game: only figures that can be known, never estimates."""
 
-import io
-from collections.abc import Sequence
-
-import chess.pgn
+from collections.abc import Collection, Sequence
 
 from teachess.db.repository import StoredGame
 from teachess.patterns.facts import outcome_for, parse_time_control, time_class
-from teachess.report.builder import ratings
+from teachess.report.builder import pgn_headers, ratings
 
 # Newest games downloaded per import by default. An import that brings this many new games
 # may have left older ones out.
 FULL_IMPORT = 50
 
 
-def rating_changes(games: Sequence[StoredGame]) -> dict[int, int]:
+def rating_changes(games: Sequence[StoredGame], complete: Collection[str] = ()) -> dict[int, int]:
     """Change by game id; games whose change is unknown are left out.
 
     Lichess writes the change in the PGN. Chess.com only gives the rating after the game, so
     the change is the difference with the player's previous game of the same time class.
+    `complete`: players (casefold) whose whole history has been downloaded, so without gaps.
     """
     changes: dict[int, int] = {}
     previous: dict[tuple[str, str], int] = {}  # rating after the last game, by player and class
@@ -27,7 +25,7 @@ def rating_changes(games: Sequence[StoredGame]) -> dict[int, int]:
     gaps = _possible_gaps(chesscom)
     for stored in chesscom:
         player = stored.game.username.casefold()
-        if stored.id in gaps:
+        if stored.id in gaps and player not in complete:
             previous = {key: elo for key, elo in previous.items() if key[0] != player}
         white, black = ratings(stored.game.pgn)
         after = white if stored.game.user_color == "white" else black
@@ -76,9 +74,9 @@ def _fits_result(change: int, stored: StoredGame) -> bool:
 
 
 def _stated_change(stored: StoredGame) -> int | None:
-    headers = chess.pgn.read_headers(io.StringIO(stored.game.pgn))
+    headers = pgn_headers(stored.game.pgn)
     tag = "WhiteRatingDiff" if stored.game.user_color == "white" else "BlackRatingDiff"
     try:
-        return int(headers.get(tag, "")) if headers is not None else None
+        return int(headers.get(tag, ""))
     except ValueError:
         return None

@@ -4,7 +4,7 @@ Chess.com regenerates each of its lists on its own schedule, so the monthly arch
 game that another list already has. `_unarchived_games` looks for those.
 """
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -53,6 +53,32 @@ def fetch_games(
             else:
                 result.games.append(game)
     return result
+
+
+def history(
+    client: httpx.Client, username: str, done: Collection[str], known: Collection[str]
+) -> Iterator[tuple[str | None, list[ImportedGame]]]:
+    """Every month not in `done`, newest first, with its games that are not `known` (their ids).
+
+    The name of the month comes along if it can no longer change: the two newest ones may.
+    """
+    archives: list[str] = http.get_if_changed(
+        client, f"{BASE_URL}/player/{username.lower()}/games/archives"
+    ).json()["archives"]
+    for age, url in enumerate(reversed(archives)):
+        if url in done:
+            continue
+        month = http.get(client, url).json()["games"]
+        games = [
+            game
+            for raw in sorted(month, key=_end_time, reverse=True)
+            if _external_id(raw) not in known and (game := _to_imported(raw, username))
+        ]
+        yield url if age >= 2 else None, games
+
+
+def _external_id(raw: dict[str, Any]) -> str:
+    return str(raw.get("url") or "").rstrip("/").split("/game/", 1)[-1]
 
 
 def _months(
@@ -160,7 +186,7 @@ def _to_imported(raw: dict[str, Any], username: str) -> ImportedGame | None:
     end_time = raw.get("end_time")
     return ImportedGame(
         platform="chesscom",
-        external_id=raw["url"].rstrip("/").split("/game/", 1)[-1],
+        external_id=_external_id(raw),
         username=username,
         user_color=side,
         white=parsed.headers.get("White", "?"),
