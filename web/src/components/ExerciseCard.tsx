@@ -1,12 +1,11 @@
 import { Chess } from "chess.js";
 import { useMemo, useRef, useState } from "react";
-import type { Arrow } from "react-chessboard";
 import { Link } from "react-router-dom";
 
 import { api } from "../api";
 import { refreshCached } from "../cache";
 import { formatDay, standing, uciSquares } from "../format";
-import { firstView, type JudgedMove, PLAYED_ARROW, showMove, triedMove, type View } from "../marks";
+import { type BoardArrow, firstView, type JudgedMove, PLAYED_ARROW, showMove, triedMove, type View } from "../marks";
 import { useStatus } from "../status";
 import { useTeacherExercise } from "../teacher";
 import type { Exercise, ExerciseAnswer, MoveEvaluation } from "../types";
@@ -142,7 +141,7 @@ export function ExerciseCard({
     return true;
   };
 
-  const arrows = useMemo<Arrow[]>(() => {
+  const arrows = useMemo<BoardArrow[]>(() => {
     if (!thinking || explaining) return shown?.arrows ?? [];
     const played = uciSquares(exercise.played_uci);
     return played ? [{ startSquare: played[0], endSquare: played[1], color: PLAYED_ARROW }] : [];

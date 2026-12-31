@@ -216,6 +216,13 @@ export function standing(winPct: number): string {
   return "estabas perdiendo";
 }
 
+/** The piece on a square, as in the FEN ("N" white, "n" black); null if it is empty. */
+export function pieceAt(fen: string, square: string): string | null {
+  const row = fen.split(" ")[0]!.split("/")[8 - Number(square[1])] ?? "";
+  const piece = row.replace(/\d/g, (n) => " ".repeat(Number(n)))[square.charCodeAt(0) - 97];
+  return piece && piece !== " " ? piece : null;
+}
+
 export function sideToMove(fen: string): "w" | "b" {
   return fen.split(" ")[1] === "b" ? "b" : "w";
 }

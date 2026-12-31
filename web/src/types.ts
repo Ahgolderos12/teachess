@@ -127,7 +127,7 @@ export interface ExplanationMarks {
   squares: MarkSquare[];
 }
 
-/** What an arrow shows, each with its colour and icon as on Chessigma. */
+/** What an arrow shows, each with its colour and seal. */
 export type Motif = "mate" | "fork" | "attack" | "discovered" | "pin" | "skewer" | "trapped" | "defender";
 
 /** What a move has just set up, in one drawing (src/teachess/engine/created.py). */
