@@ -27,11 +27,10 @@ export function GameHeader({
     <header className="game-header">
       {/* The players are beside the board: the name of the game is only for screen readers. */}
       <h1 className="sr-only">Partida contra {game.opponent}</h1>
-      <Link to={`/games${state?.list ?? ""}`} className="back-link">
+      <Link to={`/games${state?.list ?? ""}`} className="back-link back-link-icon" aria-label="Volver a Partidas" title="Volver a Partidas">
         <svg viewBox="0 0 10 16" aria-hidden="true">
           <path d="M8 2L2 8l6 6" />
         </svg>
-        Partidas
       </Link>
       <OpeningChip
         name={game.opening}

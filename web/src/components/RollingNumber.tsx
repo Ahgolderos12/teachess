@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 const MAX = 100;
 const STRIP = Array.from({ length: MAX + 1 }, (_, n) => n % 10).join("\n");
+const DIGIT_PX = 38; // line-height of .rolling: whole pixels, or the error adds up along the strip
 const PLACES = [100, 10, 1];
 
 /**
@@ -39,7 +40,7 @@ export function RollingNumber({ value, of, suffix = "" }: { value: number | null
           const at = Math.floor(figure / place); // as many steps as the figure has passed
           return (
             <span key={place} className="rolling-digit" data-blank={(place > 1 && at === 0) || undefined}>
-              <span style={{ transform: `translateY(${-at * 1.2}em)` }}>{STRIP}</span>
+              <span style={{ transform: `translateY(${-at * DIGIT_PX}px)` }}>{STRIP}</span>
             </span>
           );
         })}
