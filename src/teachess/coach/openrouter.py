@@ -12,22 +12,19 @@ import json
 import logging
 import os
 import secrets
-import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any, NoReturn
 from urllib.parse import urlencode
 
-import anyio
 import httpx
-from mcp.server.mcpserver import MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import CallToolResult
 
 from teachess.coach.agent import ParagraphPrinter
 from teachess.coach.claude_code import Conversation, TeacherError
 from teachess.coach.prompts import teacher_chat_system_prompt
+from teachess.coach.toolbox import Toolbox, ToolFailed
 
 API = "https://openrouter.ai/api/v1"
 AUTHORIZE = "https://openrouter.ai/auth"
@@ -73,16 +70,15 @@ class OpenRouter:
     def __init__(
         self,
         folder: Path,  # where the key is kept: next to the player's database, not inside it
-        tools: Callable[[], MCPServer],
+        toolbox: Toolbox,
         http_client: Callable[[], httpx.Client],
+        once: Callable[[tuple[str, ...], Callable[[], Any]], Any] = lambda _, step: step(),
     ):
         self._key_path = folder / KEY_FILE
-        self._build_tools = tools
+        self._toolbox = toolbox
         self._http_client = http_client
         self._verifier: str | None = None
-        self._lock = threading.Lock()
-        self._server: MCPServer | None = None
-        self._definitions: list[dict[str, Any]] = []
+        self._once = once  # inside a page `ask` starts again: a tool must not write twice
 
     # --- the player's account ------------------------------------------------------
 
@@ -90,8 +86,12 @@ class OpenRouter:
     def available(self) -> bool:
         return self._key() is not None
 
-    def authorize_url(self, callback_url: str) -> str:
-        """Where the player signs in to OpenRouter and lets Teachess use their account."""
+    def authorize_url(self, callback_url: str) -> tuple[str, str]:
+        """Where the player signs in to OpenRouter and lets Teachess use their account.
+
+        Also the secret that proves, on the way back, that Teachess asked for it: a page has to
+        keep it, because this program closes when the player leaves for OpenRouter.
+        """
         self._verifier = secrets.token_urlsafe(48)
         digest = hashlib.sha256(self._verifier.encode()).digest()
         challenge = base64.urlsafe_b64encode(digest).decode().rstrip("=")
@@ -100,11 +100,12 @@ class OpenRouter:
             "code_challenge": challenge,
             "code_challenge_method": "S256",
         }
-        return f"{AUTHORIZE}?{urlencode(query)}"
+        return f"{AUTHORIZE}?{urlencode(query)}", self._verifier
 
-    def connect(self, code: str) -> None:
+    def connect(self, code: str, verifier: str | None = None) -> None:
         """Exchange the code of the callback. A code asked for by anybody else is useless here."""
-        verifier, self._verifier = self._verifier, None
+        if verifier is None:
+            verifier, self._verifier = self._verifier, None
         if verifier is None:
             raise TeacherError("Esta conexión no se ha pedido desde Teachess.")
         body = {"code": code, "code_verifier": verifier, "code_challenge_method": "S256"}
@@ -167,7 +168,10 @@ class OpenRouter:
                         content, worked = _TOOL_LIMIT, False
                     else:
                         on_tool(name)
-                        content, worked = self._run(name, call["function"]["arguments"])
+                        content, worked = self._once(
+                            ("tool", str(len(conversation.messages))),
+                            partial(self._run, name, call["function"]["arguments"]),
+                        )
                     if worked:
                         on_tool_done(name)
                     conversation.messages.append(
@@ -276,26 +280,20 @@ class OpenRouter:
     # --- tools ---------------------------------------------------------------------
 
     def _tools(self) -> list[dict[str, Any]]:
-        with self._lock:
-            if self._server is None:
-                server = self._build_tools()
-                self._definitions = [
-                    {
-                        "type": "function",
-                        "function": {
-                            "name": tool.name,
-                            "description": tool.description or "",
-                            "parameters": tool.input_schema,
-                        },
-                    }
-                    for tool in anyio.run(server.list_tools)
-                ]
-                self._server = server
-            return self._definitions
+        return [
+            {
+                "type": "function",
+                "function": {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "parameters": self._toolbox.parameters(tool.name),
+                },
+            }
+            for tool in self._toolbox.tools.values()
+        ]
 
     def _run(self, name: str, arguments: str) -> tuple[str, bool]:
         """The result for the model, and whether it worked. Its mistakes go back to it."""
-        assert self._server is not None
         try:
             parsed = json.loads(arguments or "{}")
             if not isinstance(parsed, dict):
@@ -303,14 +301,9 @@ class OpenRouter:
         except ValueError:
             return "Los argumentos no son JSON válido.", False
         try:
-            result = anyio.run(self._server.call_tool, name, parsed)
-        except ToolError as exc:
+            return json.dumps(self._toolbox.call(name, parsed), ensure_ascii=False), True
+        except ToolFailed as exc:
             return str(exc), False
-        if not isinstance(result, CallToolResult):
-            return "La herramienta no ha respondido.", False
-        if result.structured_content is not None:
-            return json.dumps(result.structured_content, ensure_ascii=False), not result.is_error
-        return "\n".join(getattr(part, "text", "") for part in result.content), not result.is_error
 
 
 def _chunks(lines: Iterator[str]) -> Iterator[dict[str, Any]]:

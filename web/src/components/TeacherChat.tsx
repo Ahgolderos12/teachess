@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 
 import { api } from "../api";
 import { colorToMove, TOOL_LABELS, uciSquares } from "../format";
+import { IN_BROWSER } from "../local/client";
+import { leaveToSignIn } from "../local/signIn";
 import { BEST_ARROW } from "../marks";
 import { type ChatTurn, useTeacherChat } from "../teacherChat";
 import type { TeacherBoard } from "../types";
@@ -135,13 +137,13 @@ function ConnectAI() {
   const connect = () => {
     setLeaving(true);
     setError(null);
-    api
-      .connectTeacher()
-      .then(({ url }) => window.location.assign(url))
-      .catch((err: unknown) => {
-        setLeaving(false);
-        setError(err instanceof Error ? err.message : String(err));
-      });
+    const leave = IN_BROWSER
+      ? leaveToSignIn()
+      : api.connectTeacher().then(({ url }) => window.location.assign(url));
+    leave.catch((err: unknown) => {
+      setLeaving(false);
+      setError(err instanceof Error ? err.message : String(err));
+    });
   };
   return (
     <div className="teacher-connect">
@@ -153,6 +155,11 @@ function ConnectAI() {
         Lo que escribas y los datos de las partidas de las que hablemos se envían a OpenRouter y a
         la empresa de cada IA, que puede usarlos para entrenarla. No escribas nada privado. Hay un
         máximo de preguntas al día.
+        {IN_BROWSER && " La conexión se guarda solo en este navegador."}
+      </p>
+      <p className="muted small">
+        Estas IA se equivocan a menudo al explicar una jugada. Las jugadas y las evaluaciones del
+        tablero son de Stockfish: si no coinciden, fíate del tablero.
       </p>
       <button type="button" className="button" onClick={connect} disabled={leaving}>
         {leaving ? "Abriendo OpenRouter…" : "Conectar la IA"}
@@ -216,6 +223,9 @@ export function TeacherForm({
       <button type="submit" className="button" disabled={busy || !text.trim()}>
         Enviar
       </button>
+      {compact && ai === "openrouter" && turns.length > 0 && (
+        <p className="muted small">IA gratuita: puede equivocarse. Fíate del tablero.</p>
+      )}
       {turns.length > 0 && (
         <button type="button" className="link-button" onClick={restart}>
           Empezar otra conversación

@@ -32,6 +32,9 @@
 - [ ] Que el usuario la vea; probarla en un móvil de verdad y en Safari y Firefox.
 - [x] Publicada el 2026-12-30 en https://ahgolderos12.github.io/teachess/ (aprobado por el usuario). Para publicar una versión nueva: probarla y subir el número de `packaging/web-release.txt`. El entorno `github-pages` permite `main` y `claude/project-thread-thdtvr`; otra rama necesita su regla.
 - [ ] Probarla en un iPhone de verdad y con partidas reales de Chess.com y Lichess.
+- [x] Chat del Teacher con la IA gratuita, cada persona con su cuenta de OpenRouter (2026-12-31). Probado en Chromium con un OpenRouter simulado.
+- [x] OpenRouter admite llamadas desde cualquier página web (CORS `*`, comprobado el 2026-12-31 desde el PC del usuario, sin clave).
+- [ ] Probar ese chat una vez en la página publicada, con una cuenta real.
 - El instalador de Windows queda guardado, sin probar en un Windows.
 
 ## Rediseño «Verde torneo» (terminado, en la PR #6)

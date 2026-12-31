@@ -11,6 +11,14 @@ const RUNTIME = new URL(`${import.meta.env.BASE_URL}runtime/${import.meta.env.VI
 const DISK = "/data";
 const DATABASE = `${DISK}/teachess.sqlite`;
 const SAVE_EVERY_MS = 5_000;
+const ANSWER_TIMEOUT_MS = 120_000; // the Teacher's AI thinks before it writes
+
+interface Download {
+  url: string;
+  accept: string;
+  body?: string;
+  authorization?: string;
+}
 
 interface Reply {
   toJs(): [number, string];
@@ -68,8 +76,22 @@ const host = {
   evaluate: async (request: string) =>
     JSON.stringify(await engines.evaluate(JSON.parse(request) as EvaluationRequest)),
   download: async (request: string) => {
-    const { url, accept } = JSON.parse(request) as { url: string; accept: string };
-    const response = await fetch(url, { headers: { Accept: accept }, credentials: "omit" });
+    const { url, accept, body, authorization } = JSON.parse(request) as Download;
+    const response = await fetch(
+      url,
+      body
+        ? {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(authorization && { Authorization: authorization }),
+            },
+            body,
+            credentials: "omit",
+            signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
+          }
+        : { headers: { Accept: accept }, credentials: "omit" },
+    );
     return JSON.stringify({ status: response.status, body: await response.text() });
   },
 };
