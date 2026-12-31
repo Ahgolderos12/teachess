@@ -1,4 +1,4 @@
-import { SHAPES } from "./Board";
+import { PieceShape } from "./Board";
 import type { Color } from "../types";
 
 /** A still board, light enough for lists, chips and previews. `lastMove`: squares to tint. */
@@ -41,21 +41,11 @@ export function MiniBoard({
           fill="rgba(255, 210, 0, 0.42)"
         />
       ))}
-      {pieces(fen).map(({ square, type, white }) => {
-        const [body, detail] = SHAPES[type]!;
-        return (
-          <g
-            key={square}
-            transform={`translate(${at(square).x * 45} ${at(square).y * 45})`}
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          >
-            <path d={body} fill={white ? "#fff" : "#17201c"} stroke="#17201c" />
-            {detail && <path d={detail} fill="none" stroke={white ? "#17201c" : "#eef1dd"} />}
-          </g>
-        );
-      })}
+      {pieces(fen).map(({ square, type, white }) => (
+        <g key={square} transform={`translate(${at(square).x * 45} ${at(square).y * 45})`}>
+          <PieceShape type={type} white={white} />
+        </g>
+      ))}
     </svg>
   );
 }
