@@ -13,7 +13,7 @@ from teachess.engine.created import created_tactic
 from teachess.engine.explain import explain_analysis
 from teachess.engine.level import mistake_level
 from teachess.engine.models import MoveAnalysis, PositionEval
-from teachess.engine.scoring import move_accuracy, win_percent
+from teachess.engine.scoring import game_rating, move_accuracy, win_percent
 from teachess.report.builder import (
     ERROR_CLASSES,
     PHASES,
@@ -130,10 +130,22 @@ def game_detail(
     first = by_ply.get(1)
     return {
         **row,
+        "game_ratings": _game_ratings(row, report),
         "start_fen": start_fen,
         "start_eval": _eval(first.eval_before) if first else None,
         "moves": moves,
         "book": _book(parsed, user_turn),
+    }
+
+
+def _game_ratings(row: dict[str, Any], report: GameReport | None) -> dict[str, int | None] | None:
+    """What each side's play was worth in this game."""
+    if report is None:
+        return None
+    own, theirs = len(report.user_moves), len(report.opponent_moves)
+    return {
+        "own": game_rating(report.accuracy, row["user_elo"], own),
+        "rival": game_rating(report.opponent_accuracy, row["opponent_elo"], theirs),
     }
 
 

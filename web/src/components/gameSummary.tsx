@@ -17,12 +17,9 @@ export function AccuracyDuel({ game }: { game: GameDetail }) {
   return (
     <div className="duel">
       <div className="duel-figures">
-        <span>
-          <strong className="duel-own">{formatNumber(own)}</strong> Tú
-        </span>
-        <span>
-          {game.opponent} <strong className="duel-rival">{formatNumber(rival)}</strong>
-        </span>
+        <strong className="duel-own">{formatNumber(own)}</strong>
+        <h2>Precisión</h2>
+        <strong className="duel-rival">{formatNumber(rival)}</strong>
       </div>
       <div className="duel-track" aria-hidden="true">
         {average !== null && <span className="duel-average" style={{ left: x(average) }} />}
@@ -45,6 +42,23 @@ export function AccuracyDuel({ game }: { game: GameDetail }) {
           </>
         )}
       </p>
+    </div>
+  );
+}
+
+/** What each side's play was worth, like the game rating of Chess.com. */
+export function GameRatings({ game }: { game: GameDetail }) {
+  const { own, rival } = game.game_ratings ?? { own: null, rival: null };
+  if (own === null && rival === null) return null;
+  const figure = (value: number | null) => (value === null ? "–" : formatNumber(value, 0));
+  return (
+    <div
+      className="duel-figures"
+      title="A qué ELO se pareció el juego de cada uno en esta partida. Es una estimación: compara la precisión con la habitual a su nivel."
+    >
+      <strong className="duel-own">{figure(own)}</strong>
+      <h2>ELO de la partida</h2>
+      <strong className="duel-rival">{figure(rival)}</strong>
     </div>
   );
 }

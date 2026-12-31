@@ -2119,9 +2119,13 @@ textarea {
   grid-area: moves;
 }
 
-.game-layout > .badge-counts {
+.game-verdicts {
   grid-area: badges;
   align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
 }
 
 .game-chart {
@@ -2145,11 +2149,6 @@ textarea {
       "board chart moves" auto
       "board badges moves" 1fr / var(--board-width) minmax(280px, 1.1fr) minmax(250px, 1fr);
     gap: 14px 32px;
-  }
-
-  /* With the verdicts under it, as tall as the board. */
-  .game-layout .win-chart {
-    height: clamp(132px, calc(var(--board-width) - 395px), 260px);
   }
 
   .game-layout .board-column {
@@ -3253,25 +3252,27 @@ button.story-moment:focus-visible {
 }
 
 .duel-figures {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
   gap: 12px;
-  font-weight: 600;
 }
 
-.duel-figures > span {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.duel-figures h2 {
+  margin: 0;
+  font-size: 1rem;
 }
 
 .duel-figures strong {
+  justify-self: start;
   padding: 2px 10px;
   border-radius: 6px;
-  font-size: 1.4rem;
+  font-size: 1.3rem;
   font-variant-numeric: tabular-nums;
+}
+
+.duel-figures strong:last-child {
+  justify-self: end;
 }
 
 .duel-own {
@@ -3327,6 +3328,7 @@ button.story-moment:focus-visible {
 
 .duel-caption {
   margin: 0;
+  text-align: center;
   font-size: 0.94rem;
 }
 

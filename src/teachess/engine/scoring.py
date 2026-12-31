@@ -28,6 +28,14 @@ _WIN_K = 0.00368208
 # accuracies for 31 real games (62 sides): mean error 5 points, validated leaving games out.
 _ACCURACY_K = 0.165
 
+# Average accuracy at each rating in rapid games on Chess.com: 64 + rating / 100
+# (https://www.chess.com/blog/hissha/accuracy-and-ratings-on-chess-com). That is 100 points of
+# rating for each one of accuracy, but between averages: a single game swings much more, so here
+# it counts half. That half is a judgement, not a fit: Chess.com's figure is not in its API.
+_EXPECTED_ACCURACY = 64.0
+_RATING_PER_POINT = 50.0
+GAME_RATING_MIN_MOVES = 10
+
 
 def white_cp(evaluation: PositionEval) -> int:
     """Clamped score in centipawns from White's point of view."""
@@ -68,6 +76,19 @@ def accuracy(losses: Iterable[float]) -> float | None:
     """Accuracy of a set of moves: the mean of each one's; None without moves."""
     values = [move_accuracy(loss) for loss in losses]
     return mean(values) if values else None
+
+
+def game_rating(game_accuracy: float | None, rating: int | None, moves: int) -> int | None:
+    """Rating a player's moves were worth in one game: a rough guide, not a measure.
+
+    Chess.com does not publish how it works out its own, only that it compares the moves with
+    what is expected at the player's rating. So does this one. None with too few moves.
+    """
+    if game_accuracy is None or rating is None or moves < GAME_RATING_MIN_MOVES:
+        return None
+    expected = _EXPECTED_ACCURACY + rating / 100
+    value = rating + _RATING_PER_POINT * (game_accuracy - expected)
+    return max(100, min(3200, 50 * round(value / 50)))
 
 
 def classify(loss: float) -> Classification:

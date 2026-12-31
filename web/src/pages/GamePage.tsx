@@ -9,7 +9,7 @@ import { BoardViews } from "../components/BoardViews";
 import { Alert, JobProgress, Loading } from "../components/common";
 import { GameDepth } from "../components/GameDepth";
 import { GameHeader, turningLabel } from "../components/GameHeader";
-import { BadgeCounts } from "../components/gameSummary";
+import { AccuracyDuel, BadgeCounts, GameRatings } from "../components/gameSummary";
 import { MoveStrip } from "../components/MoveStrip";
 import { Moves } from "../components/Moves";
 import {
@@ -353,12 +353,16 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
                 onSelect={goTo}
               />
             </section>
-            <BadgeCounts
-              moves={moves}
-              user={game.user_color}
-              current={current}
-              onSelect={(ply) => goTo(ply, true)}
-            />
+            <div className="game-verdicts">
+              <BadgeCounts
+                moves={moves}
+                user={game.user_color}
+                current={current}
+                onSelect={(ply) => goTo(ply, true)}
+              />
+              <AccuracyDuel game={game} />
+              <GameRatings game={game} />
+            </div>
           </>
         )}
 

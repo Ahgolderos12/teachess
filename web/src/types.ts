@@ -166,6 +166,8 @@ export interface GameMove {
 }
 
 export interface GameDetail extends GameRow {
+  /** Rating the play of each side was worth in this game; null without enough moves. */
+  game_ratings: { own: number | null; rival: number | null } | null;
   start_fen: string;
   start_eval: Evaluation | null;
   moves: GameMove[];

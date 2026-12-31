@@ -8,7 +8,6 @@ import type { GameDetail, GameInsights, GameMove, SideTime, TacticSeen } from ".
 import { RecordBar } from "./RecordBar";
 import { Loading } from "./common";
 import { GameStory } from "./GameHeader";
-import { AccuracyDuel } from "./gameSummary";
 import { MaterialBlock } from "./MaterialBlock";
 import { MiniBoard } from "./MiniBoard";
 import { Moves } from "./Moves";
@@ -89,9 +88,7 @@ function PhasesBlock({ game, phases }: { game: GameDetail; phases: GameInsights[
   );
   return (
     <section className="depth-block">
-      <h3>Precisión</h3>
-      <AccuracyDuel game={game} />
-      <h4>En cada fase</h4>
+      <h3>Precisión en cada fase</h3>
       <table className="phase-table">
         <thead className="sr-only">
           <tr>
