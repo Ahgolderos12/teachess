@@ -219,6 +219,8 @@ def test_game_detail(client: TestClient) -> None:
     game = ok(client.get("/api/games/1"))
     assert game["start_fen"].startswith("rnbqkbnr/pppppppp")
     assert game["moves"][0]["analysis"]["badge"] == "book"
+    assert game["moves"][0]["analysis"]["accuracy"] == 100.0
+    assert game["moves"][5]["analysis"]["accuracy"] < 5  # allows mate
     assert game["book"] == {
         "eco": "C20",
         "name": "King's Pawn Game: Wayward Queen Attack",

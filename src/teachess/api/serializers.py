@@ -13,7 +13,7 @@ from teachess.engine.created import tactics_to_draw
 from teachess.engine.explain import explain_analysis
 from teachess.engine.level import mistake_level
 from teachess.engine.models import MoveAnalysis, PositionEval
-from teachess.engine.scoring import win_percent
+from teachess.engine.scoring import game_rating, move_accuracy, win_percent
 from teachess.report.builder import (
     ERROR_CLASSES,
     PHASES,
@@ -133,10 +133,22 @@ def game_detail(
     first = by_ply.get(1)
     return {
         **row,
+        "game_ratings": _game_ratings(row, report),
         "start_fen": start_fen,
         "start_eval": _eval(first.eval_before) if first else None,
         "moves": moves,
         "book": _book(parsed, user_turn),
+    }
+
+
+def _game_ratings(row: dict[str, Any], report: GameReport | None) -> dict[str, int | None] | None:
+    """What each side's play was worth in this game."""
+    if report is None:
+        return None
+    own, theirs = len(report.user_moves), len(report.opponent_moves)
+    return {
+        "own": game_rating(report.accuracy, row["user_elo"], own),
+        "rival": game_rating(report.opponent_accuracy, row["opponent_elo"], theirs),
     }
 
 
@@ -169,6 +181,7 @@ def _move_analysis(
         "best_move_uci": m.eval_before.best_move,
         "engine_line": best_line_san(m, LINE_PLIES),
         "win_loss": round(m.win_loss, 1),
+        "accuracy": round(move_accuracy(m.win_loss), 1),
         "cp_loss": m.cp_loss,
         "classification": m.classification,
         "badge": analysis_badge(m, previous),

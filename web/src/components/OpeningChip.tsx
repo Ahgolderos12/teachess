@@ -41,7 +41,7 @@ export function OpeningChip({
         <strong>{openingName(name)}</strong>
         <span>
           {record && record.games > 1
-            ? `${winPct(record)} % ganadas en ${record.games} partidas`
+            ? `${winPct(record)}\u00a0% ganadas en ${record.games} partidas`
             : `Con ${COLOR_LABELS[color].toLowerCase()}`}
         </span>
       </span>

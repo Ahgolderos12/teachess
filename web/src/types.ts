@@ -167,6 +167,7 @@ export interface MoveAnalysis {
   best_move_uci: string | null;
   engine_line: string;
   win_loss: number;
+  accuracy: number; // of this move alone, 0-100
   cp_loss: number;
   classification: Classification;
   badge: Badge;
@@ -196,6 +197,8 @@ export interface GameMove {
 type ListOnly = "termination" | "full_moves" | "final_fen" | "moment" | "badges" | "slipped";
 
 export interface GameDetail extends Omit<GameRow, ListOnly> {
+  /** Rating the play of each side was worth in this game; null without enough moves. */
+  game_ratings: { own: number | null; rival: number | null } | null;
   start_fen: string;
   start_eval: Evaluation | null;
   moves: GameMove[];
@@ -337,6 +340,7 @@ export interface MoveEvaluation {
   eval_before: string;
   eval_after: string;
   win_loss_pct: number;
+  accuracy: number; // of this move alone, 0-100
   cp_loss: number;
   classification: Classification;
   badge: Badge;

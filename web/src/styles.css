@@ -260,7 +260,8 @@ code,
 }
 
 .on-game .main {
-  max-width: 1640px; /* board, verdicts and moves side by side */
+  max-width: 1780px; /* board, verdicts and moves side by side */
+  padding-top: 16px;
 }
 
 .footer {
@@ -2329,22 +2330,22 @@ textarea {
 .game-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
 }
 
 .game-header {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
 }
 
-.game-header h1,
-.game-header p {
-  margin: 0;
+.game-header .practice-link {
+  margin-left: auto;
 }
 
 .imported-actions {
+  flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -2376,7 +2377,8 @@ textarea {
   color: var(--text);
 }
 
-/* Wide: board, verdicts and moves in three columns. Narrower, the verdicts go under the board. */
+/* Wide: everything from the heading to the end of the board fits in the window, so the board is
+   as large as its height allows. Narrower, the verdicts go under the board. */
 .game-page {
   container: game / inline-size;
 }
@@ -2386,7 +2388,6 @@ textarea {
   grid-template:
     "board chart" auto
     "board moves" auto
-    "duel moves" auto
     "badges moves" 1fr / minmax(0, 1.5fr) minmax(300px, 1fr);
   gap: 20px 36px;
 }
@@ -2400,13 +2401,13 @@ textarea {
   grid-area: moves;
 }
 
-.game-layout > .duel {
-  grid-area: duel;
-}
-
-.game-layout > .badge-counts {
+.game-verdicts {
   grid-area: badges;
   align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
 }
 
 .game-chart {
@@ -2417,18 +2418,23 @@ textarea {
   min-width: 0;
 }
 
-.game-chart h2,
-.duel h2 {
+.game-chart h2 {
   margin: 0;
 }
 
-@container game (min-width: 1120px) {
+@container game (min-width: 1100px) {
   .game-layout {
+    /* What the window needs besides the board: heading, players, buttons and gaps. */
+    --around-board: 178px;
+    --board-width: clamp(420px, calc(100dvh - var(--around-board)), 46cqw);
     grid-template:
       "board chart moves" auto
-      "board duel moves" auto
-      "board badges moves" 1fr / minmax(0, 1.75fr) minmax(290px, 1fr) minmax(280px, 0.95fr);
-    gap: 16px 36px;
+      "board badges moves" 1fr / var(--board-width) minmax(280px, 1.1fr) minmax(250px, 1fr);
+    gap: 14px 32px;
+  }
+
+  .game-layout .board-column {
+    gap: 8px;
   }
 }
 
@@ -2560,6 +2566,23 @@ textarea {
   min-width: 3.2rem;
 }
 
+/* A small board in a narrow window: all the buttons still fit in one line. */
+@container (min-width: 1100px) and (max-width: 1300px) {
+  .game-page .board-controls {
+    gap: 0.25rem;
+  }
+
+  .game-page .board-controls .icon-button {
+    width: 1.8rem;
+    padding-inline: 0;
+  }
+
+  .game-page .board-controls .ply-indicator {
+    min-width: 2.6rem;
+    font-size: 0.8rem;
+  }
+}
+
 .win-chart {
   position: relative;
   height: 132px;
@@ -2593,6 +2616,39 @@ textarea {
 
 .win-chart-cursor {
   stroke: var(--text);
+}
+
+.win-chart-turn {
+  stroke: var(--highlight);
+  stroke-width: 4;
+}
+
+.win-chart-turning {
+  position: relative;
+  height: 24px;
+  margin-bottom: -8px; /* touching the chart */
+}
+
+.win-chart-turning button {
+  position: absolute;
+  height: 24px;
+  margin-left: -2px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px 6px 6px 0;
+  background: var(--highlight);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.win-chart-turning .win-chart-turning-left {
+  margin-left: 2px;
+  transform: translateX(-100%);
+  border-radius: 6px 6px 0 6px;
 }
 
 .win-chart-dot {
@@ -2654,18 +2710,88 @@ textarea {
   font-size: 0.9rem;
 }
 
-.move-strip-win {
-  margin-left: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  font-size: 1.25rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.move-figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
-.move-bad {
+.move-figures > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.rolling {
+  position: relative;
+  align-self: flex-start;
+  margin-left: -8px;
+  padding: 0 8px;
+  color: var(--text);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 38px; /* DIGIT_PX in RollingNumber.tsx */
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  transition: color 0.2s;
+}
+
+.rolling-figure {
+  position: relative;
+  display: flex;
+}
+
+/* No figure: a dash over the digits, which stay where they were to roll from there. */
+.rolling-figure[data-empty] {
+  color: transparent;
+}
+
+.rolling-figure[data-empty]::before {
+  content: "–";
+  position: absolute;
+  color: var(--text);
+}
+
+.rolling-digit {
+  width: 1ch;
+  height: 38px;
+  overflow: hidden;
+  transition: width 0.2s;
+}
+
+.rolling-digit[data-blank] {
+  width: 0;
+}
+
+.rolling-digit > span {
+  display: block;
+  transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.3, 1);
+}
+
+.rolling-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  animation: rolling-glow 1.3s ease-out both;
+}
+
+.rolling-up {
+  color: var(--rating-up);
+  --glow: #bfe6c9;
+}
+
+.rolling-down {
   color: var(--blunder);
+  --glow: #f8cdc6;
+}
+
+@keyframes rolling-glow {
+  0%,
+  50% {
+    background: var(--glow);
+  }
 }
 
 .moves-section {
@@ -3109,23 +3235,12 @@ textarea {
   }
 
   .game-layout {
-    grid-template: "board" auto "moves" auto "chart" auto "duel" auto "badges" auto / minmax(0, 1fr);
+    grid-template: "board" auto "moves" auto "chart" auto "badges" auto / minmax(0, 1fr);
     gap: 24px;
   }
 
-  .side-column .exercise-actions {
-    order: -1;
-    flex-wrap: nowrap;
-    gap: 8px;
-  }
-
-  .side-column .exercise-actions .button {
-    flex: 1;
-    padding: 0.5rem;
-  }
-
   .side-column .move-strip {
-    order: -2;
+    order: -1;
   }
 
   .move-strip p {
@@ -3243,6 +3358,31 @@ textarea {
   text-decoration: none;
 }
 
+.back-link-icon {
+  color: var(--text);
+  justify-content: center;
+  width: 32px;
+  height: 40px;
+  border-radius: 8px;
+}
+
+.back-link.back-link-icon svg {
+  height: 1.05em;
+  stroke-width: 2.4;
+}
+
+.back-link-icon:hover {
+  background: var(--surface-2);
+}
+
+/* In the margin, so the opening starts where the board does. */
+@container game (min-width: 1100px) {
+  .back-link-icon {
+    margin-left: -40px;
+    margin-right: -12px;
+  }
+}
+
 .back-link:hover {
   color: var(--text);
 }
@@ -3260,28 +3400,12 @@ textarea {
   stroke-linejoin: round;
 }
 
-.game-title {
-  align-self: stretch;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 24px;
-}
-
 .game-facts {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 28px;
-  margin-top: 8px;
-}
-
-.game-facts dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
+  gap: 8px 24px;
   margin: 0;
+  line-height: 1.3;
 }
 
 .game-facts dt {
@@ -3314,15 +3438,15 @@ textarea {
 
 .opening-anchor {
   position: relative;
-  display: inline-block;
+  display: inline-flex;
 }
 
 .opening-chip {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
-  padding: 6px 18px 6px 6px;
-  border-radius: 10px;
+  gap: 12px;
+  padding: 4px 16px 4px 4px;
+  border-radius: 8px;
   background: var(--rail);
   color: #fff;
   text-decoration: none;
@@ -3335,24 +3459,20 @@ a.opening-chip:hover {
 
 .opening-chip-board {
   flex: none;
-  width: 52px;
-  border-radius: 6px;
+  width: 42px;
+  border-radius: 5px;
   overflow: hidden;
 }
 
 .opening-chip-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.25;
-}
-
-.opening-chip-text strong {
-  font-size: 1.12rem;
+  line-height: 1.3;
 }
 
 .opening-chip-text span {
   color: var(--rail-text);
-  font-size: 0.88rem;
+  font-size: 0.85rem;
 }
 
 .opening-chip-arrow {
@@ -3390,6 +3510,7 @@ a.opening-chip:hover .opening-chip-arrow {
 }
 
 .story {
+  margin-bottom: 24px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
   border-radius: 12px;
@@ -3398,17 +3519,17 @@ a.opening-chip:hover .opening-chip-arrow {
 }
 
 .story-side {
-  padding: 16px 20px;
+  padding: 12px 18px;
 }
 
 .story-side h2 {
   margin: 0 0 4px;
-  font-size: 1rem;
+  font-size: 0.95rem;
 }
 
 .story-side p {
   margin: 0;
-  font-size: 0.98rem;
+  font-size: 0.92rem;
   text-wrap: pretty;
 }
 
@@ -3417,7 +3538,7 @@ a.opening-chip:hover .opening-chip-arrow {
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 16px 22px;
+  padding: 12px 20px;
   border: 0;
   background: var(--accent);
   color: #fff;
@@ -3446,7 +3567,7 @@ button.story-moment:focus-visible {
 }
 
 .story-moment-text strong {
-  font-size: 1.32rem;
+  font-size: 1.12rem;
   line-height: 1.2;
 }
 
@@ -3460,7 +3581,7 @@ button.story-moment:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  font-size: 0.88rem;
+  font-size: 0.82rem;
 }
 
 .story-win {
@@ -3468,7 +3589,7 @@ button.story-moment:focus-visible {
   align-items: center;
   gap: 8px;
   color: var(--highlight);
-  font-size: 1.9rem;
+  font-size: 1.5rem;
   font-weight: 800;
   line-height: 1.1;
   white-space: nowrap;
@@ -3476,15 +3597,6 @@ button.story-moment:focus-visible {
 
 .story-win svg {
   height: 0.45em;
-}
-
-.story-go {
-  margin-top: 6px;
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: var(--highlight);
-  color: var(--text);
-  font-weight: 700;
 }
 
 .clock {
@@ -3515,45 +3627,6 @@ button.story-moment:focus-visible {
   visibility: visible;
 }
 
-.game-chart h3 {
-  margin: 6px 0 0;
-  font-size: 1rem;
-}
-
-.critical-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.critical-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 0 12px 0 7px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.94rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.critical-chip:hover {
-  background: var(--surface-2);
-}
-
-.critical-chip-current {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
 .duel {
   display: flex;
   flex-direction: column;
@@ -3561,24 +3634,34 @@ button.story-moment:focus-visible {
 }
 
 .duel-figures {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
   gap: 12px;
-  font-weight: 600;
+}
+
+.duel-figures h2 {
+  margin: 0;
+  font-size: 1rem;
 }
 
 .duel-figures > span {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.duel-figures > span:last-child {
+  justify-self: end;
 }
 
 .duel-figures strong {
   padding: 2px 10px;
   border-radius: 6px;
-  font-size: 1.4rem;
+  font-size: 1.3rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3635,6 +3718,7 @@ button.story-moment:focus-visible {
 
 .duel-caption {
   margin: 0;
+  text-align: center;
   font-size: 0.94rem;
 }
 
@@ -3664,6 +3748,7 @@ button.story-moment:focus-visible {
 
 .badge-counts tbody th {
   padding: 0 8px;
+  line-height: 1.4;
   font-weight: 500;
   text-align: left;
 }
@@ -3674,7 +3759,7 @@ button.story-moment:focus-visible {
 
 .badge-count {
   width: 100%;
-  min-height: 30px;
+  min-height: 24px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -3715,7 +3800,7 @@ button.story-moment:focus-visible {
   gap: 36px 48px;
 }
 
-@container game (min-width: 1120px) {
+@container game (min-width: 1100px) {
   .depth-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3882,14 +3967,14 @@ button.story-moment:focus-visible {
   cursor: pointer;
 }
 
-.clock-chart svg {
+.clock-chart > svg {
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
 }
 
-.clock-chart path {
+.clock-chart > svg path {
   fill: none;
   stroke-width: 2;
 }
@@ -3900,6 +3985,50 @@ button.story-moment:focus-visible {
 
 .clock-line-rival {
   stroke: var(--rival);
+}
+
+.depth-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+}
+
+.material-chart {
+  position: relative;
+  height: 110px;
+  cursor: pointer;
+}
+
+.material-chart > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.material-own {
+  fill: var(--accent);
+}
+
+.material-rival {
+  fill: var(--rival);
+}
+
+.material-zero {
+  stroke: var(--muted);
+}
+
+.material-scale {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.material-scale-rival {
+  top: auto;
+  bottom: -2px;
 }
 
 .clock-chart-top {
@@ -3951,8 +4080,8 @@ button.story-moment:focus-visible {
 
 .tactic-list button {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) auto;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) 8.4rem;
+  gap: 8px;
   align-items: center;
   width: 100%;
   min-height: 40px;
@@ -3970,8 +4099,51 @@ button.story-moment:focus-visible {
   background: var(--surface-2);
 }
 
-.tactic-list button .muted {
-  text-align: right;
+.outcome-tag {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 4px;
+  border-radius: 999px;
+  background: var(--tone-soft);
+  color: var(--tone);
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.outcome-tag svg {
+  width: 18px;
+  height: 18px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--tone);
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.outcome-good {
+  --tone: #176b34;
+  --tone-soft: #dcf0e1;
+}
+
+.outcome-bad {
+  --tone: #b3301c;
+  --tone-soft: #fbe3de;
+}
+
+.outcome-luck {
+  --tone: #855c00;
+  --tone-soft: #fbeecb;
+}
+
+.outcome-plain {
+  --tone: #56625b;
+  --tone-soft: var(--surface-2);
 }
 
 .openings {
@@ -4182,7 +4354,6 @@ button.story-moment:focus-visible {
     padding: 12px 14px;
   }
 
-  .critical-chip,
   .badge-count,
   .opening-games a {
     width: 44px;
@@ -4201,9 +4372,6 @@ button.story-moment:focus-visible {
     align-items: flex-start;
   }
 
-  .game-facts {
-    gap: 12px 20px;
-  }
 }
 
 /* --- accounts of a published Teachess --- */

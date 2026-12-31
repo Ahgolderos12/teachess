@@ -110,6 +110,7 @@ export function judge(move: GameMove, result: MoveEvaluation, quick: boolean): G
       best_move_uci: result.best_move_uci,
       engine_line: result.best_reply_line,
       win_loss: result.win_loss_pct,
+      accuracy: result.accuracy,
       cp_loss: result.cp_loss,
       classification: result.classification,
       badge: result.badge,

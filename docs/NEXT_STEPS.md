@@ -17,6 +17,12 @@
 - [x] Opción «Ocultar sin analizar» en Partidas.
 - [ ] Comprobarlo con el historial real del usuario y publicar la versión web.
 
+## Análisis en una sola pantalla (2026-12-31)
+
+- [x] Notas del usuario en Notion y sus comentarios sobre la muestra, en `claude/project-thread-ekzmsm`. Decisiones en `CLAUDE.md`.
+- [x] Pidió subirlo el 2026-12-31. Se junta en `claude/project-thread-thdtvr` y se publica en la web.
+- [ ] Calibrar `scoring.game_rating` con la puntuación que le da Chess.com en algunas partidas.
+
 ## Partidas, Aperturas y carga instantánea (2026-12-30)
 
 - [x] Partidas y Aperturas rediseñadas, tablas ordenables, secciones cargadas de antemano y logo reducido. Decisiones en `CLAUDE.md`.
