@@ -24,7 +24,7 @@
 
 ## Metas, comparación y Ajustes (2027-01-01)
 
-- [x] «Tu semana» y «Tu meta» en Inicio, últimos 3 meses y sesiones en Progreso, Ajustes a dos columnas. Decisiones en `CLAUDE.md`. Versión web 17.
+- [x] «Tu semana» y «Tu meta» en Inicio, últimos 3 meses y sesiones en Progreso, Ajustes a dos columnas. Decisiones en `CLAUDE.md`. Versión web 18.
 - [ ] Que el usuario lo vea con sus partidas.
 
 ## Personalizar el aspecto (2027-01-01)
