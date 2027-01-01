@@ -12,6 +12,7 @@ import { FilterBar } from "../components/FilterBar";
 import { MoveBadge } from "../components/MoveBadge";
 import { Moves } from "../components/Moves";
 import { SortableTable } from "../components/SortableTable";
+import { PeriodComparison, Sessions } from "../components/Trends";
 import {
   COMPARE_PRESETS,
   describeFilter,
@@ -156,6 +157,8 @@ function StatsBody({ user }: { user: string }) {
   const everything = isEmptyFilter(filter) && !comparing;
   const findings = (everything && diagnosis.data?.findings) || []; // they look at the latest games, unfiltered
   const examples = findingExamples(findings);
+  // Filters such as the colour leave gaps inside the sessions; a time class does not.
+  const wholeGames = !comparing && filterQuery({ ...filter, time_class: undefined }) === "";
 
   return (
     <div className="progress-page">
@@ -246,6 +249,8 @@ function StatsBody({ user }: { user: string }) {
           )}
           <Figures stats={s} />
           {findings.length > 1 && <OtherFindings findings={findings.slice(1)} examples={examples.slice(1)} />}
+          {wholeGames && <PeriodComparison periods={s.periods} />}
+          {wholeGames && <Sessions sessions={s.sessions} />}
           <Evolution stats={s} />
           <Highlights stats={s} onFilter={onFilter} />
           <MonthlyBadges stats={s} filter={filter} onFilter={onFilter} />

@@ -59,6 +59,7 @@ def connect(path: Path | str) -> sqlite3.Connection:
 # --- games -----------------------------------------------------------------
 
 _PREFERENCES = "preferences"  # in ui_state
+_GOAL_FIELDS = ("time_class", "rating", "start", "set_at")
 
 _GAME_FIELDS = (
     "platform, external_id, username, user_color, white, black, result, "
@@ -192,6 +193,29 @@ def get_preferences(conn: sqlite3.Connection) -> Preferences:
 
 def set_preferences(conn: sqlite3.Connection, preferences: Preferences) -> None:
     set_ui_state(conn, _PREFERENCES, asdict(preferences))
+
+
+def get_goal(conn: sqlite3.Connection, username: str) -> dict[str, Any] | None:
+    """The rating the player wants to reach, and where they were when they chose it."""
+    stored = get_ui_state(conn, _goal_key(username))
+    return {name: stored[name] for name in _GOAL_FIELDS} if stored else None
+
+
+def set_goal(
+    conn: sqlite3.Connection, username: str, time_class: str, rating: int, start: int
+) -> None:
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    goal = dict(zip(_GOAL_FIELDS, (time_class, rating, start, now), strict=True))
+    set_ui_state(conn, _goal_key(username), goal)
+
+
+def delete_goal(conn: sqlite3.Connection, username: str) -> None:
+    with conn:
+        conn.execute("DELETE FROM ui_state WHERE key = ?", (_goal_key(username),))
+
+
+def _goal_key(username: str) -> str:
+    return f"goal:{username.casefold()}"
 
 
 def list_counted_games(

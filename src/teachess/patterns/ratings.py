@@ -3,7 +3,7 @@
 from collections.abc import Collection, Sequence
 
 from teachess.db.repository import StoredGame
-from teachess.patterns.facts import outcome_for, parse_time_control, time_class
+from teachess.patterns.facts import GameFacts, outcome_for, parse_time_control, time_class
 from teachess.report.builder import pgn_headers, ratings
 
 # Newest games downloaded per import by default. An import that brings this many new games
@@ -45,6 +45,13 @@ def rating_changes(games: Sequence[StoredGame], complete: Collection[str] = ()) 
             if stated is not None:
                 changes[stored.id] = stated
     return changes
+
+
+def rating_after(f: GameFacts) -> int | None:
+    """The player's rating once the game was over: Lichess writes the one before it."""
+    if f.user_elo is None or f.stored.game.platform == "chesscom":
+        return f.user_elo
+    return f.user_elo + (_stated_change(f.stored) or 0)
 
 
 def _possible_gaps(chronological: list[StoredGame]) -> set[int]:

@@ -524,6 +524,8 @@ export interface PlayerStats {
     blunders: number | null;
     mistakes: number | null;
   }[];
+  periods: Periods;
+  sessions: Sessions;
   worst_games: {
     game_id: number;
     played_at: string | null;
@@ -534,6 +536,52 @@ export interface PlayerStats {
     counts: ErrorCounts;
     accuracy: number | null;
     acpl: number | null;
+  }[];
+}
+
+/** The rating the player wants to reach. */
+export interface Goal {
+  time_class: TimeClass;
+  rating: number;
+  start: number; // the rating when it was chosen
+  set_at: string;
+}
+
+/** Some months of games. */
+export interface Period {
+  record: ResultRecord;
+  analysed: number;
+  rating: number | null; // at the end, in the time class compared
+  accuracy: number | null;
+  blunders_per_game: number | null;
+  serious_by_phase: Record<Phase, number | null>; // mistakes and blunders per 100 moves
+  conversion_pct: number | null;
+  winning_games: number;
+  time_losses_pct: number | null;
+  losses: number;
+}
+
+export interface Periods {
+  months: number;
+  time_class: TimeClass | null;
+  recent: Period;
+  previous: Period;
+}
+
+/** Games played one after another, in the last twelve months. */
+export interface Sessions {
+  months: number;
+  count: number;
+  avg_games: number | null;
+  longest: number;
+  by_position: KeyedRecord[]; // first game, second…
+  after_win: ResultRecord; // the game that follows a win, in the same session
+  after_loss: ResultRecord;
+  latest: {
+    started_at: string;
+    games: { game_id: number; outcome: Outcome; opponent: string }[];
+    rating_change: number | null;
+    accuracy: number | null;
   }[];
 }
 

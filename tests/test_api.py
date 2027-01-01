@@ -647,3 +647,16 @@ def test_casual_games_are_listed_but_may_not_count(config: ApiConfig, client: Te
         "daily_exercises": 5,
     }
     assert client.put("/api/preferences", json={"daily_exercises": 7}).status_code == 422
+
+
+def test_goal_is_kept_for_the_player(client: TestClient) -> None:
+    url = "/api/users/Alice/goal"
+    assert ok(client.get(url)) == {"goal": None}
+    chosen = {"time_class": "rapid", "rating": 1100, "start": 1053}
+    saved = ok(client.put(url, json=chosen))["goal"]
+    assert saved == {**chosen, "set_at": saved["set_at"]}
+    assert ok(client.get("/api/users/alice/goal")) == {"goal": saved}  # the same player
+    assert client.put(url, json={**chosen, "rating": 1053}).status_code == 400
+    assert client.put(url, json={**chosen, "rating": 9000}).status_code == 422
+    assert ok(client.delete(url)) == {"goal": None}
+    assert ok(client.get(url)) == {"goal": None}

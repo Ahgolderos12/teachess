@@ -125,8 +125,11 @@ export function setTheme(part: Part, id: string) {
   for (const listener of listeners) listener();
 }
 
-export function resetTheme() {
+/** Back to how Teachess comes. Returns how to undo it. */
+export function resetTheme(): () => void {
+  const before = PARTS.map((part) => [part, getTheme(part)] as const);
   for (const part of PARTS) setTheme(part, options(part)[0]!.id);
+  return () => before.forEach(([part, id]) => setTheme(part, id));
 }
 
 /** Paints the page with what was chosen. Call it before the first render. */

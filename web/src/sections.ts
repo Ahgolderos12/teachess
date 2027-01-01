@@ -13,6 +13,7 @@ const SECTIONS = {
   openings: (user: string) => () => api.openings(user),
   stats: (user: string) => () => api.stats(user, ""),
   diagnosis: (user: string) => () => api.diagnosis(user),
+  goal: (user: string) => () => api.goal(user),
   memory: (user: string) => () => api.memory(user),
 };
 type Section = keyof typeof SECTIONS;
