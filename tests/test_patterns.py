@@ -14,6 +14,7 @@ from teachess.patterns.diagnosis import (
     early_losses,
     failed_conversions,
     hasty_errors,
+    recent_games,
     time_trouble,
     weak_openings,
     weak_phase,
@@ -326,3 +327,18 @@ def test_game_filter() -> None:
     assert ids(last=2) == [4, 3] and ids(last=2, offset=2) == [2, 1]
     assert ids(outcome="win", last=1, offset=1) == [1]  # last/offset apply after the rest
     assert GameFilter().is_empty() and GameFilter(color="white").to_dict() == {"color": "white"}
+
+
+def test_recent_games_are_twenty_or_the_whole_last_week() -> None:
+    few = [build(i, played_at=f"2026-{10 - i // 5:02}-01T10") for i in range(1, 31)]
+    assert len(recent_games(few)) == 20
+    week = [build(i, played_at=f"2026-11-{20 - i // 10:02}T10") for i in range(1, 100)]
+    assert [f.game_id for f in recent_games(week)] == list(range(1, 70))  # 14 to 20 November
+    assert len(recent_games([build(i, played_at="2026-11-01T10") for i in range(1, 150)])) == 100
+    assert recent_games([]) == []
+
+
+def test_an_opening_left_long_ago_is_not_what_costs_most() -> None:
+    old = [build(i, opening="Modern-Defense", played_at="2025-01-01") for i in range(21, 31)]
+    new = [build(i, result="1-0", played_at="2026-11-01") for i in range(1, 21)]
+    assert "weak_openings" not in {f["kind"] for f in diagnose([*new, *old])["findings"]}

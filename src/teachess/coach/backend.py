@@ -38,7 +38,7 @@ from teachess.engine.models import QUICK_DEPTH, Engine, MoveAnalysis, PositionEv
 from teachess.engine.scoring import average_accuracy
 from teachess.memory.models import MAX_THOUGHT
 from teachess.memory.profile import SUPPOSITION_KINDS, player_memory
-from teachess.patterns.diagnosis import DEFAULT_WINDOW, diagnose
+from teachess.patterns.diagnosis import diagnose
 from teachess.patterns.facts import build_game_facts, load_facts
 from teachess.patterns.filters import GameFilter, filter_options
 from teachess.patterns.insights import game_insights
@@ -111,12 +111,12 @@ class CoachBackend:
             raise ToolInputError(f"No hay partidas de {username}. Jugadores: {', '.join(users)}.")
         return match
 
-    def diagnosis(self, username: str | None, window: int = DEFAULT_WINDOW) -> dict[str, Any]:
+    def diagnosis(self, username: str | None, window: int | None = None) -> dict[str, Any]:
         """Recurring patterns in the player's latest analysed games (no engine calls)."""
         user = self.resolve_user(username)
         with self.connection() as conn:
             facts = load_facts(conn, user)
-        return {"user": user, **diagnose(facts, max(5, min(window, 100)))}
+        return {"user": user, **diagnose(facts, window and max(5, min(window, 100)))}
 
     def today(self, username: str | None) -> dict[str, Any]:
         """Exercises from the player's own mistakes and a short summary (no engine calls)."""

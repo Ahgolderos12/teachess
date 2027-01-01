@@ -33,6 +33,12 @@ def scholar_facts(game_id: int = 1, color: str = "black", analysed: bool = True)
     return build_game_facts(stored, moves)
 
 
+def played_on(game_id: int, day: str) -> GameFacts:
+    facts = scholar_facts(game_id)
+    game = replace(facts.stored.game, played_at=f"{day}T10:00:00+00:00")
+    return replace(facts, stored=replace(facts.stored, game=game))
+
+
 def test_exercise_is_the_players_own_mistake() -> None:
     [exercise] = exercises([scholar_facts()], DAY, None)
     assert exercise["id"] == "1-6" and exercise["opponent"] == "Bob"
@@ -86,7 +92,7 @@ def test_failed_exercises_come_back_first_and_solved_ones_do_not() -> None:
 
 
 def test_reviews_may_be_older_than_the_window_of_new_exercises() -> None:
-    games = [scholar_facts(i) for i in range(1, 31)]  # 30 is the oldest
+    games = [played_on(i, f"2026-{12 - i // 10:02}-10") for i in range(1, 31)]  # 30 is the oldest
     attempts = [Attempt(30, 6, DAY - timedelta(days=10), False)]
     found = exercises(games, DAY, None, attempts)
     assert found[0]["game_id"] == 30

@@ -128,8 +128,8 @@ export const api = {
   gameExercises: (id: number) => request<GameExercises>(`/api/games/${id}/exercises`),
   stats: (user: string, query = "") =>
     request<PlayerStats>(`/api/users/${encodeURIComponent(user)}/stats${query ? `?${query}` : ""}`),
-  diagnosis: (user: string, window = 20) =>
-    request<Diagnosis>(`/api/users/${encodeURIComponent(user)}/diagnosis?window=${window}`),
+  diagnosis: (user: string) =>
+    request<Diagnosis>(`/api/users/${encodeURIComponent(user)}/diagnosis`),
   today: (user: string) => request<Today>(`/api/users/${encodeURIComponent(user)}/today`),
   memory: (user: string) => request<PlayerMemory>(`/api/users/${encodeURIComponent(user)}/memory`),
   saveThought: (gameId: number, ply: number, text: string) =>
