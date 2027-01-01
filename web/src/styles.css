@@ -2890,50 +2890,18 @@ textarea {
   display: none;
 }
 
-/* Every arrow is a band of colour between two dark lines; `board-edge` is the dark pass. */
-.board-arrows path {
-  stroke-linejoin: round;
-}
-
-.board-arrows :is(.board-line, .board-corners, .board-dots) {
-  fill: none;
-}
-
-.board-line {
-  stroke-width: 0.1;
-}
-
-.board-line.board-edge {
-  stroke-width: 0.2;
-}
-
-.board-arrows .board-head.board-edge {
-  fill: var(--accent-strong);
-  stroke-width: 0.1;
-}
-
 .board-corners {
-  stroke-width: 0.065;
+  fill: none;
+  stroke-width: 0.075;
   stroke-linecap: round;
-}
-
-.board-corners.board-edge {
-  stroke-width: 0.13;
+  stroke-linejoin: round;
 }
 
 /* From a pinned piece to the one behind it. */
 .board-dots {
-  stroke-width: 0.11;
+  stroke-width: 0.13;
   stroke-linecap: round;
   stroke-dasharray: 0.001 0.24;
-}
-
-.board-dots.board-edge {
-  stroke-width: 0.19;
-}
-
-.board-edge {
-  stroke: var(--accent-strong);
 }
 
 /* Which tactic it is: a fork, a pin, a threat of mate... */
