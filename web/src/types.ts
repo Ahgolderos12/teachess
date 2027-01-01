@@ -15,6 +15,8 @@ export type Badge =
   | "mistake"
   | "miss"
   | "blunder";
+/** The ones counted per game and per month (NOTABLE_BADGES in src/teachess/patterns/cards.py). */
+export type NotableBadge = "brilliant" | "great" | "mistake" | "miss" | "blunder";
 export type ErrorClass = Exclude<Classification, "ok">;
 export type Phase = "opening" | "middlegame" | "endgame";
 export type Color = "white" | "black";
@@ -488,7 +490,13 @@ export interface PlayerStats {
     save_pct: number | null;
   };
   duration: Record<Outcome, number | null>;
-  monthly: (ResultRecord & { month: string; accuracy: number | null; acpl: number | null })[];
+  monthly: (ResultRecord & {
+    month: string;
+    accuracy: number | null;
+    acpl: number | null;
+    badge_games: number; // analysed games the badges come from
+    badges: Record<NotableBadge, number>;
+  })[];
   timeline: {
     game_id: number;
     played_at: string | null;

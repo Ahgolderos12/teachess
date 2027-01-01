@@ -2,8 +2,9 @@
 
 import hashlib
 import sqlite3
+import threading
 import time
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from teachess.report.builder import build_game_report
 # After an update every row has to be made again. The newest ones first; when this time is over,
 # the others are shown as they were until the next request.
 REFRESH_SECONDS = 1.0
+_rows_lock = threading.Lock()
 
 
 @lru_cache(maxsize=1)
@@ -46,13 +48,35 @@ def load_games_list(
 ) -> dict[str, Any]:
     """Newest first. The average only makes sense for one player with enough games."""
     stored = repo.list_games(conn, username=user)
-    versions = repo.list_analysis_versions(conn)
     changes = rating_changes(stored, complete)
+    rows = [
+        row | {"rating_change": changes.get(game.id)}
+        for game, row in zip(stored[:limit], _load_rows(conn, stored[:limit]), strict=True)
+    ]
+    return {"games": rows, "average_accuracy": _average(conn, stored)}
+
+
+def load_badges(conn: sqlite3.Connection, user: str) -> dict[int, dict[str, int]]:
+    """The player's notable badges in each analysed game, by game id."""
+    games = [g for g in repo.list_games(conn, username=user) if g.analyzed_depth is not None]
+    return {
+        game.id: row["badges"] for game, row in zip(games, _load_rows(conn, games), strict=True)
+    }
+
+
+def _load_rows(conn: sqlite3.Connection, games: Sequence[StoredGame]) -> list[dict[str, Any]]:
+    """The row of each game, made only if it is new or has changed."""
+    with _rows_lock:  # several pages ask at once: the first one does the work
+        return _refresh_rows(conn, games)
+
+
+def _refresh_rows(conn: sqlite3.Connection, games: Sequence[StoredGame]) -> list[dict[str, Any]]:
+    versions = repo.list_analysis_versions(conn)
     known = repo.get_game_cards(conn)
     started = time.monotonic()
     rows: list[dict[str, Any]] = []
     made: list[tuple[int, str, dict[str, Any]]] = []
-    for game in stored[:limit]:
+    for game in games:
         data = _data_stamp(game, versions.get(game.id, 0))
         stamp = f"{data}:{_code_stamp()}"
         old_stamp, row = known.get(game.id, ("", {}))
@@ -62,10 +86,10 @@ def load_games_list(
         if old_stamp != stamp and not (late and usable):
             row = _row(conn, game)
             made.append((game.id, stamp, row))
-        rows.append(row | {"rating_change": changes.get(game.id)})
+        rows.append(row)
     if made:
         repo.put_game_cards(conn, made)
-    return {"games": rows, "average_accuracy": _average(conn, stored)}
+    return rows
 
 
 def _row(conn: sqlite3.Connection, game: StoredGame) -> dict[str, Any]:

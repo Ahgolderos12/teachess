@@ -68,6 +68,8 @@ def test_the_list_only_rebuilds_the_games_analysed_again(monkeypatch: Any, tmp_p
         repo.save_move_analysis(conn, first, MOVES, 12)
         [again] = [g for g in load_games_list(conn, None, 10)["games"] if g["id"] == first]
         assert again["moment"]["ply"] == 6 and built[2:] == [first]
+        badges = games_list.load_badges(conn, again["username"])
+        assert badges == {first: again["badges"]} and built[2:] == [first]  # nothing made again
 
 
 def test_after_an_update_the_oldest_rows_wait_their_turn(monkeypatch: Any, tmp_path: Any) -> None:
