@@ -11,6 +11,11 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Insignias en Progreso (2027-01-01)
+
+- [x] «Tus insignias de cada mes» en Progreso. Decisiones en `CLAUDE.md`.
+- [ ] Que el usuario la vea con sus partidas y publicar la versión web.
+
 ## Parecerse al análisis de Chess.com (2027-01-01)
 
 - [x] Límites de error de Chess.com, «Genial» al castigar un error, precisión y ELO de la partida ajustados con datos reales. Decisiones en `CLAUDE.md`.
@@ -76,7 +81,7 @@ Cuatro hilos, cada uno con su rama y su PR. La lista viva está en la página «
 2. **Analizador** (`engine/`): más motivos (clavadas, descubiertas, peones débiles, cambios malos) y datos para dibujarlos en el tablero, como en Chessigma; libro de aperturas con la jugada en que se sale; doble comprobación de las jugadas dudosas; errores al nivel del jugador.
    **[Hecho el 2026-12-30, en la PR #6]**: ver «Analizador» abajo.
 3. **Teacher**: presente desde Hoy, con icono propio y minimizable a un botón en todas las pantallas; integrado por API para cualquiera que abra la web (sustituye a la terminal); «¿Qué estabas pensando?» con memoria.
-4. **Nube y amigos**: publicar la web, una cuenta por persona con los datos separados, y un botón de opiniones.
+4. **Nube y amigos**: publicar la web, y una cuenta por persona con los datos separados.
 
 El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos archivos), y abrir el Teacher a los amigos necesita antes las cuentas del hilo 4 para limitar el gasto. Por decidir: cómo se paga la IA y dónde se publica.
 
@@ -102,7 +107,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [ ] Publicar la descarga (etiqueta `v…`), con el visto bueno del usuario. Después: avisar dentro del programa cuando haya versión nueva.
 - [x] Cuentas con contraseña, invitaciones y datos separados (decisiones en `CLAUDE.md`).
 - [ ] Si se retoma Oracle, publicarlo allí, con el visto bueno del usuario: servidor, dominio con https, Stockfish para ARM, copias de seguridad automáticas y `TEACHESS_WORKERS=2`.
-- [x] Botón de opiniones (2027-01-01, decisiones en `CLAUDE.md`). Falta que el usuario lo vea.
+- Botón de opiniones: descartado por el usuario (2027-01-01).
 - [ ] Teacher con IA para los amigos: programado con OpenRouter en el instalador, cada uno con su cuenta gratuita (decisiones en `CLAUDE.md`). Probado con una cuenta real: responde en 5-7 s, pero mete algún dato falso; sirve de respaldo. El usuario también la quiere para él: selector en la página Teacher.
 
 ## Analizador (hilo 2)

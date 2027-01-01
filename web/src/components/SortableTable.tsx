@@ -4,6 +4,7 @@ import { type Direction, sortRows, type Value } from "../sorting";
 
 export interface Column<T> {
   label: string;
+  icon?: ReactNode; // shown instead of the label, if it is enough on its own
   title?: string;
   value: (row: T) => Value; // what it is sorted by
   cell?: (row: T) => ReactNode; // what it shows, if not the value
@@ -46,7 +47,7 @@ export function SortableTable<T>({
                   aria-sort={direction ? (direction === "asc" ? "ascending" : "descending") : undefined}
                 >
                   <button type="button" className="sort-button" onClick={() => click(index)}>
-                    {column.label}
+                    {column.icon ?? column.label}
                     <svg viewBox="0 0 10 14" width="8" height="12" aria-hidden="true">
                       <path className={direction === "asc" ? "sort-on" : ""} d="M5 0 9.5 5.5h-9z" />
                       <path className={direction === "desc" ? "sort-on" : ""} d="M5 14 .5 8.5h9z" />

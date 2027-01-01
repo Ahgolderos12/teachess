@@ -3,7 +3,6 @@ import { Navigate, NavLink, Route, Routes, useLocation, useParams } from "react-
 
 import { useAuth } from "./auth";
 import { Alert } from "./components/common";
-import { FeedbackButton } from "./components/FeedbackButton";
 import { NavIcon } from "./components/NavIcon";
 import { SyncIndicator } from "./components/SyncIndicator";
 import { CrownIcon } from "./components/TeacherIcon";
@@ -94,10 +93,6 @@ export function App() {
             </NavLink>
           )}
         </nav>
-        {/* Not on the owner's own computer. */}
-        {(IN_BROWSER || status?.updates || status?.published) && (
-          <FeedbackButton version={status?.version} hint={hint("Enviar opinión")} />
-        )}
         <button
           type="button"
           className="rail-toggle"

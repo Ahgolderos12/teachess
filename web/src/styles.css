@@ -187,48 +187,6 @@ code,
   background: rgba(255, 255, 255, 0.1);
 }
 
-.rail-feedback ~ .rail-toggle {
-  margin-top: -24px; /* the two go together */
-}
-
-.feedback {
-  width: min(100% - 32px, 480px);
-  padding: 0; /* a click outside the body closes it */
-  border: 0;
-  border-radius: 12px;
-  color: var(--text);
-}
-
-.feedback::backdrop {
-  background: rgba(15, 47, 40, 0.55);
-}
-
-.feedback-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 24px;
-}
-
-.feedback-body > * {
-  margin: 0;
-}
-
-.feedback-body > p:empty {
-  display: none;
-}
-
-.feedback textarea {
-  font-family: inherit;
-  font-size: 1rem; /* smaller, and an iPhone zooms in */
-}
-
-.feedback-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 /* On a phone the menu is the bar at the bottom: nothing to minimise. */
 @media (min-width: 901px) {
   .rail-collapsed {
@@ -784,12 +742,12 @@ textarea {
   cursor: pointer;
 }
 
-.sort-button path {
+.sort-button svg:not(.move-badge) path {
   fill: currentColor;
   opacity: 0.3;
 }
 
-.sort-button path.sort-on {
+.sort-button svg:not(.move-badge) path.sort-on {
   opacity: 1;
 }
 
@@ -3366,21 +3324,7 @@ textarea {
     height: 20px;
   }
 
-  .rail-toggle:not(.rail-feedback) {
-    display: none;
-  }
-
-  /* Only its icon, at the end of the header. */
-  .rail-feedback {
-    order: 1;
-    flex: none;
-    width: 44px;
-    margin: 0 -10px 0 -12px;
-    padding: 0;
-    justify-content: center;
-  }
-
-  .rail-feedback .nav-text {
+  .rail-toggle {
     display: none;
   }
 
@@ -3479,8 +3423,6 @@ textarea {
   .sync {
     margin: 0;
     padding: 0;
-    gap: 0;
-    font-size: 0.8rem;
   }
 
   .grid-2 {
@@ -5159,6 +5101,43 @@ button.story-moment:focus-visible {
 
 .progress-panels p {
   margin: 2px 0 14px;
+}
+
+.badge-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.monthly-badges .table :is(th, td):not(:first-child) {
+  text-align: center;
+}
+
+.monthly-badges td strong {
+  font-size: 1.15rem;
+}
+
+.monthly-badges small {
+  display: block;
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .monthly-badges .table :is(th, td) {
+    padding-inline: 0.3rem;
+  }
+
+  .monthly-badges .table :is(th, td):first-child {
+    padding-left: 0.7rem;
+    white-space: normal;
+  }
+
+  .monthly-badges .sort-button > svg:last-child {
+    display: none; /* no room for the arrows; the badge itself sorts */
+  }
 }
 
 .progress-panels .link-button {

@@ -24,7 +24,7 @@ from teachess.api.coach_sessions import (
     SessionBusyError,
     SessionNotFoundError,
 )
-from teachess.api.games_list import load_games_list
+from teachess.api.games_list import load_badges, load_games_list
 from teachess.api.history import History
 from teachess.api.jobs import JobError, JobManager, Progress
 from teachess.api.refine import Processor, Refiner, Work
@@ -529,7 +529,10 @@ def create_app(config: ApiConfig) -> FastAPI:
     @app.get("/api/users/{username}/stats")
     def user_stats(username: str, games: Annotated[StatsFilter, Query()]) -> dict[str, Any]:
         try:
-            return backend.stats(username, GameFilter(**games.model_dump()))
+            user = backend.resolve_user(username)
+            with backend.connection() as conn:
+                badges = load_badges(conn, user)
+            return backend.stats(user, GameFilter(**games.model_dump()), badges)
         except ToolInputError as exc:
             raise HTTPException(404, str(exc)) from None
 
