@@ -7,6 +7,7 @@ import { refreshCached } from "../cache";
 import { Alert, Loading } from "../components/common";
 import { DataCopy } from "../components/DataCopy";
 import { PlayersForm } from "../components/PlayersForm";
+import { ThemeSettings } from "../components/ThemeSettings";
 import { formatNumber } from "../format";
 import { IN_BROWSER } from "../local/client";
 import { type Pref, setPref, usePref } from "../prefs";
@@ -47,6 +48,9 @@ export function SettingsPage() {
     <section className="narrow settings">
       <h1>Ajustes</h1>
       {failed && <Alert kind="error">No se ha podido guardar el cambio. Prueba otra vez.</Alert>}
+
+      <h2>Aspecto</h2>
+      <ThemeSettings />
 
       <h2>Partidas</h2>
       <div className="card settings-group">

@@ -11,6 +11,11 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Personalizar el aspecto (2027-01-01)
+
+- [x] Fondo, tablero, piezas y flechas a elegir en Ajustes, y fondo de entrada que no es blanco. Decisiones en `CLAUDE.md`.
+- [ ] Que el usuario lo vea, publicar la versión web y decidir si quiere también un tema oscuro.
+
 ## Inicio con el perfil del jugador (2027-01-01)
 
 - [x] Hecho y probado en Chromium, ordenador y tamaño móvil, con partidas inventadas. Decisiones en `CLAUDE.md`.

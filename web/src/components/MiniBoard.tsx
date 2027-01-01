@@ -25,11 +25,11 @@ export function MiniBoard({
       viewBox="0 0 360 360"
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
-      <rect width="360" height="360" fill="#eef1dd" />
+      <rect width="360" height="360" fill="var(--board-light)" />
       {Array.from({ length: 64 }, (_, i) => [i % 8, Math.floor(i / 8)] as const)
         .filter(([x, y]) => (x + y) % 2 === 1)
         .map(([x, y]) => (
-          <rect key={`${x}${y}`} x={x * 45} y={y * 45} width="45" height="45" fill="#6f9c7c" />
+          <rect key={`${x}${y}`} x={x * 45} y={y * 45} width="45" height="45" fill="var(--board-dark)" />
         ))}
       {tinted.map((square) => (
         <rect

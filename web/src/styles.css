@@ -1,20 +1,15 @@
 :root {
-  --bg: #ffffff;
-  --surface: #ffffff;
-  --surface-2: #eaf1e6;
+  /* theme.ts sets the page's tone, the board, the pieces and the arrows. */
   --text: #17201c;
-  --muted: #56615b;
-  --border: #d6ddd5;
   --accent: #155443;
   --accent-strong: #0f2f28;
-  --accent-soft: #e0ecdf;
   --rail: #0f2f28;
   --rail-text: #e3efe5;
   --highlight: #fccb43;
   --rival: #97a59d; /* the other side in every comparison */
-  --inaccuracy: #7d5f00;
+  --inaccuracy: #6e5300;
   --inaccuracy-soft: #fbf1cf;
-  --mistake: #a84a0c;
+  --mistake: #9a430a;
   --mistake-soft: #fde5d3;
   --blunder: #c8371e;
   --blunder-soft: #fbe0da;
@@ -35,7 +30,7 @@
 html,
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--bg, #edf2e7); /* until the theme arrives */
   color: var(--text);
   font-family: var(--font);
   font-size: 16px;
@@ -940,6 +935,136 @@ textarea {
 
 .switch:checked::before {
   translate: 20px 0;
+}
+
+.theme-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: 24px 28px;
+}
+
+.theme-sample {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  display: grid;
+  gap: 12px;
+}
+
+.theme-sample p {
+  margin: 0;
+}
+
+.theme-choices {
+  display: grid;
+  gap: 20px;
+}
+
+.theme-part {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 64px));
+  gap: 8px 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.theme-part legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.theme-option {
+  position: relative; /* keeps its hidden input in place */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.theme-swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 44px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.theme-swatch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(23, 32, 28, 0.2);
+  border-radius: inherit;
+}
+
+.theme-option input:checked + .theme-swatch {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-option input:focus-visible + .theme-swatch {
+  outline: 3px solid var(--highlight);
+  outline-offset: 2px;
+}
+
+.theme-option input:checked ~ .small {
+  font-weight: 700;
+}
+
+/* A page in small: its background with a card on it. */
+.theme-page {
+  width: 100%;
+  height: 100%;
+  border: 10px solid var(--bg);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.theme-board {
+  width: 100%;
+  height: 100%;
+  background: repeating-conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%) 0 0 / 26px 22px;
+}
+
+.theme-pieces {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--board-dark) 50%, var(--board-light) 0);
+}
+
+.theme-pieces > svg {
+  width: 50%;
+}
+
+.theme-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+@media (max-width: 620px) {
+  .theme-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .theme-sample {
+    position: static;
+    grid-template-columns: 150px minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .theme-sample .board-frame {
+    grid-row: span 2;
+  }
 }
 
 /* --- today ------------------------------------------------------------------------------- */
@@ -2063,7 +2188,7 @@ textarea {
 }
 
 .form-game-pointed {
-  background: #d3e2d0;
+  background: color-mix(in srgb, var(--surface-2) 90%, var(--accent));
 }
 
 .form-plot {
@@ -2257,7 +2382,7 @@ textarea {
 .facts > .fact-speed {
   padding: 1px 8px 1px 6px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--surface);
   color: var(--accent);
   font-weight: 600;
 }
@@ -3509,7 +3634,7 @@ textarea {
 
 @media (max-width: 900px) and (prefers-reduced-transparency: reduce) {
   .nav {
-    background: #fff;
+    background: var(--surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -4712,7 +4837,7 @@ button.story-moment:focus-visible {
 
 .form-chart .phase-bar-track,
 .progress-panels .phase-bar-track {
-  background: #fff;
+  background: var(--surface);
 }
 
 .day-done {
@@ -4870,7 +4995,7 @@ button.story-moment:focus-visible {
 }
 
 .class-chat .teacher-says {
-  background: #fff;
+  background: var(--surface);
 }
 
 .class-chat > :not(header, .class-chat-body) {
@@ -4879,7 +5004,7 @@ button.story-moment:focus-visible {
 
 .class-chat textarea {
   min-width: 0;
-  background: #fff;
+  background: var(--surface);
 }
 
 @container today (min-width: 900px) {
@@ -5715,7 +5840,7 @@ button.story-moment:focus-visible {
 }
 
 .latest li a:hover {
-  background: #d3e2d0;
+  background: color-mix(in srgb, var(--surface-2) 90%, var(--accent));
 }
 
 .latest .mini-board {
@@ -5782,7 +5907,7 @@ button.story-moment:focus-visible {
 }
 
 .activity-0 {
-  background-color: #fff;
+  background-color: var(--surface);
 }
 
 .activity-1 {
