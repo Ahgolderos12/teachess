@@ -5,12 +5,13 @@ conversion figures come from the stored Stockfish analysis.
 """
 
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from statistics import mean
 from typing import Any
 
 from teachess.engine.models import Classification
 from teachess.engine.scoring import accuracy, played_loss
+from teachess.patterns.cards import NOTABLE_BADGES
 from teachess.patterns.diagnosis import (
     EARLY_MOVE,
     SERIOUS,
@@ -43,7 +44,11 @@ DECISIVE_BUCKETS = ((1, "1-10"), (11, "11-20"), (21, "21-30"), (31, "31-40"), (4
 MAX_OPENINGS = 25
 
 
-def player_stats(facts: list[GameFacts]) -> dict[str, Any]:
+# Notable badges of each game, by game id (see patterns/cards.py).
+GameBadges = Mapping[int, Mapping[str, int]]
+
+
+def player_stats(facts: list[GameFacts], badges: GameBadges | None = None) -> dict[str, Any]:
     """All statistics for one player's games (facts newest first)."""
     finished = [f for f in facts if f.outcome is not None]
     analysed = [f for f in finished if f.analysed]
@@ -84,7 +89,7 @@ def player_stats(facts: list[GameFacts]) -> dict[str, Any]:
             outcome: _avg(f.full_moves for f in finished if f.outcome == outcome)
             for outcome in ("win", "draw", "loss")
         },
-        "monthly": _monthly(finished),
+        "monthly": _monthly(finished, badges or {}),
         "timeline": [_timeline_point(f) for f in reversed(finished)],
         "worst_games": _worst_games(analysed),
     }
@@ -314,7 +319,7 @@ def _conversion(analysed: list[GameFacts]) -> dict[str, Any]:
     }
 
 
-def _monthly(games: list[GameFacts]) -> list[dict[str, Any]]:
+def _monthly(games: list[GameFacts], badges: GameBadges) -> list[dict[str, Any]]:
     groups: dict[str, list[GameFacts]] = {}
     for f in games:
         if f.stored.game.played_at:
@@ -325,9 +330,17 @@ def _monthly(games: list[GameFacts]) -> list[dict[str, Any]]:
             **record(group),
             "accuracy": _avg(game_accuracy(f) for f in group if f.analysed),
             "acpl": _avg(game_acpl(f) for f in group if f.analysed),
+            **_badge_counts([badges[f.game_id] for f in group if f.game_id in badges]),
         }
         for month, group in sorted(groups.items())
     ]
+
+
+def _badge_counts(games: list[Mapping[str, int]]) -> dict[str, Any]:
+    return {
+        "badge_games": len(games),
+        "badges": {badge: sum(g.get(badge, 0) for g in games) for badge in NOTABLE_BADGES},
+    }
 
 
 def _timeline_point(f: GameFacts) -> dict[str, Any]:

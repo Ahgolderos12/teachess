@@ -334,6 +334,8 @@ def test_user_stats_and_diagnosis(client: TestClient) -> None:
     assert stats["terminations"]["loss"] == {"checkmate": 1}
     assert stats["openings"][0]["opening"] == "Scholar's Mate"
     assert [p["game_id"] for p in stats["timeline"]] == [1]
+    [month] = stats["monthly"]
+    assert month["badge_games"] == 1 and month["badges"]["blunder"] == 1
     diagnosis = ok(client.get("/api/users/alice/diagnosis?window=10"))
     assert diagnosis["window"]["games"] == 1 and diagnosis["notes"]
     assert client.get("/api/users/nobody/stats").status_code == 404

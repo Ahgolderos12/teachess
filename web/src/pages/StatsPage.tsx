@@ -2,11 +2,13 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
+import { BADGES } from "../badges";
 import { BarList, LabelBars, LineChart, ResultBar, ResultLegend, StatTile } from "../components/charts";
 import { BadgedBoard } from "../components/BadgedBoard";
 import { Alert, ErrorCountBadges, Loading, ResultBadge } from "../components/common";
 import { CompareView } from "../components/CompareView";
 import { FilterBar } from "../components/FilterBar";
+import { MoveBadge } from "../components/MoveBadge";
 import { Moves } from "../components/Moves";
 import { SortableTable } from "../components/SortableTable";
 import {
@@ -38,7 +40,7 @@ import { type Change, type Example, findingExamples, findingText, recentChange }
 import { useSection } from "../sections";
 import { useStatus } from "../status";
 import { useSyncFinished } from "../sync";
-import type { ErrorCounts, Finding, Outcome, PlayerStats } from "../types";
+import type { ErrorCounts, Finding, NotableBadge, Outcome, PlayerStats } from "../types";
 
 /** Called by a chart row to filter the page by it (clicking the active row clears it). */
 type OnFilter = (patch: Partial<StatsFilter>) => void;
@@ -245,6 +247,7 @@ function StatsBody({ user }: { user: string }) {
           {findings.length > 1 && <OtherFindings findings={findings.slice(1)} examples={examples.slice(1)} />}
           <Evolution stats={s} />
           <Highlights stats={s} onFilter={onFilter} />
+          <MonthlyBadges stats={s} filter={filter} onFilter={onFilter} />
           <details className="all-data">
             <summary>Ver todos los datos</summary>
             <Summary stats={s} />
@@ -920,6 +923,84 @@ function monthEnd(month: string): string {
   return `${month}-${String(last).padStart(2, "0")}`;
 }
 
+const monthName = (month: string) =>
+  new Date(`${month}-01T00:00:00`).toLocaleDateString("es-ES", { month: "long", year: "numeric" });
+
+/** A row that filters the page by its month; clicking it again clears the filter. */
+function monthRow(month: string, filter: StatsFilter, onFilter: OnFilter) {
+  const range = { since: `${month}-01`, until: monthEnd(month) };
+  const chosen = filter.since === range.since && filter.until === range.until;
+  return {
+    className: `clickable ${chosen ? "row-selected" : ""}`,
+    title: "Filtrar por este mes",
+    onClick: () => onFilter(chosen ? { since: undefined, until: undefined } : range),
+  };
+}
+
+const MONTHLY_BADGES: NotableBadge[] = ["brilliant", "great", "miss", "mistake", "blunder"];
+const RECENT_MONTHS = 6;
+const perGame = (average: number) => formatNumber(average, average < 0.1 ? 2 : 1); // one in 30 games is not 0
+
+/** How many notable moves the player made each month. Months differ in games, so the average goes below. */
+function MonthlyBadges({ stats, filter, onFilter }: SectionProps) {
+  const [all, setAll] = useState(false);
+  const months = stats.monthly.filter((m) => m.badge_games > 0).reverse();
+  if (!months.length) return null;
+  return (
+    <section>
+      <h2 className="progress-title">Tus insignias de cada mes</h2>
+      <ul className="badge-legend muted">
+        {MONTHLY_BADGES.map((badge) => (
+          <li key={badge} title={BADGES[badge].meaning}>
+            <MoveBadge badge={badge} /> {BADGES[badge].label}
+          </li>
+        ))}
+      </ul>
+      <div className="monthly-badges">
+        <SortableTable
+          rows={all ? months : months.slice(0, RECENT_MONTHS)}
+          rowKey={(m) => m.month}
+          rowProps={(m) => monthRow(m.month, filter, onFilter)}
+          columns={[
+            {
+              label: "Mes",
+              value: (m) => m.month,
+              cell: (m) => (
+                <>
+                  {monthName(m.month)}
+                  <small>
+                    {m.badge_games} {m.badge_games === 1 ? "partida" : "partidas"}
+                  </small>
+                </>
+              ),
+            },
+            ...MONTHLY_BADGES.map((badge) => ({
+              label: BADGES[badge].label,
+              icon: <MoveBadge badge={badge} size={22} />,
+              title: `${BADGES[badge].label}: se ordena por la media por partida`,
+              value: (m: PlayerStats["monthly"][number]) => m.badges[badge] / m.badge_games,
+              cell: (m: PlayerStats["monthly"][number]) => (
+                <>
+                  <strong>{m.badges[badge]}</strong>
+                  <small>{perGame(m.badges[badge] / m.badge_games)}</small>
+                </>
+              ),
+            })),
+          ]}
+        />
+      </div>
+      <p className="muted small">
+        Arriba, cuántas hiciste en tus partidas analizadas; debajo, la media por partida.
+      </p>
+      {months.length > RECENT_MONTHS && (
+        <button type="button" className="button button-small button-secondary" onClick={() => setAll(!all)}>
+          {all ? "Ver solo los últimos meses" : `Ver los ${months.length} meses`}
+        </button>
+      )}
+    </section>
+  );
+}
+
 function Monthly({ stats, filter, onFilter }: SectionProps) {
   if (stats.monthly.length < 2) return null;
   return (
@@ -928,25 +1009,12 @@ function Monthly({ stats, filter, onFilter }: SectionProps) {
       <SortableTable
         rows={[...stats.monthly].reverse()}
         rowKey={(m) => m.month}
-        rowProps={(m) => {
-          const chosen = filter.since === `${m.month}-01` && filter.until === monthEnd(m.month);
-          return {
-            className: `clickable ${chosen ? "row-selected" : ""}`,
-            title: "Filtrar por este mes",
-            onClick: () =>
-              onFilter(
-                chosen
-                  ? { since: undefined, until: undefined }
-                  : { since: `${m.month}-01`, until: monthEnd(m.month) },
-              ),
-          };
-        }}
+        rowProps={(m) => monthRow(m.month, filter, onFilter)}
         columns={[
           {
             label: "Mes",
             value: (m) => m.month,
-            cell: (m) =>
-              new Date(`${m.month}-01T00:00:00`).toLocaleDateString("es-ES", { month: "long", year: "numeric" }),
+            cell: (m) => monthName(m.month),
           },
           {
             label: "Resultados",

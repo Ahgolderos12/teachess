@@ -16,6 +16,11 @@
 - [x] Hecho y probado en Chromium con tamaño de iPhone y de Android. Decisiones en `CLAUDE.md`.
 - [ ] Publicarlo y probar la instalación en un iPhone y un Android de verdad.
 
+## Insignias en Progreso (2027-01-01)
+
+- [x] «Tus insignias de cada mes» en Progreso. Decisiones en `CLAUDE.md`.
+- [ ] Que el usuario la vea con sus partidas y publicar la versión web.
+
 ## Parecerse al análisis de Chess.com (2027-01-01)
 
 - [x] Límites de error de Chess.com, «Genial» al castigar un error, precisión y ELO de la partida ajustados con datos reales. Decisiones en `CLAUDE.md`.

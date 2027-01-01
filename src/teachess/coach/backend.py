@@ -43,7 +43,7 @@ from teachess.patterns.facts import build_game_facts, load_facts
 from teachess.patterns.filters import GameFilter, filter_options
 from teachess.patterns.insights import game_insights
 from teachess.patterns.openings import player_openings
-from teachess.patterns.stats import player_stats
+from teachess.patterns.stats import GameBadges, player_stats
 from teachess.patterns.story import MIN_GAMES_FOR_AVERAGE, game_story
 from teachess.report.builder import load_game_report, move_label, mover
 from teachess.training.review import Attempt, next_review
@@ -315,7 +315,12 @@ class CoachBackend:
         with self.connection() as conn:
             return repo.get_ui_state(conn, TEACHER_BOARD)
 
-    def stats(self, username: str | None, games: GameFilter | None = None) -> dict[str, Any]:
+    def stats(
+        self,
+        username: str | None,
+        games: GameFilter | None = None,
+        badges: GameBadges | None = None,
+    ) -> dict[str, Any]:
         """Every statistic of the player's games (optionally filtered), for the Statistics page."""
         user = self.resolve_user(username)
         game_filter = games or GameFilter()
@@ -325,7 +330,7 @@ class CoachBackend:
             "user": user,
             "filter": game_filter.to_dict(),
             "options": filter_options(facts),
-            **player_stats(game_filter.apply(facts)),
+            **player_stats(game_filter.apply(facts), badges),
         }
 
     def game(self, game_id: int) -> GameTools:

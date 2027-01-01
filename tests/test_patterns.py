@@ -246,7 +246,7 @@ def test_player_stats() -> None:
         build(2, evals={21: WON, 31: LOST}, losses={31: 60.0}, played_at="2026-11-02"),
         early_blunder(1),
     ]
-    stats = player_stats(games)
+    stats = player_stats(games, {3: {"great": 2}, 2: {"great": 1, "miss": 1}})
     assert stats["summary"]["record"] == {
         "games": 3, "wins": 1, "draws": 0, "losses": 2, "points": 1.0, "score_pct": 33,
     }  # fmt: skip
@@ -260,6 +260,9 @@ def test_player_stats() -> None:
     assert [p["game_id"] for p in stats["timeline"]] == [1, 2, 3]  # oldest first
     assert [b["moves"] for b in stats["time"]["think_time"]][:2] == [1, 19]  # 2 s per own move
     assert sum(row["games"] for row in stats["results"]["by_time_of_day"]) == 1
+    [month] = stats["monthly"]
+    assert month["badge_games"] == 2  # game 1 has no badges worked out
+    assert month["badges"] == {"brilliant": 0, "great": 3, "mistake": 0, "miss": 1, "blunder": 0}
 
 
 def test_pre_game_ratings_are_estimated_for_chesscom() -> None:
