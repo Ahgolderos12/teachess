@@ -4,7 +4,7 @@ import { useSection } from "./sections";
 import { useSyncFinished } from "./sync";
 import type { Exercise, ExerciseAnswer } from "./types";
 
-/** The exercises of the day, one at a time. Shared by Hoy and the Teacher's lesson. */
+/** The exercises of the day, one at a time. Shared by their page and the Teacher's lesson. */
 export function useDailyExercises(user: string) {
   const today = useSection("today", user);
   useSyncFinished(today.reload);

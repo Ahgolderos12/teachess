@@ -1,6 +1,6 @@
 import { Chess } from "chess.js";
 
-import { openingName } from "./format";
+import { formatNumber, openingName } from "./format";
 import type { Badge, Color, Finding, PlayerStats } from "./types";
 
 /** The move that shows a pattern, ready for a small board. */
@@ -42,6 +42,11 @@ export function findingExamples(findings: Finding[]): (Example | null)[] {
     };
   });
 }
+
+export const examplePath = (example: Example) => `/games/${example.gameId}?ply=${example.ply}`;
+
+export const findingCost = ({ points_lost, games_affected }: Finding) =>
+  `${formatNumber(points_lost)} ${points_lost === 1 ? "punto perdido" : "puntos perdidos"} en ${games_affected} ${games_affected === 1 ? "partida" : "partidas"}`;
 
 /** The summary of a pattern, with the openings it lists named as in the rest of the web. */
 export function findingText(summary: string): string {

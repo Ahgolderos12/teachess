@@ -67,7 +67,7 @@ export function SettingsPage() {
         <label className="setting">
           <span className="setting-text">
             <strong>Ejercicios al día</strong>
-            <span className="muted small">Los que te propone Hoy, contando los repasos.</span>
+            <span className="muted small">Los que te propone el Teacher, contando los repasos.</span>
           </span>
           <select
             value={preferences.daily_exercises}

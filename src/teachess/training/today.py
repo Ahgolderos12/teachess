@@ -1,4 +1,4 @@
-"""Content of the "Hoy" page: own mistakes to solve again, the week and the weak phase.
+"""Exercises of the day: own mistakes to solve again, the week and the weak phase.
 
 Everything comes from the stored analysis and the stored answers, so building the page never
 calls the engine.

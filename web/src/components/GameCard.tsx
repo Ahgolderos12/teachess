@@ -127,7 +127,7 @@ function WinCurve({ values, moment }: { values: number[]; moment: GameMoment | n
 const whole = (value?: number | null) => (value == null ? "—" : formatNumber(value, 0));
 
 /** Rating points the game gave (green triangle up) or cost (red one down). */
-function RatingChange({ change }: { change?: number | null }) {
+export function RatingChange({ change }: { change?: number | null }) {
   if (change == null) return null;
   if (change === 0) {
     return (

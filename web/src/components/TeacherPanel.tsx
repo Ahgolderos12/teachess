@@ -26,7 +26,7 @@ export function TeacherDock() {
 
   if (onOwnPage) return null;
   if (panelOpen) return <TeacherPanel />;
-  if (pathname === "/" && !minimized) return null; // the band is already there
+  if (pathname === "/today" && !minimized) return null; // the band is already there
   return (
     <button type="button" className="teacher-button" onClick={open} aria-label="Abrir el Teacher">
       <CrownIcon />
@@ -98,9 +98,9 @@ function TeacherPanel() {
             : "Respuestas de Stockfish y tus partidas, sin IA."}
         </span>
         <Link to="/teacher">Lo que recuerdo de ti</Link>
-        {pathname === "/" && minimized && (
+        {pathname === "/today" && minimized && (
           <button type="button" className="link-button" onClick={() => setMinimized(false)}>
-            Volver a salir en Hoy
+            Volver a salir en los ejercicios
           </button>
         )}
       </footer>

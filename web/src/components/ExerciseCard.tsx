@@ -92,7 +92,7 @@ export function ExerciseCard({
 
   const remember = (answer: ExerciseAnswer) => {
     setNextReview(answer.next_review);
-    refreshCached("today:"); // coming back to Hoy must not offer it again
+    refreshCached("today:"); // coming back must not offer it again
     onAnswered(answer);
   };
 
