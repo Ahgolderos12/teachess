@@ -58,6 +58,12 @@ function Home({ user }: { user: string }) {
           {error}
         </Alert>
       ))}
+      {latest.length === 0 && own.length > 0 && (
+        <Alert kind="info">
+          Todas tus partidas son no evaluadas y por eso no cuentan aquí. Puedes contarlas en{" "}
+          <Link to="/settings">Ajustes</Link>.
+        </Alert>
+      )}
       <div className="home-main">
         {today.data ? <Training today={today.data} /> : !today.error && <Loading />}
         {latest.length > 0 ? <LatestGames games={latest} /> : !games.data && !games.error && <Loading />}
