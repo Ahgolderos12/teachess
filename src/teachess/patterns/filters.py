@@ -17,7 +17,7 @@ class GameFilter:
     color: str | None = None  # white, black
     outcome: str | None = None  # win, draw, loss
     termination: str | None = None  # checkmate, resignation, time…
-    opening: str | None = None  # case-insensitive text found in the opening name
+    opening: str | None = None  # case-insensitive text found in its name or family
     since: str | None = None  # YYYY-MM-DD, inclusive
     until: str | None = None  # YYYY-MM-DD, inclusive
     min_gap: int | None = None  # rival's pre-game rating minus the player's, inclusive
@@ -49,7 +49,8 @@ class GameFilter:
             self.color is None or game.user_color == self.color,
             self.outcome is None or f.outcome == self.outcome,
             self.termination is None or f.termination == self.termination,
-            self.opening is None or self.opening.lower() in (f.opening or "").lower(),
+            self.opening is None
+            or self.opening.lower() in f"{f.opening or ''}\n{f.opening_family or ''}".lower(),
             self.since is None or (game.played_at or "")[:10] >= self.since,
             self.until is None or (game.played_at or "9999")[:10] <= self.until,
         ]

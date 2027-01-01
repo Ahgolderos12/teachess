@@ -175,7 +175,9 @@ describe("today page", () => {
   it("translates common openings and keeps the rest", () => {
     expect(openingName("Queen's Gambit Declined")).toBe("Gambito de dama");
     expect(openingName("Caro-Kann Defense")).toBe("Caro-Kann");
-    expect(openingName("Grob Opening")).toBe("Grob Opening");
+    expect(openingName("Giuoco Piano Game 4.O O")).toBe("Italiana");
+    expect(openingName("Nimzowitsch Larsen Attack")).toBe("Ataque Larsen");
+    expect(openingName("Zaire Defense: Main Line")).toBe("Defensa Zaire");
     expect(openingName(null)).toBe("Apertura desconocida");
   });
 
