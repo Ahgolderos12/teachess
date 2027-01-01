@@ -3,11 +3,13 @@ import { Navigate, NavLink, Route, Routes, useLocation, useParams } from "react-
 
 import { useAuth } from "./auth";
 import { Alert } from "./components/common";
+import { InstallNotice } from "./components/InstallNotice";
 import { NavIcon } from "./components/NavIcon";
 import { SyncIndicator } from "./components/SyncIndicator";
 import { CrownIcon } from "./components/TeacherIcon";
 import { TeacherDock } from "./components/TeacherPanel";
 import { UpdateNotice } from "./components/UpdateNotice";
+import { openInstall, useInstall } from "./install";
 import { IN_BROWSER } from "./local/client";
 import { AccountPage } from "./pages/AccountPage";
 import { GamePage } from "./pages/GamePage";
@@ -31,6 +33,7 @@ export function App() {
   const { user: account } = useAuth().session;
   const { panelOpen, open, close } = useTeacher();
   const { pathname } = useLocation();
+  const canInstall = useInstall().way !== null;
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const toggleRail = () => {
     setCollapsed(!collapsed);
@@ -145,8 +148,17 @@ export function App() {
               <a href="https://github.com/ahgolderos12/teachess">Código y licencia (GPL)</a>
             </>
           )}
+          {canInstall && (
+            <>
+              {" · "}
+              <button type="button" className="link-button" onClick={openInstall}>
+                Instalar en el móvil
+              </button>
+            </>
+          )}
         </footer>
       </div>
+      <InstallNotice />
       <TeacherDock />
     </div>
   );

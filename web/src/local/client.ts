@@ -69,9 +69,17 @@ export async function localFetch(path: string, init?: RequestInit): Promise<Resp
   }
 }
 
-export async function downloadCopy(): Promise<Blob> {
+async function downloadCopy(): Promise<Blob> {
   const { body } = await ask({ type: "copy" });
   return new Blob([body as Uint8Array<ArrayBuffer>], { type: "application/vnd.sqlite3" });
+}
+
+export async function saveCopy(): Promise<void> {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(await downloadCopy());
+  link.download = `teachess-${new Date().toISOString().slice(0, 10)}.sqlite`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
 export async function restoreCopy(file: File): Promise<void> {
