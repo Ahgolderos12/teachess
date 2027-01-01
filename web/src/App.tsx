@@ -13,6 +13,7 @@ import { IN_BROWSER } from "./local/client";
 import { AccountPage } from "./pages/AccountPage";
 import { GamePage } from "./pages/GamePage";
 import { GamesPage } from "./pages/GamesPage";
+import { HomePage } from "./pages/HomePage";
 import { ImportPage } from "./pages/ImportPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OpeningsPage } from "./pages/OpeningsPage";
@@ -66,9 +67,13 @@ export function App() {
           </span>
         </NavLink>
         <nav className="nav" aria-label="Principal">
-          <NavLink to="/" end title={hint("Hoy")}>
-            <NavIcon name="today" />
-            <span className="nav-text">Hoy</span>
+          <NavLink
+            to="/"
+            className={() => (["/", "/today"].includes(pathname) ? "active" : "")}
+            title={hint("Inicio")}
+          >
+            <NavIcon name="home" />
+            <span className="nav-text">Inicio</span>
           </NavLink>
           <NavLink to="/games" title={hint("Partidas")}>
             <NavIcon name="games" />
@@ -131,7 +136,8 @@ export function App() {
             </Alert>
           )}
           <Routes>
-            <Route path="/" element={<TodayPage />} />
+            <Route path="/" element={<HomePage />} />
+            <Route path="/today" element={<TodayPage />} />
             <Route path="/games" element={<GamesPage />} />
             <Route path="/openings" element={<OpeningsPage />} />
             <Route path="/import" element={<ImportPage />} />

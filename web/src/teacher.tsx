@@ -26,7 +26,7 @@ export interface ExerciseInView {
 
 interface TeacherContextValue {
   panelOpen: boolean;
-  minimized: boolean; // the band of Hoy is reduced to the round button
+  minimized: boolean; // the band over the exercises is reduced to the round button
   move: MoveInView | null; // the move on the board, if the screen shows one
   exercise: ExerciseInView | null;
   open: () => void;

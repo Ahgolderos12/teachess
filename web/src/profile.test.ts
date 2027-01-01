@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+
+import { activity, activityLevel, mainOpenings, monthChange, ratingCurve } from "./profile";
+import type { PlayerStats } from "./types";
+
+type Game = PlayerStats["timeline"][number];
+const game = (played_at: string | null, rating: number | null = null, time_class = "rapid") =>
+  ({ played_at, rating, time_class }) as Game;
+const NOW = new Date(2027, 0, 1, 16); // a Friday
+
+describe("ratingCurve", () => {
+  it("keeps the last rating of each day, of one time class, placed in time", () => {
+    const curve = ratingCurve(
+      [game("2026-12-01T12:00", 800), game("2026-12-01T13:00", 810), game("2026-12-02", 500, "blitz"), game("2026-12-06", 790), game("2026-12-11", 820), game(null, 999)],
+      "rapid",
+    );
+    expect(curve).toEqual([
+      { day: "2026-12-01", rating: 810, at: 0 },
+      { day: "2026-12-06", rating: 790, at: 0.5 },
+      { day: "2026-12-11", rating: 820, at: 1 },
+    ]);
+  });
+
+  it("goes back one year from the latest game, and may be empty", () => {
+    expect(ratingCurve([game("2024-01-01", 700), game("2026-06-01", 800)], "rapid").map((p) => p.day)).toEqual(["2026-06-01"]);
+    expect(ratingCurve([game("2026-06-01")], "rapid")).toEqual([]);
+  });
+});
+
+describe("monthChange", () => {
+  const change = (...games: Game[]) => monthChange(ratingCurve(games, "rapid"), NOW);
+
+  it("compares with the rating before the last 30 days", () => {
+    expect(change(game("2026-10-01", 700), game("2026-11-20", 750), game("2026-12-20", 790), game("2026-12-30", 780))).toBe(30);
+  });
+
+  it("says nothing without recent games or without earlier ones", () => {
+    expect(change(game("2026-10-01", 700))).toBeNull();
+    expect(change(game("2026-12-20", 790), game("2026-12-30", 780))).toBeNull();
+  });
+});
+
+it("counts the games of each day in weeks from Monday, up to today", () => {
+  const weeks = activity([game("2026-12-21"), game("2027-01-01T10:00"), game("2027-01-01T11:00"), game("2020-01-01")], NOW, 2);
+  expect(weeks.map((w) => w.length)).toEqual([7, 5]);
+  expect(weeks[0]![0]).toEqual({ day: "2026-12-21", games: 1 });
+  expect(weeks[1]!.at(-1)).toEqual({ day: "2027-01-01", games: 2 });
+});
+
+it("shades days by how busy they were", () => {
+  expect([0, 1, 4, 5, 8].map((n) => activityLevel(n, 8))).toEqual([0, 1, 2, 3, 4]);
+  expect(activityLevel(1, 1)).toBe(4);
+});
+
+it("lists the main openings of each colour, White first", () => {
+  const openings = [["a", "black", 9], ["b", "white", 2], ["c", "white", 5], ["d", "white", 1]].map(
+    ([opening, color, games]) => ({ opening, color, games }),
+  ) as unknown as PlayerStats["openings"];
+  expect(mainOpenings(openings, 2).map((o) => o.opening)).toEqual(["c", "b", "a"]);
+});

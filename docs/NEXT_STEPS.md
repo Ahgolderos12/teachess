@@ -11,6 +11,12 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Inicio con el perfil del jugador (2027-01-01)
+
+- [x] Hecho y probado en Chromium, ordenador y tamaño móvil, con partidas inventadas. Decisiones en `CLAUDE.md`.
+- [x] Aprobado por el usuario; en la versión web 11.
+- [ ] Que lo vea con sus partidas.
+
 ## Aviso para instalar en el móvil (2027-01-01)
 
 - [x] Hecho y probado en Chromium con tamaño de iPhone y de Android. Decisiones en `CLAUDE.md`.
@@ -53,7 +59,7 @@
 - [x] Aprobadas y fusionadas en `claude/project-thread-thdtvr` (PR #27).
 - [ ] Comprobar los tiempos en el PC del usuario, con sus partidas.
 - [x] El mismo repaso a Progreso, Hoy y Teacher (decisiones en `CLAUDE.md`).
-- [ ] Que el usuario vea la muestra de esas tres y, si le gusta, fusionarlas.
+- [x] Aprobadas y fusionadas (PR #29).
 
 ## Versión web sin servidor para los amigos (2026-12-30, en la PR #10)
 

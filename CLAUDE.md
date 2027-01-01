@@ -154,7 +154,7 @@ Decisiones de la aplicación web (plan en `docs/WEB_PLAN.md`):
 - La web no calcula nada de ajedrez: muestra lo que devuelve la API. `chess.js` solo valida lo que se mueve y enseña los movimientos posibles; la validación definitiva la hace `python-chess`.
 
 Decisiones del rediseño (2026-12-29, elegido por el usuario entre dos maquetas: «Verde torneo»; la de madera queda guardada como alternativa):
-- Pantallas: **Hoy** (`/`), **Partidas** (`/games`), **Progreso** (`/stats`, antes Estadísticas) y **Profesor** (`/teacher`, antes Teacher). Importar es un botón de Partidas. Menú a la izquierda en escritorio y abajo en móvil, donde es una **barra flotante de cristal** (2026-12-31, estilo *liquid glass* de iOS, pedida por el usuario): deja ver la página desenfocada, y una gota amarilla se desliza hasta la pestaña activa. Es solo CSS (`.nav` en `web/src/styles.css`). Safari no puede deformar el fondo como el cristal de iOS, así que no se intenta. `--bar-room` es el hueco que tapa la barra: lo que se fije abajo en el móvil debe respetarlo.
+- Pantallas: **Inicio** (`/`, antes Hoy; los ejercicios del día están en `/today`), **Partidas** (`/games`), **Progreso** (`/stats`, antes Estadísticas) y **Profesor** (`/teacher`, antes Teacher). Importar es un botón de Partidas. Menú a la izquierda en escritorio y abajo en móvil, donde es una **barra flotante de cristal** (2026-12-31, estilo *liquid glass* de iOS, pedida por el usuario): deja ver la página desenfocada, y una gota amarilla se desliza hasta la pestaña activa. Es solo CSS (`.nav` en `web/src/styles.css`). Safari no puede deformar el fondo como el cristal de iOS, así que no se intenta. `--bar-room` es el hueco que tapa la barra: lo que se fije abajo en el móvil debe respetarlo.
 - Solo tema claro. Colores en las variables de `web/src/styles.css`; el rojo se reserva para errores y derrotas y el amarillo para lo activo. Fuente Rethink Sans incluida en la web (`@fontsource-variable/rethink-sans`), sin pedirla a Google.
 - Todos los tableros usan `components/Board.tsx` (colores y piezas propias). Las piezas las dibuja `PieceShape`, también en los tableros pequeños. Se probaron contornos más marcados en piezas y flechas y al usuario no le gustaron: no volver a ponerlos (2026-12-31).
 - **Hoy** (`training/today.py`, `GET /api/users/{usuario}/today`): hasta 10 ejercicios sacados de errores propios (≥ 20 puntos de pérdida) de las 20 últimas partidas analizadas, primero los de la fase más débil. El orden depende de la fecha: cambia cada día y no durante el día. No llama al motor; la respuesta del jugador la valora Stockfish con `/api/engine/move`, y una jugada que pierde menos de 10 puntos también se da por buena.
@@ -260,11 +260,17 @@ Decisiones de Partidas, Aperturas y la carga (2026-12-30, de la lista de Notion 
 - **Tablas**: usar `components/SortableTable.tsx`; se ordenan pulsando la cabecera y las filas sin dato van al final. La comparación de dos grupos no se ordena: cada fila es una medida distinta.
 - El logo de la web lleva la corona sola (`CrownIcon`) junto a «Teachess»; la dama completa queda para la banda y el panel del Teacher.
 
-Decisiones de Progreso, Hoy y Teacher (2026-12-30, para igualarlas a la pantalla de análisis; falta que el usuario vea la muestra):
+Decisiones de Progreso, Hoy y Teacher (2026-12-30, para igualarlas a la pantalla de análisis; aprobadas por él):
 - **Progreso** enseña todos los hallazgos del diagnóstico, no solo el primero, cada uno con el tablero de una jugada suya y lo que costó («puntos perdidos»: los de las partidas que ese patrón decidió, donde ganar vale 1). La lógica está en `web/src/progress.ts`.
 - La precisión y los errores graves por partida se comparan con el mismo número de partidas justo anteriores (hasta 20, y nunca menos de 10). Una diferencia pequeña (menos de 1 punto de precisión o de 0,2 errores) se da como «parecido», sin color.
-- **Hoy**: la banda lleva los ejercicios del día y los días entrenados (`week` y `streak` en `GET /api/users/{u}/today`). La racha sigue viva hasta que acaba el día. En el móvil no salen los días, para que el tablero quede arriba. Debajo, la última partida como en Partidas y la fase más débil.
+- **Hoy**: la banda lleva los ejercicios del día y los días entrenados (`week` y `streak` en `GET /api/users/{u}/today`). La racha sigue viva hasta que acaba el día. En el móvil no salen los días, para que el tablero quede arriba. Desde el 2027-01-01 es la página `/today`, a la que se entra desde Inicio (ver abajo).
 - **Teacher**: el ejercicio y la conversación, uno al lado del otro; en ventanas estrechas la conversación va primero. Los tres niveles de la memoria tienen aspecto distinto (dicho, amarillo; medido, verde; supuesto, borde discontinuo) para que no se confundan.
+
+Decisiones de Inicio (2027-01-01, pedido por el usuario en su Notion: «mejorar menú inicial, resumen de stats con un dashboard guapo sobre tu perfil, últimas partidas y demás»):
+- La portada (`web/src/pages/HomePage.tsx`) es un resumen y cada parte lleva a su sección: perfil con el ELO de cada ritmo y su curva, ejercicios del día, seis últimas partidas, cifras, días en que juega, aperturas y el hallazgo más costoso. Lo que pida detalle o filtros va en Progreso, no aquí.
+- No hay API nueva: usa los datos que ya piden las demás secciones (`useSection`), así que respeta «no contar las no evaluadas». Los cálculos de la vista están en `web/src/profile.ts`.
+- La curva de ELO es la del último año con partidas, con el ELO al acabar cada día y colocada por fecha. «En 30 días» compara con el último ELO anterior a esos 30 días, y no sale sin partidas recientes o sin uno anterior.
+- El avatar es la inicial: no se pide la foto a Chess.com.
 
 ## Fuentes de datos
 
