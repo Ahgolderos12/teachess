@@ -17,7 +17,7 @@ from teachess.engine.lines import VALUES, after, follow
 from teachess.engine.models import MoveAnalysis
 from teachess.engine.scoring import win_percent
 from teachess.memory.mistakes import KINDS, Mistake, kind_of, player_mistakes
-from teachess.patterns.diagnosis import DEFAULT_WINDOW, PHASE_NAMES, diagnose, phase_error_rates
+from teachess.patterns.diagnosis import PHASE_NAMES, diagnose, phase_error_rates, recent_games
 from teachess.patterns.facts import GameFacts
 from teachess.report.builder import best_line_san, line_san, mover
 
@@ -74,7 +74,7 @@ def _own_moves(move: MoveAnalysis, extra: str) -> list[str]:
 
 def answer_often(game_id: int, move: MoveAnalysis, games: Sequence[GameFacts]) -> Answer:
     """How often the player fails like this. `games` newest first."""
-    recent = [f for f in games if f.analysed][:DEFAULT_WINDOW]
+    recent = recent_games(list(games))
     kind = kind_of(move)
     if kind is None:
         return _by_phase(move, recent)
@@ -92,7 +92,7 @@ def answer_often(game_id: int, move: MoveAnalysis, games: Sequence[GameFacts]) -
 
 def general_answers(facts: list[GameFacts]) -> list[dict[str, Any]]:
     """Questions about the player's chess, for the screens without a move in view."""
-    recent = [f for f in facts if f.analysed][:DEFAULT_WINDOW]
+    recent = recent_games(facts)
     if not recent:
         return []
     result = []

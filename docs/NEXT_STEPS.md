@@ -11,6 +11,11 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Fallos vistos con las partidas del usuario (2027-01-01)
+
+- [x] Un solo «Ahgolderos», patrones con las partidas recientes, cifras de Progreso con su rango y nada tapado en el móvil ni en ventanas medianas. Decisiones en `CLAUDE.md`.
+- [ ] Que el usuario lo vea en su móvil.
+
 ## Personalizar el aspecto (2027-01-01)
 
 - [x] Fondo, tablero, piezas, diseño y color de las flechas a elegir en Ajustes, y fondo de entrada que no es blanco. Decisiones en `CLAUDE.md`.

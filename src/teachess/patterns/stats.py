@@ -18,6 +18,7 @@ from teachess.patterns.diagnosis import (
     TIME_TROUBLE_FRACTION,
     error_rates_by_clock,
     phase_error_rates,
+    recent_games,
     record,
     seconds_by_phase,
     sustained_advantage,
@@ -56,6 +57,7 @@ def player_stats(facts: list[GameFacts], badges: GameBadges | None = None) -> di
         "games_total": len(facts),
         "games_analysed": sum(f.analysed for f in facts),
         "games_pending": sum(not f.analysed for f in facts),
+        "recent_games": len(recent_games(finished)),  # those the patterns look at
         "summary": _summary(finished, analysed),
         "results": {
             "by_color": {

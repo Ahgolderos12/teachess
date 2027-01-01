@@ -423,6 +423,7 @@ export interface PlayerStats {
   games_total: number;
   games_analysed: number;
   games_pending: number;
+  recent_games: number; // how many of the latest ones tell how the player plays now
   summary: {
     record: ResultRecord;
     acpl: number | null;
@@ -564,6 +565,7 @@ export interface Diagnosis {
   games_total: number;
   games_analysed: number;
   window: { games: number; from: string | null; to: string | null };
+  by_phase: Record<Phase, PhaseRate>; // in the games of the window
   findings: Finding[];
   notes: string[];
 }

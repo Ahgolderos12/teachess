@@ -538,7 +538,7 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     @app.get("/api/users/{username}/diagnosis")
     def user_diagnosis(
-        username: str, window: Annotated[int, Query(ge=5, le=100)] = 20
+        username: str, window: Annotated[int | None, Query(ge=5, le=100)] = None
     ) -> dict[str, Any]:
         try:
             return backend.diagnosis(username, window)

@@ -8,7 +8,7 @@ import chess
 from teachess.engine.models import PositionEval
 from teachess.engine.scoring import classify, win_loss
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 _SCHEMA_V1 = """
 CREATE TABLE games (
@@ -98,6 +98,8 @@ def migrate(conn: sqlite3.Connection) -> None:
         _migrate_to_v8(conn)
     if version < 9:
         _migrate_to_v9(conn)
+    if version < 10:
+        _migrate_to_v10(conn)
 
 
 def _migrate_to_v2(conn: sqlite3.Connection) -> None:
@@ -214,6 +216,24 @@ def _migrate_to_v9(conn: sqlite3.Connection) -> None:
             )
         conn.execute("DELETE FROM ui_state WHERE key LIKE 'history:chesscom:%'")
         conn.execute("PRAGMA user_version = 9")
+
+
+def _migrate_to_v10(conn: sqlite3.Connection) -> None:
+    """One spelling per player, the one the platform writes: 'bob' and 'Bob' are the same."""
+    with conn:
+        rows = conn.execute(
+            "SELECT username, CASE user_color WHEN 'white' THEN white ELSE black END "
+            "FROM games ORDER BY COALESCE(played_at, ''), id"
+        ).fetchall()
+        spelling: dict[str, str] = {}
+        for username, written in rows:  # oldest first: the latest game decides
+            same = written.casefold() == username.casefold()
+            spelling[username.casefold()] = written if same else username
+        conn.executemany(
+            "UPDATE games SET username = ? WHERE username = ?",  # the column ignores case
+            [(name, name) for name in spelling.values()],
+        )
+        conn.execute("PRAGMA user_version = 10")
 
 
 def _rescore(row: tuple[Any, ...]) -> tuple[Any, ...]:
