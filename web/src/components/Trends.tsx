@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-import { formatNumber, formatShortDate } from "../format";
+import { formatDate, formatNumber, formatShortDate } from "../format";
 import { comparePeriods, type Comparison, periodVerdict } from "../trends";
 import type { Outcome, PlayerStats } from "../types";
 import { LabelBars } from "./charts";
@@ -19,12 +19,18 @@ export function PeriodComparison({ periods }: { periods: PlayerStats["periods"] 
       {rows ? (
         <div className="periods">
           <p className="periods-verdict">{periodVerdict(rows)}</p>
+          {!periods.adjacent && (
+            <p>
+              En los 3 meses anteriores casi no jugaste, así que te comparas con la última etapa en la que sí: del{" "}
+              {formatDate(periods.previous_since)} al {formatDate(periods.previous_until)}.
+            </p>
+          )}
           <table>
             <thead>
               <tr>
                 <td />
                 <th scope="col">
-                  3 meses antes <span className="muted">{count(previous.record.games)}</span>
+                  {periods.adjacent ? "3 meses antes" : "Entonces"} <span className="muted">{count(previous.record.games)}</span>
                 </th>
                 <th scope="col">
                   Ahora <span className="muted">{count(recent.record.games)}</span>
@@ -41,7 +47,7 @@ export function PeriodComparison({ periods }: { periods: PlayerStats["periods"] 
         </div>
       ) : (
         <p className="muted">
-          Para comparar hacen falta al menos 10 partidas analizadas en estos 3 meses y otras 10 en los 3 anteriores.
+          Para comparar hacen falta al menos 10 partidas analizadas en estos 3 meses y otras 10 en 3 meses de antes.
           Tienes {recent.analysed} y {previous.analysed}.
         </p>
       )}
@@ -76,7 +82,7 @@ function PeriodRow({ row }: { row: Comparison }) {
 
 const FEWEST_SESSIONS = 5;
 const FEWEST_GAMES = 10; // behind each percentage
-const DROP = 5; // points under the first game worth a warning
+const DROP = 5; // points under the usual worth a warning
 const OUTCOMES: Record<Outcome, [string, string]> = {
   win: ["V", "Victoria contra"],
   draw: ["T", "Tablas con"],
@@ -88,7 +94,8 @@ export function Sessions({ sessions }: { sessions: PlayerStats["sessions"] }) {
   const { latest, after_win, after_loss } = sessions;
   if (sessions.count < FEWEST_SESSIONS) return null;
   const positions = sessions.by_position.filter((p) => p.games >= FEWEST_GAMES);
-  const first = positions[0]?.score_pct ?? 0;
+  const games = positions.reduce((sum, p) => sum + p.games, 0);
+  const usual = (100 * positions.reduce((sum, p) => sum + p.points, 0)) / games;
   const lowest = Math.min(...positions.map((p) => p.score_pct ?? 100));
   const streaks = after_win.games >= FEWEST_GAMES && after_loss.games >= FEWEST_GAMES;
   return (
@@ -102,7 +109,7 @@ export function Sessions({ sessions }: { sessions: PlayerStats["sessions"] }) {
             rows={positions.map((p) => ({
               key: `${p.key} (${formatNumber(p.games, 0)})`,
               value: p.score_pct,
-              hot: p.score_pct === lowest && lowest <= first - DROP,
+              hot: p.score_pct === lowest && lowest <= usual - DROP,
             }))}
             format={pct}
             max={100}

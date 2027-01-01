@@ -90,7 +90,7 @@ export function periodVerdict(rows: Comparison[]): string {
   const names = (verdict: Comparison["verdict"]) => rows.filter((r) => r.verdict === verdict).map((r) => r.name);
   const better = names("better");
   const worse = names("worse");
-  if (!better.length && !worse.length) return "Juegas prácticamente igual que en los tres meses anteriores.";
+  if (!better.length && !worse.length) return "Juegas prácticamente igual que antes.";
   return [better.length && `Mejoras en ${LIST.format(better)}.`, worse.length && `Empeoras en ${LIST.format(worse)}.`]
     .filter(Boolean)
     .join(" ");
