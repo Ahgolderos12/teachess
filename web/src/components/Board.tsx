@@ -17,7 +17,6 @@ const INK = "#17201c";
 const LIGHT = "#eef1dd";
 const DARK = "#6f9c7c";
 const YELLOW = "#fccb43";
-const OWN_ARROW = "#fbdc80"; // a soft yellow, apart from the tactics
 
 const SELECTED: CSSProperties = { boxShadow: `inset 0 0 0 4px ${YELLOW}` };
 const TARGET: CSSProperties = {
@@ -87,7 +86,7 @@ const LOOK: BoardOptions = {
   allowDrawingArrows: true,
   arrowOptions: {
     ...defaultArrowOptions,
-    colors: { ...defaultArrowOptions.colors, default: OWN_ARROW },
+    colors: { ...defaultArrowOptions.colors, default: YELLOW },
   },
   pieces: PIECES,
   lightSquareStyle: { backgroundColor: LIGHT },

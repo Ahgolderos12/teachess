@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useChessboardContext } from "react-chessboard";
 
 import { pieceAt } from "../format";
@@ -14,35 +15,41 @@ function centre(square: string, orientation: Color): Point {
   return orientation === "white" ? [file + 0.5, 7.5 - rank] : [7.5 - file, rank + 0.5];
 }
 
-const HEAD = 0.22; // length of the head, in squares
-const HALF_HEAD = 0.15; // half its width
+const HEAD = 0.36; // length of the head, in squares
 
-/** Two passes, the dark lines first and the colour between them. */
-function Outlined({ className, color, d }: { className: string; color: string; d: string }) {
-  return (
-    <>
-      <path className={`${className} board-edge`} d={d} />
-      <path className={className} d={d} stroke={color} />
-    </>
-  );
-}
-
-/** A band of colour between two parallel lines, with a small head, `gap` squares short of the end. */
-function Line({ points, color, gap }: { points: Point[]; color: string; gap: number }) {
+/** A trail that is born thin at the first point and grows towards the last, `gap` squares short of it. */
+function Trail({ points, color, gap, id }: { points: Point[]; color: string; gap: number; id: string }) {
+  const start = points[0] as Point;
   const [last, end] = points.slice(-2) as [Point, Point];
   const length = Math.hypot(end[0] - last[0], end[1] - last[1]);
   const [ux, uy] = [(end[0] - last[0]) / length, (end[1] - last[1]) / length];
-  const at = (along: number, aside = 0) =>
+  const at = (along: number, aside: number) =>
     `${last[0] + ux * along - uy * aside} ${last[1] + uy * along + ux * aside}`;
-  const [tip, neck] = [length - gap, length - gap - HEAD];
-  const body = `M${points.slice(0, -1).map((p) => p.join(" ")).join("L")}L${at(neck + 0.05)}`;
-  const head = `M${at(neck, -HALF_HEAD)}L${at(tip)}L${at(neck, HALF_HEAD)}z`;
+  const tip = length - gap;
+  const neck = tip - Math.min(HEAD, tip - 0.05);
+  // One side of the trail up to where it turns (a knight's L), `side` being 1 or -1.
+  const tail = (side: number): string[] => {
+    if (points.length === 2) return [at(0, 0.025 * side)];
+    const leg = Math.hypot(last[0] - start[0], last[1] - start[1]);
+    const [vx, vy] = [(last[0] - start[0]) / leg, (last[1] - start[1]) / leg];
+    const beside = ([x, y]: Point, nx: number, ny: number, width: number) =>
+      `${x + nx * width * side} ${y + ny * width * side}`;
+    return [beside(start, -vy, vx, 0.025), beside(last, -vy - uy, vx + ux, 0.06)];
+  };
   return (
     <>
-      <path className="board-line board-edge" d={body} />
-      <path className="board-head board-edge" d={head} />
-      <path className="board-line" d={body} stroke={color} />
-      <path className="board-head" d={head} fill={color} />
+      <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={start[0]} y1={start[1]} x2={end[0]} y2={end[1]}>
+        <stop offset="0" stopColor={color} stopOpacity="0.4" />
+        <stop offset="0.6" stopColor={color} stopOpacity="0.95" />
+        <stop offset="1" stopColor={color} />
+      </linearGradient>
+      <path
+        fill={`url(#${id})`}
+        d={
+          `M${[...tail(-1), at(neck + 0.1, -0.085)].join("L")}L${at(neck, -0.23)}Q${at(tip - 0.12, -0.1)} ${at(tip, 0)}` +
+          `Q${at(tip - 0.12, 0.1)} ${at(neck, 0.23)}L${[at(neck + 0.1, 0.085), ...tail(1).reverse()].join("L")}z`
+        }
+      />
     </>
   );
 }
@@ -58,7 +65,7 @@ function Corners({ at: [x, y], color }: { at: Point; color: string }) {
   const corners = [-1, 1].flatMap((i) =>
     [-1, 1].map((j) => `M${x + i * 0.44} ${y + j * 0.27}V${y + j * 0.44}H${x + i * 0.27}`),
   );
-  return <Outlined className="board-corners" color={color} d={corners.join("")} />;
+  return <path className="board-corners" d={corners.join("")} stroke={color} />;
 }
 
 /** The way a knight goes: the long side first. Null for any other move. */
@@ -76,6 +83,7 @@ interface LayerProps {
 
 /** The app's arrows, under the pieces so that none is covered. */
 export function BoardArrows({ arrows, fen, orientation, own = false }: LayerProps & { own?: boolean }) {
+  const id = useId();
   if (arrows.length === 0) return null;
   return (
     <svg className="board-arrows" viewBox="0 0 8 8" aria-hidden="true">
@@ -83,15 +91,21 @@ export function BoardArrows({ arrows, fen, orientation, own = false }: LayerProp
         const [from, end] = [centre(startSquare, orientation), centre(endSquare, orientation)];
         const to = via ? centre(via, orientation) : end;
         const corner = own ? knightCorner(from, to) : null;
-        // Up to the square it frames or the piece it takes; else, into the square.
-        const gap = motif || pieceAt(fen, endSquare) ? toEdge(corner ?? from, to) + 0.05 : 0.1;
+        // Up to the edge of the square it frames or of the piece it takes; else, into the square.
+        const gap = motif || pieceAt(fen, endSquare) ? toEdge(corner ?? from, to) - 0.02 : 0.1;
+        const key = `${startSquare}${endSquare}${motif ?? color}`;
         return (
-          <g key={`${startSquare}${endSquare}${motif ?? color}`}>
-            <Line points={corner ? [from, corner, to] : [from, to]} color={color} gap={gap} />
+          <g key={key}>
+            <Trail
+              points={corner ? [from, corner, to] : [from, to]}
+              color={color}
+              gap={gap}
+              id={`${id}${key}`.replace(/[^\w-]/g, "")}
+            />
             {motif && <Corners at={to} color={color} />}
             {via && (
               <>
-                <Outlined className="board-dots" color={color} d={`M${to.join(" ")}L${end.join(" ")}`} />
+                <line className="board-dots" x1={to[0]} y1={to[1]} x2={end[0]} y2={end[1]} stroke={color} />
                 <Corners at={end} color={color} />
               </>
             )}
