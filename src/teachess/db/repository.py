@@ -59,6 +59,7 @@ def connect(path: Path | str) -> sqlite3.Connection:
 # --- games -----------------------------------------------------------------
 
 _PREFERENCES = "preferences"  # in ui_state
+_FAVORITES_KEY = "favorite_games"  # in ui_state too
 
 _GAME_FIELDS = (
     "platform, external_id, username, user_color, white, black, result, "
@@ -162,6 +163,8 @@ def delete_game(conn: sqlite3.Connection, game_id: int) -> None:
     """Delete a game with its analysis, exercise answers and thoughts."""
     with conn:
         conn.execute("DELETE FROM games WHERE id = ?", (game_id,))
+    if game_id in get_favorites(conn):  # the next game imported may get this id
+        set_favorite(conn, game_id, False)
 
 
 def get_game(conn: sqlite3.Connection, game_id: int) -> StoredGame | None:
@@ -192,6 +195,17 @@ def get_preferences(conn: sqlite3.Connection) -> Preferences:
 
 def set_preferences(conn: sqlite3.Connection, preferences: Preferences) -> None:
     set_ui_state(conn, _PREFERENCES, asdict(preferences))
+
+
+def get_favorites(conn: sqlite3.Connection) -> set[int]:
+    """Ids of the games the player marked."""
+    return set((get_ui_state(conn, _FAVORITES_KEY) or {}).get("games", []))
+
+
+def set_favorite(conn: sqlite3.Connection, game_id: int, favorite: bool) -> None:
+    games = get_favorites(conn)
+    (games.add if favorite else games.discard)(game_id)
+    set_ui_state(conn, _FAVORITES_KEY, {"games": sorted(games)})
 
 
 def list_counted_games(

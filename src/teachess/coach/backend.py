@@ -17,6 +17,7 @@ from typing import Any
 import chess
 
 from teachess.coach.hints import exercise_hints
+from teachess.coach.lesson import game_lesson
 from teachess.coach.questions import (
     answer_move,
     answer_often,
@@ -36,6 +37,7 @@ from teachess.db.repository import StoredGame
 from teachess.engine.analysis import PersistentCacheEngine
 from teachess.engine.models import QUICK_DEPTH, Engine, MoveAnalysis, PositionEval
 from teachess.engine.scoring import average_accuracy
+from teachess.engine.shared import SharedGameError, pack_game
 from teachess.memory.models import MAX_THOUGHT
 from teachess.memory.profile import SUPPOSITION_KINDS, player_memory
 from teachess.patterns.diagnosis import DEFAULT_WINDOW, diagnose
@@ -49,6 +51,8 @@ from teachess.report.builder import load_game_report, move_label, mover
 from teachess.training.review import Attempt, next_review
 from teachess.training.today import game_exercises, today, with_thoughts
 
+# The published web version, which anyone can open: a local Teachess cannot be reached.
+SHARED_PAGE = "https://ahgolderos12.github.io/teachess/partida/#"
 TEACHER_BOARD = "teacher_board"  # last position shown by the teacher (ui_state key)
 
 
@@ -152,8 +156,9 @@ class CoachBackend:
             stored = repo.get_game(conn, game_id)
             moves = repo.get_move_analysis(conn, game_id) if stored else []
             if stored is None or stored.analyzed_depth is None or not moves:
-                return {"story": None, "exercises": 0}
+                return {"story": None, "exercises": 0, "lesson": None}
             losses = repo.list_user_accuracy_losses(conn, stored.game.username)
+            every = load_facts(conn, stored.game.username)
         facts = build_game_facts(stored, moves)
         enough = len(losses) >= MIN_GAMES_FOR_AVERAGE
         # Mean over the games, like the accuracy in the Progress page.
@@ -161,7 +166,40 @@ class CoachBackend:
         return {
             "story": game_story(facts, moves, average),
             "exercises": len(game_exercises(facts)),
+            "lesson": game_lesson(facts, moves, every),
         }
+
+    def latest_lesson(self, username: str | None) -> dict[str, Any]:
+        """What to learn from the last game that counts, if it is already analysed."""
+        user = self.resolve_user(username)
+        with self.connection() as conn:
+            every = load_facts(conn, user)
+            last = every[0] if every and every[0].analysed else None
+            moves = repo.get_move_analysis(conn, last.game_id) if last else []
+        if last is None:
+            return {"game": None, "lesson": None}
+        return {
+            "game": {
+                "id": last.game_id,
+                "opponent": last.opponent,
+                "outcome": last.outcome,
+                "user_color": last.stored.game.user_color,
+                "played_at": last.stored.game.played_at,
+            },
+            "lesson": game_lesson(last, moves, every),
+        }
+
+    def share_link(self, game_id: int) -> str:
+        """The analysed game as a link to the web version, which opens it on its own."""
+        with self.connection() as conn:
+            stored = repo.get_game(conn, game_id)
+            moves = repo.get_move_analysis(conn, game_id) if stored else []
+        if stored is None or not moves:
+            raise ToolInputError(f"La partida {game_id} no está analizada.")
+        try:
+            return SHARED_PAGE + pack_game(stored.game, moves, stored.analyzed_depth or 0)
+        except SharedGameError as exc:
+            raise ToolInputError(str(exc)) from None
 
     def game_insights(self, game_id: int) -> dict[str, Any]:
         """Opening, phases, clock and tactics of one analysed game (no engine calls)."""

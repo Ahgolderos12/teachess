@@ -66,6 +66,7 @@ export interface GameRow {
   opponent_elo: number | null;
   rating_change?: number | null; // points won or lost; null if unknown, only in the list
   rated?: boolean | null; // false: a casual game; null: unknown; only in the list
+  favorite?: boolean;
   counted?: boolean; // in the figures and the exercises; only in the list
   result: string;
   user_result: UserResult;
@@ -217,7 +218,23 @@ export interface GameDetail extends Omit<GameRow, ListOnly> {
   book: BookExit | null; // null if the game never was in the opening book
   refining: boolean; // quick analysis on screen: the full one is on its way
   story: GameStoryText | null; // null until analysed
+  lesson: GameLesson | null; // null until analysed
   exercises: number; // own mistakes of this game that can be practised
+}
+
+/** One thing to learn from a game (src/teachess/coach/lesson.py). */
+export interface GameLesson {
+  kind: "clock" | "mistake" | "good" | "clean";
+  title: string; // what to do next time
+  text: string; // what happened
+  habit: string | null; // how often it happens, if it does
+  ply: number | null; // null: the whole game
+  names_best: boolean; // `text` names the best move, not the reply
+}
+
+export interface LatestLesson {
+  game: { id: number; opponent: string; outcome: Outcome | null; user_color: Color; played_at: string | null } | null;
+  lesson: GameLesson | null;
 }
 
 /** How the game went (src/teachess/patterns/story.py). `ply`: the move that decided it. */

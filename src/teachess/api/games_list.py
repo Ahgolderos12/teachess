@@ -49,6 +49,7 @@ def load_games_list(
     """Newest first. The average only makes sense for one player with enough games."""
     stored = repo.list_games(conn, username=user)
     changes = rating_changes(stored, complete)
+    favorites = repo.get_favorites(conn)
     count_casual = repo.get_preferences(conn).count_casual
     # Kept apart from the stored rows: these change without the game being analysed again.
     rows = [
@@ -56,6 +57,7 @@ def load_games_list(
         | {
             "rated": game.game.rated,
             "counted": count_casual or game.game.rated is not False,
+            "favorite": game.id in favorites,
             "rating_change": changes.get(game.id),
         }
         for game, row in zip(stored[:limit], _load_rows(conn, stored[:limit]), strict=True)

@@ -3,6 +3,7 @@ import { Navigate, NavLink, Route, Routes, useLocation, useParams } from "react-
 
 import { useAuth } from "./auth";
 import { Alert } from "./components/common";
+import { LessonNotice } from "./components/Lesson";
 import { NavIcon } from "./components/NavIcon";
 import { SyncIndicator } from "./components/SyncIndicator";
 import { CrownIcon } from "./components/TeacherIcon";
@@ -172,6 +173,7 @@ export function App() {
           )}
         </footer>
       </div>
+      <LessonNotice />
       <TeacherDock />
     </div>
   );

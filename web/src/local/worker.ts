@@ -8,7 +8,9 @@ import type { Answer, Ask, Stage } from "./protocol";
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const RUNTIME = new URL(`${import.meta.env.BASE_URL}runtime/${import.meta.env.VITE_RUNTIME}/`, scope.location.origin);
-const DISK = "/data";
+/** Only to see the game of a link: nothing is read from the browser's storage nor kept there. */
+const GUEST = scope.name === "guest";
+const DISK = GUEST ? "/tmp/guest" : "/data";
 const DATABASE = `${DISK}/teachess.sqlite`;
 const SAVE_EVERY_MS = 5_000;
 const ANSWER_TIMEOUT_MS = 120_000; // the Teacher's AI thinks before it writes
@@ -125,7 +127,7 @@ class Disk {
 }
 
 async function open() {
-  await onlyTab();
+  if (!GUEST) await onlyTab();
   stage("loading");
   const [{ loadPyodide }, archive] = await Promise.all([
     import(/* @vite-ignore */ new URL("pyodide.mjs", RUNTIME).href) as Promise<{
@@ -139,9 +141,9 @@ async function open() {
   const python = await loadPyodide({ indexURL: RUNTIME.href });
   python.unpackArchive(archive, "zip", { extractDir: "/app" });
   python.FS.mkdirTree(DISK);
-  python.FS.mount(python.FS.filesystems.IDBFS, {}, DISK);
+  if (!GUEST) python.FS.mount(python.FS.filesystems.IDBFS, {}, DISK);
   const disk = new Disk(python.FS);
-  await disk.sync(true);
+  if (!GUEST) await disk.sync(true);
 
   python.globals.set("page", host);
   const program = (await python.runPythonAsync(`
@@ -149,10 +151,10 @@ import sys
 sys.path.insert(0, "/app")
 from pathlib import Path
 from teachess.browser import Runtime, check_copy
-Runtime(page, Path("${DATABASE}"))
+Runtime(page, Path("${DATABASE}"), guest=${GUEST ? "True" : "False"})
 `)) as Program;
   await program.start();
-  setInterval(() => void disk.save().catch(console.error), SAVE_EVERY_MS);
+  if (!GUEST) setInterval(() => void disk.save().catch(console.error), SAVE_EVERY_MS);
   return { python, disk, program };
 }
 
@@ -172,7 +174,7 @@ async function answer(ask: Ask) {
     const reply = await program.request(ask.method, ask.path, ask.body ?? undefined);
     const [status, body] = reply.toJs();
     reply.destroy();
-    if (ask.method !== "GET") void disk.save().catch(console.error);
+    if (ask.method !== "GET" && !GUEST) void disk.save().catch(console.error);
     return { status, body };
   }
   if (ask.type === "copy") return { status: 200, body: python.FS.readFile(DATABASE) };

@@ -9,6 +9,7 @@ import type {
   GameExercises,
   GameInsights,
   GameList,
+  LatestLesson,
   GeneralQuestion,
   ImportResult,
   Job,
@@ -122,6 +123,12 @@ export const api = {
   /** Only for games imported by hand, like `deleteGame`. */
   setPlayer: (id: number, color: Color) => put<unknown>(`/api/games/${id}/player`, { color }),
   deleteGame: (id: number) => request<unknown>(`/api/games/${id}`, { method: "DELETE" }),
+  setFavorite: (id: number, favorite: boolean) => put<unknown>(`/api/games/${id}/favorite`, { favorite }),
+  /** The analysis as an address that anyone can open. */
+  gameLink: (id: number) => request<{ url: string }>(`/api/games/${id}/link`).then((r) => r.url),
+  /** Only in the page that opens those links (local/shared.ts). */
+  openShared: (data: string) => post<{ game_id: number }>("/api/shared", { data }),
+  lesson: (user: string) => request<LatestLesson>(`/api/users/${encodeURIComponent(user)}/lesson`),
   gameInsights: (id: number) => request<GameInsights>(`/api/games/${id}/insights`),
   openings: (user: string, query = "") =>
     request<OpeningList>(`/api/users/${encodeURIComponent(user)}/openings${query ? `?${query}` : ""}`),

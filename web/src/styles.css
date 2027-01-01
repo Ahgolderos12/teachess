@@ -6063,3 +6063,420 @@ button.story-moment:focus-visible {
     display: none;
   }
 }
+
+/* --- filters of the games list ------------------------------------------------------- */
+
+.games-filters,
+.games-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.games-filters input[type="search"] {
+  flex: 1 1 220px;
+  max-width: 320px;
+  min-width: 0;
+  min-height: 44px;
+  margin-right: 8px;
+}
+
+.games-order {
+  margin-top: 14px;
+}
+
+.games-order > span {
+  margin-right: auto;
+}
+
+.games-order select {
+  min-height: 40px;
+}
+
+.filter-pill {
+  display: inline-flex;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.filter-pill > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-pill:hover {
+  background: var(--accent-soft);
+}
+
+.filter-pill-on,
+.filter-pill-on:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+.filter-pill > .filter-clear {
+  margin-left: -12px;
+  padding: 0 14px 0 10px;
+}
+
+.filter-pill svg {
+  width: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.filter-pill .star {
+  width: 17px;
+  fill: var(--highlight);
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
+.filter-menu {
+  position: fixed;
+  inset: var(--top) auto auto var(--left);
+  width: 290px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - var(--top) - 12px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 10px 30px rgb(15 47 40 / 0.18);
+}
+
+.filter-menu::backdrop {
+  background: none;
+}
+
+.filter-menu-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+}
+
+.filter-menu h2 {
+  display: none; /* the button beside it already says it */
+}
+
+.filter-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.filter-option:hover {
+  background: var(--surface-2);
+}
+
+.filter-option[aria-pressed="true"] {
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+
+.filter-option small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.filter-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 10px 8px 6px;
+  border-top: 1px solid var(--border);
+}
+
+.filter-dates label {
+  min-width: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.filter-dates input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 6px;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .games-filters input[type="search"] {
+    flex-basis: 100%;
+    max-width: none;
+    margin-right: 0;
+  }
+
+  .filter-pill > button {
+    padding: 0 13px;
+  }
+
+  .filter-menu {
+    inset: auto 0 0;
+    width: auto;
+    max-width: none;
+    max-height: 80dvh;
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0;
+  }
+
+  .filter-menu::backdrop {
+    background: rgb(15 47 40 / 0.35);
+  }
+
+  .filter-menu h2 {
+    display: block;
+    margin: 8px 12px;
+  }
+
+  .filter-menu-body {
+    padding: 8px 8px calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .filter-option {
+    min-height: 50px;
+  }
+
+  .filter-dates input {
+    min-height: 44px;
+    font-size: 1rem; /* smaller, an iPhone zooms in */
+  }
+}
+
+/* --- favourites and sharing ------------------------------------------------------------ */
+
+.favorite-button {
+  position: relative;
+  z-index: 1; /* over the link that covers the card */
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: -6px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.favorite-button .star {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.favorite-button:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.favorite-button[aria-pressed="true"] {
+  color: #8a6400;
+}
+
+.favorite-button[aria-pressed="true"] .star {
+  fill: var(--highlight);
+}
+
+.share-button {
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.share-link {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.share-link input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+}
+
+.shared-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px max(1rem, env(safe-area-inset-right)) 10px max(1rem, env(safe-area-inset-left));
+  background: var(--rail);
+  color: var(--rail-text);
+}
+
+.shared-head .brand {
+  display: flex;
+}
+
+.shared-try,
+.shared-try:hover {
+  background: var(--highlight);
+  color: var(--accent-strong);
+}
+
+.shared-note {
+  margin: 0 0 1rem;
+}
+
+/* --- the lesson of a game -------------------------------------------------------------- */
+
+.lesson-title {
+  font-size: 1.2rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.lesson-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--accent-strong);
+  color: #fff;
+}
+
+.lesson-card :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--highlight);
+}
+
+.lesson-card .teacher-icon,
+.lesson-notice .teacher-icon {
+  flex: none;
+  width: auto;
+  height: 18px;
+}
+
+.lesson-card p,
+.lesson-notice p {
+  max-width: 68ch;
+  margin: 0;
+}
+
+.lesson-card .lesson-habit {
+  color: #cfe0d6;
+}
+
+.lesson-card .outside-link {
+  margin-top: 6px;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lesson-notice {
+  position: fixed;
+  right: 24px;
+  bottom: 104px; /* over the Teacher's button */
+  z-index: 19;
+  width: min(360px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 18px 18px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(15 47 40 / 0.22);
+}
+
+.lesson-notice header {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 -18px 6px;
+  padding: 0 6px 0 18px;
+  background: var(--accent-strong);
+  color: #fff;
+  font-weight: 600;
+}
+
+.lesson-notice header button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.lesson-notice header button svg {
+  width: 13px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.lesson-notice .lesson-habit {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+@media (max-width: 900px) {
+  .lesson-notice {
+    right: 12px;
+    left: 12px;
+    bottom: calc(var(--bar-room) + 4px);
+    width: auto;
+  }
+}

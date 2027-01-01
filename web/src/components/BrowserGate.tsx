@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 
 import { getOpening, keepData, onOpening } from "../local/client";
+import { SHARED } from "../local/shared";
 import { Alert, Loading } from "./common";
 import { TeacherIcon } from "./TeacherIcon";
 
@@ -9,7 +10,7 @@ export function BrowserGate({ children }: { children: ReactNode }) {
   const opening = useSyncExternalStore(onOpening, getOpening);
   const ready = "stage" in opening && opening.stage === "ready";
   useEffect(() => {
-    if (ready) keepData();
+    if (ready && !SHARED) keepData();
   }, [ready]);
   if (ready) return children;
   return (
@@ -25,7 +26,7 @@ export function BrowserGate({ children }: { children: ReactNode }) {
         <p>Teachess ya está abierto en otra pestaña. Ciérrala para usarlo aquí.</p>
       ) : (
         <>
-          <Loading label="Preparando el tablero…" />
+          <Loading label={SHARED ? "Abriendo la partida…" : "Preparando el tablero…"} />
           <p className="muted small">La primera vez tarda más: se descarga entero en tu dispositivo.</p>
         </>
       )}

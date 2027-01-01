@@ -7,6 +7,7 @@ import { clocksAt, formatClock } from "../clock";
 import { EvalBar, MoveList, WinChart } from "../components/analysis";
 import { Board, PieceIcon } from "../components/Board";
 import { BoardViews } from "../components/BoardViews";
+import { SHARED } from "../local/shared";
 import { Alert, JobProgress, Loading } from "../components/common";
 import { GameDepth } from "../components/GameDepth";
 import { GameHeader, turningLabel } from "../components/GameHeader";
@@ -41,7 +42,10 @@ const LAST_MOVE: CSSProperties = { backgroundColor: "rgba(255, 210, 0, 0.38)" };
 
 export function GamePage() {
   const { id } = useParams();
-  const gameId = Number(id);
+  return <Game id={Number(id)} />;
+}
+
+export function Game({ id: gameId }: { id: number }) {
   const game = useAsync(
     () =>
       Number.isInteger(gameId) && gameId > 0
@@ -237,7 +241,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   return (
     <div className="game-page">
       <GameHeader game={game} insights={insights.data}>
-        {game.platform === "pgn" && <ImportedGameActions game={game} reload={reload} />}
+        {game.platform === "pgn" && !SHARED && <ImportedGameActions game={game} reload={reload} />}
       </GameHeader>
 
       {!analyzed && (

@@ -4,6 +4,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { Alert, Loading } from "../components/common";
 import { ExerciseCard } from "../components/ExerciseCard";
+import { LatestLessonCard } from "../components/Lesson";
 import { Moves } from "../components/Moves";
 import { TeacherIcon } from "../components/TeacherIcon";
 import { TeacherForm, TeacherMessages } from "../components/TeacherChat";
@@ -81,6 +82,7 @@ function Teacher({ user }: { user: string }) {
         </div>
         <Talk />
       </div>
+      <LatestLessonCard user={user} />
       <Memory user={user} memory={memory} />
     </div>
   );

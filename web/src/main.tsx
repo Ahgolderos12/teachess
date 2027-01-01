@@ -8,6 +8,8 @@ import { BrowserGate } from "./components/BrowserGate";
 import { InstallNotice } from "./components/InstallNotice";
 import { watchInstall } from "./install";
 import { IN_BROWSER } from "./local/client";
+import { SHARED } from "./local/shared";
+import { SharedApp } from "./SharedApp";
 import { StatusProvider } from "./status";
 import { SyncProvider } from "./sync";
 import { TeacherProvider } from "./teacher";
@@ -20,7 +22,7 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Falta el elemento #root");
 
 applyTheme();
-watchInstall();
+if (!SHARED) watchInstall(); // someone came to see one game
 
 const Gate = IN_BROWSER ? BrowserGate : Fragment;
 
@@ -33,7 +35,7 @@ createRoot(root).render(
             <SyncProvider>
               <TeacherProvider>
                 <TeacherChatProvider>
-                  <App />
+                  {SHARED ? <SharedApp /> : <App />}
                 </TeacherChatProvider>
               </TeacherProvider>
             </SyncProvider>

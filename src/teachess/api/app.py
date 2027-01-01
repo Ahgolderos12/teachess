@@ -40,6 +40,7 @@ from teachess.config import Effort
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.models import QUICK_DEPTH
+from teachess.engine.shared import MAX_LENGTH, SharedGameError, unpack_game
 from teachess.ingest.models import Color, ImportedGame, Platform
 from teachess.memory.models import MAX_THOUGHT
 from teachess.patterns.filters import DAY_BLOCKS, GameFilter
@@ -85,6 +86,7 @@ class ApiConfig:
     updater: Updater | None = None  # only the installed program updates itself from the web
     # A web page has no threads, sockets nor processes: browser.py does these its own way.
     in_page: bool = False
+    guest: bool = False  # only to look at the game of a link: nothing of it is kept
     once: Callable[[tuple[str, ...], Callable[[], Any]], Any] = lambda _, step: step()
     analyse_games: Callable[..., dict[str, Any]] = analyse_games
     start_sync: Callable[[SyncService], None] = SyncService.start
@@ -146,6 +148,14 @@ class ExerciseAnswer(BaseModel):
 
 class PlayerRequest(BaseModel):
     color: Literal["white", "black"]
+
+
+class FavoriteRequest(BaseModel):
+    favorite: bool
+
+
+class SharedRequest(BaseModel):
+    data: str = Field(max_length=MAX_LENGTH)
 
 
 class PlayersRequest(BaseModel):
@@ -459,6 +469,7 @@ def create_app(config: ApiConfig) -> FastAPI:
                 raise HTTPException(404, f"No existe la partida {game_id}.")
             report = load_game_report(conn, game_id)
             analysis = repo.get_move_analysis(conn, game_id) if report else []
+            favorite = game_id in repo.get_favorites(conn)
         try:
             detail = serializers.game_detail(stored, report, analysis)
         except ValueError:
@@ -471,7 +482,46 @@ def create_app(config: ApiConfig) -> FastAPI:
             )
         if waiting:
             start_refining()
-        return {**detail, **backend.game_overview(game_id), "refining": waiting}
+        return {
+            **detail,
+            **backend.game_overview(game_id),
+            "refining": waiting,
+            "favorite": favorite,
+        }
+
+    @app.put("/api/games/{game_id}/favorite")
+    def set_favorite(game_id: int, body: FavoriteRequest) -> dict[str, Any]:
+        with backend.connection() as conn:
+            if repo.get_game(conn, game_id) is None:
+                raise HTTPException(404, f"No existe la partida {game_id}.")
+            repo.set_favorite(conn, game_id, body.favorite)
+        return {"favorite": body.favorite}
+
+    @app.get("/api/games/{game_id}/link")
+    def link_of_game(game_id: int) -> dict[str, str]:
+        """An address anyone can open to see the analysis; the game travels inside it."""
+        try:
+            return {"url": backend.share_link(game_id)}
+        except ToolInputError as exc:
+            raise HTTPException(404, str(exc)) from None
+
+    if config.guest:
+
+        @app.post("/api/shared")
+        def open_shared(body: SharedRequest) -> dict[str, int]:
+            """Keep the game of a link, to see it like any other."""
+            try:
+                shared, moves, depth = unpack_game(body.data)
+            except SharedGameError as exc:
+                raise HTTPException(400, str(exc)) from None
+            # Not counted, so that one game does not pass for the player's statistics.
+            shared = replace(shared, rated=False)
+            with backend.connection() as conn:
+                repo.insert_game(conn, shared)
+                game_id = repo.list_games(conn)[0].id
+                # New moves are tried at the depth of the game: no more than this device can do.
+                repo.save_move_analysis(conn, game_id, moves, min(depth, config.engine_depth))
+            return {"game_id": game_id}
 
     def imported_by_hand(conn: sqlite3.Connection, game_id: int) -> StoredGame:
         stored = repo.get_game(conn, game_id)
@@ -542,6 +592,13 @@ def create_app(config: ApiConfig) -> FastAPI:
     ) -> dict[str, Any]:
         try:
             return backend.diagnosis(username, window)
+        except ToolInputError as exc:
+            raise HTTPException(404, str(exc)) from None
+
+    @app.get("/api/users/{username}/lesson")
+    def user_lesson(username: str) -> dict[str, Any]:
+        try:
+            return backend.latest_lesson(username)
         except ToolInputError as exc:
             raise HTTPException(404, str(exc)) from None
 
