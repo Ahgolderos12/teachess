@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { PieceShape } from "./Board";
 import type { Color } from "../types";
 
@@ -7,11 +9,13 @@ export function MiniBoard({
   orientation = "white",
   lastMove,
   label,
+  children,
 }: {
   fen: string;
   orientation?: Color;
   lastMove?: string; // UCI
   label?: string; // what it shows; without it the board is decoration
+  children?: ReactNode; // drawn under the pieces, as SVG
 }) {
   const at = (square: string) => {
     const file = square.charCodeAt(0) - 97;
@@ -25,11 +29,11 @@ export function MiniBoard({
       viewBox="0 0 360 360"
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
-      <rect width="360" height="360" fill="#eef1dd" />
+      <rect width="360" height="360" fill="var(--board-light)" />
       {Array.from({ length: 64 }, (_, i) => [i % 8, Math.floor(i / 8)] as const)
         .filter(([x, y]) => (x + y) % 2 === 1)
         .map(([x, y]) => (
-          <rect key={`${x}${y}`} x={x * 45} y={y * 45} width="45" height="45" fill="#6f9c7c" />
+          <rect key={`${x}${y}`} x={x * 45} y={y * 45} width="45" height="45" fill="var(--board-dark)" />
         ))}
       {tinted.map((square) => (
         <rect
@@ -41,6 +45,7 @@ export function MiniBoard({
           fill="rgba(255, 210, 0, 0.42)"
         />
       ))}
+      {children}
       {pieces(fen).map(({ square, type, white }) => (
         <g key={square} transform={`translate(${at(square).x * 45} ${at(square).y * 45})`}>
           <PieceShape type={type} white={white} />

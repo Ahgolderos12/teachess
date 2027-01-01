@@ -330,7 +330,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
                   aria-pressed={bestArrow}
                   aria-label="Ver siempre la mejor jugada"
                   onClick={toggleBestArrow}
-                  title="Señala siempre la mejor jugada con una flecha verde. En las imprecisiones y los errores sale aunque esté apagado"
+                  title="Señala siempre la mejor jugada con una flecha. En las imprecisiones y los errores sale aunque esté apagado"
                 >
                   <svg className="arrow-icon" viewBox="0 0 16 16" aria-hidden="true">
                     <path d="M3 13 12 4M6 4h6v6" />

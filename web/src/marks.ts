@@ -13,7 +13,7 @@ import type {
   MoveEvaluation,
 } from "./types";
 
-export const BEST_ARROW = "#155443";
+export const BEST_ARROW = "var(--arrow-best)"; // the player chooses it: theme.ts
 export const PLAYED_ARROW = "#c8371e";
 const ATTACK_ARROW = "#e08a00";
 
@@ -51,7 +51,7 @@ const ring = (color: string, tint: string): CSSProperties => ({
   backgroundImage: `linear-gradient(${tint}, ${tint})`, // over the square's own colour
 });
 const DANGER = ring(PLAYED_ARROW, "rgba(200, 55, 30, 0.5)");
-const CHANCE = ring(BEST_ARROW, "rgba(21, 84, 67, 0.5)");
+const CHANCE = ring(BEST_ARROW, `color-mix(in srgb, ${BEST_ARROW} 50%, transparent)`);
 /** The king under attack glows, like in most chess sites. */
 const CHECKED: CSSProperties = {
   backgroundImage: "radial-gradient(circle, rgba(240, 40, 40, 0.95) 15%, rgba(240, 40, 40, 0) 75%)",

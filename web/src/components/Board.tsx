@@ -1,11 +1,12 @@
 import { Chess, type Square } from "chess.js";
 import { type ComponentProps, type CSSProperties, type JSX, useEffect, useMemo, useRef, useState } from "react";
-import { Chessboard, ChessboardProvider, defaultArrowOptions } from "react-chessboard";
+import { Chessboard, ChessboardProvider, defaultArrowOptions, defaultPieces } from "react-chessboard";
 
 import { badgePosition } from "../badges";
 import { sideToMove } from "../format";
 import type { BoardArrow, MotifIcon } from "../marks";
 import { play, soundOf } from "../sound";
+import { CLASSIC, useTheme } from "../theme";
 import type { Badge } from "../types";
 import { BoardArrows, MotifSeal, OwnArrows } from "./BoardArrows";
 import { MoveBadge } from "./MoveBadge";
@@ -13,9 +14,6 @@ import { MoveBadge } from "./MoveBadge";
 type BoardOptions = NonNullable<ComponentProps<typeof Chessboard>["options"]>;
 
 const BADGE_SIZE = 6; // % of the board
-const INK = "#17201c";
-const LIGHT = "#eef1dd";
-const DARK = "#6f9c7c";
 const YELLOW = "#fccb43";
 
 const SELECTED: CSSProperties = { boxShadow: `inset 0 0 0 4px ${YELLOW}` };
@@ -45,13 +43,23 @@ export const SHAPES: Record<string, [body: string, detail: string]> = {
   ],
 };
 
-/** A piece within its 45×45 square. */
-export function PieceShape({ type, white }: { type: string; white: boolean }) {
+/** A piece within its 45×45 square, from the set the player chose unless told which (`classic`). */
+export function PieceShape({ type, white, classic }: { type: string; white: boolean; classic?: boolean }) {
+  const chosen = useTheme("pieces") === CLASSIC;
+  if (classic ?? chosen) {
+    return (
+      <svg width="45" height="45">
+        {defaultPieces[`${white ? "w" : "b"}${type}`]?.()}
+      </svg>
+    );
+  }
   const [body, detail] = SHAPES[type]!;
+  const side = white ? "white" : "black";
+  const line = `var(--piece-${side}-line)`;
   return (
     <g strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
-      <path d={body} fill={white ? "#fff" : INK} stroke={INK} />
-      {detail && <path d={detail} fill="none" stroke={white ? INK : LIGHT} />}
+      <path d={body} fill={`var(--piece-${side})`} stroke={line} />
+      {detail && <path d={detail} fill="none" stroke={white ? line : "var(--piece-black-detail)"} />}
     </g>
   );
 }
@@ -86,13 +94,13 @@ const LOOK: BoardOptions = {
   allowDrawingArrows: true,
   arrowOptions: {
     ...defaultArrowOptions,
-    colors: { ...defaultArrowOptions.colors, default: YELLOW },
+    colors: { ...defaultArrowOptions.colors, default: "var(--arrow-own)" },
   },
   pieces: PIECES,
-  lightSquareStyle: { backgroundColor: LIGHT },
-  darkSquareStyle: { backgroundColor: DARK },
-  lightSquareNotationStyle: { color: "#3c6148" },
-  darkSquareNotationStyle: { color: INK },
+  lightSquareStyle: { backgroundColor: "var(--board-light)" },
+  darkSquareStyle: { backgroundColor: "var(--board-dark)" },
+  lightSquareNotationStyle: { color: "var(--board-on-light)" },
+  darkSquareNotationStyle: { color: "var(--board-on-dark)" },
 };
 
 const NO_ARROWS: BoardArrow[] = [];
