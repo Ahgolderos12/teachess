@@ -123,12 +123,11 @@ def main() -> None:
     runtime = WORK.with_name("browser-runtime")
     shutil.rmtree(runtime, ignore_errors=True)
     version = build_runtime(runtime)
-    release = (ROOT / "packaging" / "web-release.txt").read_text().strip()
     subprocess.run(
         [NPX, "vite", "build", "--mode", "browser", "--base", base, "--outDir", OUT],
         cwd=WEB,
         check=True,
-        env={**os.environ, "VITE_RUNTIME": version, "VITE_RELEASE": release},
+        env={**os.environ, "VITE_RUNTIME": version},
     )
     shutil.copytree(runtime, OUT / "runtime" / version)
     shutil.copy(OUT / "index.html", OUT / "404.html")  # so that every address opens the app

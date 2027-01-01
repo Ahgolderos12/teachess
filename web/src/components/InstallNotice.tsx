@@ -1,69 +1,77 @@
-import { useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
 
 import { dismissInstall, install, useInstall } from "../install";
 import { saveCopy } from "../local/client";
-import { useStatus } from "../status";
-import { useTeacher } from "../teacher";
 import { CrownIcon } from "./TeacherIcon";
 
-/** Offers to put Teachess on the home screen of the phone. It opens by itself only in Hoy. */
+/** Opens by itself on a phone's browser and offers to put Teachess on the home screen. */
 export function InstallNotice() {
-  const { way, open, asked, installed } = useInstall();
-  const { status } = useStatus();
-  const { panelOpen } = useTeacher();
-  const { pathname } = useLocation();
-  if (!open || !status || panelOpen || (!way && !installed)) return null;
-  if (pathname !== "/" && !asked) return null;
-  const hasGames = status.users.length > 0;
+  const { way, open, installed, hasGames } = useInstall();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const shown = open && (way !== null || installed);
+  useEffect(() => {
+    if (!shown) return;
+    dialog.current?.showModal();
+    dialog.current?.focus(); // not the cross, which would open with its focus ring
+  }, [shown]);
+  if (!shown) return null;
 
   return (
-    <section className="install" aria-label="Instalar Teachess">
-      <div className="install-head">
-        <span className="install-icon">
-          <CrownIcon />
-        </span>
-        <h2>{installed ? "Teachess ya está instalado" : "Instala Teachess"}</h2>
-        <button type="button" className="install-close" onClick={dismissInstall} aria-label="Cerrar">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
-      </div>
-      {installed ? (
-        <p>Cierra esta pestaña y ábrelo desde su icono. Tus partidas ya están ahí.</p>
-      ) : way === "button" ? (
-        <>
-          <p>Se abre desde su icono, a pantalla completa y con tus mismas partidas.</p>
-          <button type="button" className="button button-gold" onClick={() => void install()}>
-            Instalar
+    <dialog
+      ref={dialog}
+      className="install"
+      tabIndex={-1}
+      aria-labelledby="install-title"
+      onClose={dismissInstall}
+      onClick={(event) => event.target === dialog.current && dismissInstall()}
+    >
+      <div className="install-body">
+        <div className="install-head">
+          <span className="install-icon">
+            <CrownIcon />
+          </span>
+          <h2 id="install-title">{installed ? "Teachess ya está instalado" : "Instala Teachess"}</h2>
+          <button type="button" className="install-close" onClick={dismissInstall} aria-label="Cerrar">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
-        </>
-      ) : way === "menu" ? (
-        <ol>
-          <li>Abre el menú del navegador.</li>
-          <li>
-            Toca <b>Añadir a pantalla de inicio</b> o <b>Instalar</b>.
-          </li>
-        </ol>
-      ) : (
-        <>
+        </div>
+        {installed ? (
+          <p>Cierra esta pestaña y ábrelo desde su icono. Tus partidas ya están ahí.</p>
+        ) : way === "button" ? (
+          <>
+            <p>Se abre desde su icono, a pantalla completa y con tus mismas partidas.</p>
+            <button type="button" className="button button-gold" onClick={() => void install()}>
+              Instalar
+            </button>
+          </>
+        ) : way === "menu" ? (
           <ol>
+            <li>Abre el menú del navegador.</li>
             <li>
-              Toca <b>Compartir</b> <ShareIcon />. Si no lo ves, está en el menú de la barra de la
-              dirección.
-            </li>
-            <li>
-              Baja y elige <b>Añadir a pantalla de inicio</b>.
-            </li>
-            <li>
-              Toca <b>Añadir</b>.
+              Toca <b>Añadir a pantalla de inicio</b> o <b>Instalar</b>.
             </li>
           </ol>
-          {hasGames ? <TakeGames /> : <p>Hazlo antes de traer tus partidas: la app las guarda aparte.</p>}
-        </>
-      )}
-    </section>
+        ) : (
+          <>
+            <p>Son tres toques: Apple no deja hacerlo con uno.</p>
+            <ol>
+              <li>
+                <b>Compartir</b> <ShareIcon /> (o dentro del menú «···»)
+              </li>
+              <li>
+                <b>Añadir a pantalla de inicio</b>
+              </li>
+              <li>
+                <b>Añadir</b>
+              </li>
+            </ol>
+            {hasGames && <TakeGames />}
+          </>
+        )}
+      </div>
+    </dialog>
   );
 }
 
@@ -77,9 +85,8 @@ function TakeGames() {
   return (
     <>
       <p>
-        La app puede abrirse vacía. Escribe en ella tu usuario y tus partidas vuelven a descargarse.
-        Para conservar también tus ejercicios y notas, guarda una copia y recupérala en Partidas,
-        «Importar».
+        La app puede abrirse vacía: escribe tu usuario y tus partidas se descargan otra vez. Si
+        quieres conservar tus ejercicios y notas, guarda una copia y ábrela en Partidas, «Importar».
       </p>
       <button type="button" className="button button-on-dark" onClick={() => void save()}>
         Guardar una copia

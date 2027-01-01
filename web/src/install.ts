@@ -3,7 +3,8 @@ import { useSyncExternalStore } from "react";
 
 import { IN_BROWSER } from "./local/client";
 
-const DISMISSED_KEY = "teachess.install.dismissed"; // remembered by the browser
+const DISMISSED_KEY = "teachess.install.dismissed"; // when, remembered by the browser
+const ASK_AGAIN_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Chrome's own question. TypeScript does not know it: it is not a standard. */
 interface InstallPrompt extends Event {
@@ -17,8 +18,8 @@ export type InstallWay = "share" | "menu" | "button";
 export interface InstallState {
   way: InstallWay | null; // null: nothing to offer on this device
   open: boolean;
-  asked: boolean; // opened by the player, so on any screen
   installed: boolean; // just now, from this page
+  hasGames: boolean | null; // null while Teachess is still opening
 }
 
 export type Phone = "ios" | "android";
@@ -31,7 +32,7 @@ export function phoneOf(userAgent: string, touchPoints: number): Phone | null {
   return /Android/.test(userAgent) && !/; wv\)/.test(userAgent) ? "android" : null;
 }
 
-let state: InstallState = { way: null, open: false, asked: false, installed: false };
+let state: InstallState = { way: null, open: false, installed: false, hasGames: null };
 let question: InstallPrompt | null = null;
 const listeners = new Set<() => void>();
 
@@ -47,7 +48,7 @@ export function watchInstall() {
     window.matchMedia("(display-mode: standalone)").matches ||
     (navigator as { standalone?: boolean }).standalone === true;
   if (!IN_BROWSER || !phone || inApp) return;
-  const open = !readDismissed();
+  const open = !dismissedLately();
   if (phone === "ios") return change({ way: "share", open });
 
   // Only on Android. An iPhone older than iOS 26 would keep the games of the icon apart from
@@ -61,19 +62,24 @@ export function watchInstall() {
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     question = event as InstallPrompt;
-    change({ way: "button", open: !readDismissed() });
+    change({ way: "button", open: !dismissedLately() });
   });
-  window.addEventListener("appinstalled", () => change({ way: null, open: true, asked: true, installed: true }));
+  window.addEventListener("appinstalled", () => change({ way: null, open: true, installed: true }));
 }
 
 export function openInstall() {
-  change({ open: true, asked: true });
+  change({ open: true });
+}
+
+/** The pop-up is there before Teachess is, and only then it is known. */
+export function tellGames(hasGames: boolean) {
+  if (hasGames !== state.hasGames) change({ hasGames });
 }
 
 export function dismissInstall() {
-  change({ open: false, asked: false });
+  change({ open: false });
   try {
-    localStorage.setItem(DISMISSED_KEY, "1");
+    localStorage.setItem(DISMISSED_KEY, String(Date.now()));
   } catch {
     // Private windows may refuse storage: the choice lasts until the page is closed.
   }
@@ -101,9 +107,9 @@ export function useInstall(): InstallState {
   );
 }
 
-function readDismissed(): boolean {
+function dismissedLately(): boolean {
   try {
-    return localStorage.getItem(DISMISSED_KEY) === "1";
+    return Date.now() - Number(localStorage.getItem(DISMISSED_KEY)) < ASK_AGAIN_MS;
   } catch {
     return false;
   }
