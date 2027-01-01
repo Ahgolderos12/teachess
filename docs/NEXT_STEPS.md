@@ -62,6 +62,7 @@
 
 - [x] Límites de error de Chess.com, «Genial» al castigar un error, precisión y ELO de la partida ajustados con datos reales. Decisiones en `CLAUDE.md`.
 - [x] ELO de la partida: una victoria ya no tapa una partida llena de errores (1050 → 250 en la que señaló el usuario).
+- [x] ELO de la partida: las jugadas hechas con la partida ya perdida no cuentan (1150 → 250 contra michailfisch, como Chess.com).
 - [ ] Que el usuario diga si ahora cuadra. Con más capturas de revisiones se afina el ELO de la partida.
 
 ## Ajustes y partidas no evaluadas (2027-01-01)

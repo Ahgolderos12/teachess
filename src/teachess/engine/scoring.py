@@ -55,7 +55,13 @@ _EXPECTED_ACCURACY = 64.0
 _RATING_PER_POINT = 15.0
 _RATING_BELOW = 1.05
 _RATING_BY_SCORE = {1.0: 425.0, 0.5: 225.0, 0.0: 25.0}
+# However bad the game, no figure is further than this below the player's rating: Chess.com gave 250
+# to a 1033 and 1150 to players of about 1900 with 36 % and 43 %, and Chessigma 250 to a 1044.
+_RATING_MAX_DROP = 800.0
 GAME_RATING_MIN_MOVES = 10
+# With less than this chance of winning nothing is left to lose, so almost any move counts as
+# accurate: 47 such moves after dropping the queen took a terrible game to 80 %.
+_LOST_WIN = 10.0
 
 
 def white_cp(evaluation: PositionEval) -> int:
@@ -103,6 +109,17 @@ def played_loss(move: MoveAnalysis) -> float:
     return accuracy_loss(move.eval_before, move.win_loss, mover)
 
 
+def game_rating_losses(moves: Iterable[MoveAnalysis]) -> list[float]:
+    """`accuracy_loss` of the moves that say how well a side played: those it made when the
+    game was not lost yet. Converting a won game does count, because it can still be spoilt."""
+    return [played_loss(move) for move in moves if _chance_before(move) >= _LOST_WIN]
+
+
+def _chance_before(move: MoveAnalysis) -> float:
+    white = win_percent(move.eval_before)
+    return white if " w " in move.fen_before else 100 - white
+
+
 def _flatter(win: float) -> float:
     lowest = win_percent(PositionEval(cp=-EVAL_CLAMP_CP, mate=None, best_move=None, pv=(), depth=0))
     win = max(lowest, min(100 - lowest, win)) / 100
@@ -136,6 +153,7 @@ def game_rating(
 
     Chess.com does not publish how it works out its own, only that it compares the moves with
     what is expected at the player's rating. So does this one. `score`: 1, 0.5 or 0 points.
+    `game_accuracy` is that of `game_rating_losses`, not the one shown for the game.
     None with too few moves or without a result.
     """
     if game_accuracy is None or rating is None or score is None or moves < GAME_RATING_MIN_MOVES:
@@ -144,6 +162,7 @@ def game_rating(
     above = game_accuracy - expected
     value = rating + _RATING_PER_POINT * above + _RATING_BY_SCORE[score]
     value -= _RATING_BELOW * min(0.0, above) ** 2
+    value = max(value, rating - _RATING_MAX_DROP)
     return max(100, min(3200, 50 * round(value / 50)))
 
 
