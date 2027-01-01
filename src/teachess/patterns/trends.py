@@ -8,12 +8,12 @@ from datetime import UTC, date, datetime, timedelta
 from statistics import mean
 from typing import Any
 
-from teachess.engine.scoring import accuracy, played_loss
 from teachess.patterns.diagnosis import phase_error_rates, record, sustained_advantage
 from teachess.patterns.facts import GameFacts
 from teachess.patterns.ratings import rating_after
 
 PERIOD_MONTHS = 3
+PERIOD_GAMES = 10  # analysed; fewer say nothing (also in web/src/trends.ts)
 # A game further than this from the previous one starts another session.
 SESSION_GAP = timedelta(hours=1)
 SESSION_MONTHS = 12  # older habits say little about today's
@@ -23,13 +23,15 @@ POSITIONS = ((1, "1.ª partida"), (2, "2.ª partida"), (3, "3.ª partida"),
 
 
 def compare_periods(finished: Sequence[GameFacts], today: date | None = None) -> dict[str, Any]:
-    """The last three months and the three before them (`finished` newest first)."""
+    """The last three months and the three before them (`finished` newest first).
+
+    Someone who was not playing then is compared with the last three months they did play.
+    """
     today = today or datetime.now(UTC).date()
     middle = months_before(today, PERIOD_MONTHS)
-    start = months_before(today, 2 * PERIOD_MONTHS)
-    dated = [(f, (f.stored.game.played_at or "")[:10]) for f in finished]
+    dated = [(f, day[:10]) for f in finished if (day := f.stored.game.played_at)]
     recent = [f for f, day in dated if day > middle.isoformat()]
-    previous = [f for f, day in dated if start.isoformat() < day <= middle.isoformat()]
+    until, previous = _previous([(f, day) for f, day in dated if day <= middle.isoformat()], middle)
     # One rating has to stand for both: the class most played lately.
     classes = Counter(f.time_class for f in recent if f.user_elo is not None)
     main = classes.most_common(1)[0][0] if classes else None
@@ -38,7 +40,25 @@ def compare_periods(finished: Sequence[GameFacts], today: date | None = None) ->
         "time_class": main,
         "recent": _period(recent, main),
         "previous": _period(previous, main),
+        # Days of the previous period, and whether it is right before the recent one.
+        "previous_since": months_before(until, PERIOD_MONTHS).isoformat(),
+        "previous_until": until.isoformat(),
+        "adjacent": until == middle,
     }
+
+
+def _previous(older: list[tuple[GameFacts, str]], middle: date) -> tuple[date, list[GameFacts]]:
+    """The last day and the games of the newest three months with enough of them."""
+
+    def ending(until: date) -> list[GameFacts]:
+        since = months_before(until, PERIOD_MONTHS).isoformat()
+        return [f for f, day in older if since < day <= until.isoformat()]
+
+    for until in [middle, *(date.fromisoformat(day) for day in dict.fromkeys(d for _, d in older))]:
+        games = ending(until)
+        if sum(f.analysed for f in games) >= PERIOD_GAMES:
+            return until, games
+    return middle, ending(middle)
 
 
 def months_before(day: date, months: int) -> date:
@@ -58,7 +78,7 @@ def _period(games: list[GameFacts], main: str | None) -> dict[str, Any]:
         "record": record(games),
         "analysed": len(analysed),
         "rating": rating_after(rated[0]) if rated else None,  # at the end of the period
-        "accuracy": _avg([a for f in analysed if (a := _accuracy(f)) is not None]),
+        "accuracy": _avg([f.accuracy for f in analysed if f.accuracy is not None]),
         "blunders_per_game": _avg(blunders, 2),
         "serious_by_phase": {
             phase: row["serious_per_100"] for phase, row in phase_error_rates(analysed).items()
@@ -142,12 +162,8 @@ def _session(games: list[GameFacts]) -> dict[str, Any]:
             {"game_id": f.game_id, "outcome": f.outcome, "opponent": f.opponent} for f in games
         ],
         "rating_change": sum(changes) if changes else None,
-        "accuracy": _avg([a for f in games if f.analysed and (a := _accuracy(f)) is not None]),
+        "accuracy": _avg([f.accuracy for f in games if f.accuracy is not None]),
     }
-
-
-def _accuracy(f: GameFacts) -> float | None:
-    return accuracy(played_loss(um.move) for um in f.user_moves)
 
 
 def _share(hits: list[bool]) -> float | None:

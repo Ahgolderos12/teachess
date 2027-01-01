@@ -47,6 +47,17 @@ def test_periods_split_the_last_six_months_in_two() -> None:
     assert recent["time_losses_pct"] == 0.0
 
 
+def test_after_a_break_it_compares_with_the_last_months_played() -> None:
+    old = [game(i, f"2025-03-{i:02}T10:00:00+00:00") for i in range(1, 11)]
+    stray = game(11, "2026-08-01T10:00:00+00:00", LOSS)  # one game says nothing
+    now = game(12, "2026-12-30T10:00:00+00:00")
+    periods = compare_periods(newest_first(*old, stray, now), TODAY)
+    assert periods["previous"]["record"]["games"] == 10 and periods["adjacent"] is False
+    assert (periods["previous_since"], periods["previous_until"]) == ("2024-12-10", "2025-03-10")
+    few = compare_periods(newest_first(*old[:3], stray, now), TODAY)
+    assert few["adjacent"] is True and few["previous"]["record"]["games"] == 1
+
+
 def test_periods_without_games() -> None:
     periods = compare_periods([], TODAY)
     assert periods["time_class"] is None

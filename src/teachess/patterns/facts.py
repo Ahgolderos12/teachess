@@ -18,7 +18,7 @@ import chess.pgn
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.models import MoveAnalysis
-from teachess.engine.scoring import SERIOUS_WIN, win_percent
+from teachess.engine.scoring import SERIOUS_WIN, accuracy, played_loss, win_percent
 from teachess.patterns.opening_names import opening_family
 from teachess.report.builder import mover, opening_name, pgn_headers
 
@@ -66,6 +66,7 @@ class GameFacts:
     user_elo_before: int | None = None
     opponent_elo_before: int | None = None
     final_fen: str = chess.STARTING_FEN
+    accuracy: float | None = None  # of the player, 0-100
 
     @property
     def game_id(self) -> int:
@@ -143,6 +144,7 @@ def build_game_facts(stored: StoredGame, moves: list[MoveAnalysis] | None) -> Ga
         user_elo_before=user_elo if pre_game_in_pgn else None,
         opponent_elo_before=opponent_elo if pre_game_in_pgn else None,
         final_fen=final_board.fen(),
+        accuracy=accuracy(played_loss(um.move) for um in user_moves),
     )
 
 

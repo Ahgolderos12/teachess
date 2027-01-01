@@ -22,6 +22,9 @@ const periods = (recent: Partial<Period>, previous: Partial<Period> = {}): Perio
   time_class: "rapid",
   recent: period(recent),
   previous: period(previous),
+  previous_since: "2026-07-01",
+  previous_until: "2026-10-01",
+  adjacent: true,
 });
 
 describe("comparePeriods", () => {

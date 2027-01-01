@@ -10,7 +10,6 @@ from statistics import mean
 from typing import Any
 
 from teachess.engine.models import Classification
-from teachess.engine.scoring import accuracy, played_loss
 from teachess.patterns.cards import NOTABLE_BADGES
 from teachess.patterns.diagnosis import (
     EARLY_MOVE,
@@ -102,7 +101,7 @@ def player_stats(facts: list[GameFacts], badges: GameBadges | None = None) -> di
 
 def game_accuracy(f: GameFacts) -> float | None:
     """The player's accuracy in the game."""
-    return accuracy(played_loss(um.move) for um in f.user_moves)
+    return f.accuracy
 
 
 def game_acpl(f: GameFacts) -> float | None:

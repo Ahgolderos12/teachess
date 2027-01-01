@@ -5593,8 +5593,11 @@ button.story-moment:focus-visible {
   background: var(--surface-2);
 }
 
-.periods-verdict {
+.periods > p {
   margin: 0;
+}
+
+.periods-verdict {
   font-size: 1.15rem;
   font-weight: 700;
 }
