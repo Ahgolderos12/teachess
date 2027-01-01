@@ -343,6 +343,7 @@ export interface MoveEvaluation {
   accuracy: number; // of this move alone, 0-100
   cp_loss: number;
   classification: Classification;
+  acceptable: boolean; // good enough as an answer to an exercise
   badge: Badge;
   explanation: Explanation | null;
   created: CreatedTactic | null;

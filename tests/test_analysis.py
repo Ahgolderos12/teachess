@@ -7,6 +7,7 @@ from teachess.engine.models import CHECKMATE_CP
 from teachess.engine.scoring import (
     EVAL_CLAMP_CP,
     accuracy,
+    accuracy_loss,
     classify,
     cp_loss,
     white_cp,
@@ -29,7 +30,7 @@ def test_analyse_game_scores_and_classifies_each_move() -> None:
     assert [m.classification for m in moves] == [
         "ok",
         "ok",
-        "inaccuracy",
+        "mistake",
         "ok",
         "ok",
         "blunder",
@@ -73,10 +74,20 @@ def test_win_percent_follows_lichess_model() -> None:
 
 def test_accuracy_falls_quickly_with_each_loss() -> None:
     assert accuracy([]) is None
-    assert accuracy([0.0, 0.0]) == pytest.approx(100, abs=0.1)
-    assert accuracy([5.0]) == pytest.approx(42.0, abs=0.1)
+    assert accuracy([0.0, 0.0]) == 100
+    good, usual, bad = accuracy([1.0] * 30), accuracy([3.0] * 30), accuracy([6.0] * 30)
+    assert good and usual and bad is not None and 90 > good > usual > bad
     assert accuracy([60.0]) == 0.0
-    assert accuracy([0.0, 60.0]) == pytest.approx(50, abs=0.1)
+    # A single disaster among good moves weighs more than its share.
+    one = accuracy([0.0] * 29 + [40.0])
+    assert one is not None and one < 100 - 100 / 30
+
+
+def test_losses_cost_more_accuracy_when_the_game_is_nearly_decided() -> None:
+    level = accuracy_loss(ev(0), 10.0, chess.WHITE)
+    assert accuracy_loss(ev(600), 10.0, chess.WHITE) > level
+    assert accuracy_loss(ev(-600), 10.0, chess.BLACK) > level  # the same, from Black's side
+    assert accuracy_loss(ev(600), 0.0, chess.WHITE) == 0.0
 
 
 def test_win_loss_is_from_movers_point_of_view() -> None:
@@ -90,7 +101,7 @@ def test_dropping_eval_in_won_position_is_not_a_blunder() -> None:
     loss = win_loss(ev(800), ev(400), chess.WHITE)
     assert cp_loss(ev(800), ev(400), chess.WHITE) == 400
     assert loss == pytest.approx(13.7, abs=0.1)
-    assert classify(loss) == "inaccuracy"
+    assert classify(loss) == "mistake"
     # Already completely winning: giving back material that keeps +10 costs nothing.
     assert classify(win_loss(ev(3000), ev(1200), chess.WHITE)) == "ok"
 
@@ -101,13 +112,13 @@ def test_allowing_mate_is_penalised_by_how_much_was_left_to_lose() -> None:
     # From clearly worse (-3) to mated: still a real error, but less is lost.
     loss = win_loss(ev(-300), ev(mate=-3), chess.WHITE)
     assert loss == pytest.approx(24.9, abs=0.1)
-    assert classify(loss) == "mistake"
+    assert classify(loss) == "blunder"
     # Missing a mate while staying totally winning is not an error.
     assert classify(win_loss(ev(mate=2), ev(1500), chess.WHITE)) == "ok"
 
 
 def test_classify_thresholds() -> None:
-    assert [classify(x) for x in (9.9, 10, 19.9, 20, 29.9, 30)] == [
+    assert [classify(x) for x in (4.9, 5, 9.9, 10, 19.9, 20)] == [
         "ok",
         "inaccuracy",
         "inaccuracy",

@@ -18,7 +18,7 @@ export const BADGES: Record<Badge, BadgeInfo> = {
   },
   great: {
     label: "Genial",
-    meaning: "La única buena: cualquier otra era un error.",
+    meaning: "La única buena, o la que mejor castiga un error del rival.",
     color: "#3f6fa8",
     glyph: "!",
   },
@@ -42,7 +42,7 @@ export const BADGES: Record<Badge, BadgeInfo> = {
   },
   good: {
     label: "Buena",
-    meaning: "Pierde algo, pero menos de 10 puntos de probabilidad de ganar.",
+    meaning: "Pierde algo, pero menos de 5 puntos de probabilidad de ganar.",
     color: "#7a955f",
     path: "M6.5 12.5l3.7 3.7 7.3-8",
   },
@@ -60,13 +60,13 @@ export const BADGES: Record<Badge, BadgeInfo> = {
   },
   inaccuracy: {
     label: "Imprecisión",
-    meaning: "Pierde entre 10 y 20 puntos de probabilidad de ganar.",
+    meaning: "Pierde entre 5 y 10 puntos de probabilidad de ganar.",
     color: "#c79200",
     glyph: "?!",
   },
   mistake: {
     label: "Error",
-    meaning: "Pierde entre 20 y 30 puntos de probabilidad de ganar.",
+    meaning: "Pierde entre 10 y 20 puntos de probabilidad de ganar.",
     color: "#d9691c",
     glyph: "?",
   },
@@ -78,7 +78,7 @@ export const BADGES: Record<Badge, BadgeInfo> = {
   },
   blunder: {
     label: "Error grave",
-    meaning: "Pierde 30 puntos o más de probabilidad de ganar.",
+    meaning: "Pierde 20 puntos o más de probabilidad de ganar.",
     color: "#c8371e",
     glyph: "??",
   },

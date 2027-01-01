@@ -19,7 +19,7 @@ const METRICS: Metric[] = [
   { label: "Errores por partida", value: (s) => s.errors.per_game.mistake, digits: 2, better: "lower" },
   ...PHASES.map(
     (phase): Metric => ({
-      label: `Errores serios / 100 en ${PHASE_LABELS[phase].toLowerCase()}`,
+      label: `Errores graves / 100 en ${PHASE_LABELS[phase].toLowerCase()}`,
       value: (s) => s.errors.by_phase[phase].serious_per_100,
       better: "lower",
     }),

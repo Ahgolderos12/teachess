@@ -18,7 +18,7 @@ import chess.pgn
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.models import MoveAnalysis
-from teachess.engine.scoring import MISTAKE_WIN, win_percent
+from teachess.engine.scoring import SERIOUS_WIN, win_percent
 from teachess.report.builder import mover, opening_name, pgn_headers
 
 Outcome = Literal["win", "draw", "loss"]
@@ -99,7 +99,7 @@ class GameFacts:
         if self.outcome == "win" or not self.user_moves:
             return None
         for user_move in self.user_moves:
-            if user_move.move.win_loss < MISTAKE_WIN:
+            if user_move.move.win_loss < SERIOUS_WIN:
                 continue
             start = user_move.move.ply - 1  # index of this ply in win_curve
             if all(w < LOST_BELOW_WIN for w in self.win_curve[start:]):

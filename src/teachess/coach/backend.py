@@ -35,7 +35,7 @@ from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.analysis import PersistentCacheEngine
 from teachess.engine.models import QUICK_DEPTH, Engine, MoveAnalysis, PositionEval
-from teachess.engine.scoring import accuracy
+from teachess.engine.scoring import average_accuracy
 from teachess.memory.models import MAX_THOUGHT
 from teachess.memory.profile import SUPPOSITION_KINDS, player_memory
 from teachess.patterns.diagnosis import DEFAULT_WINDOW, diagnose
@@ -151,11 +151,11 @@ class CoachBackend:
             moves = repo.get_move_analysis(conn, game_id) if stored else []
             if stored is None or stored.analyzed_depth is None or not moves:
                 return {"story": None, "exercises": 0}
-            losses = repo.list_user_win_losses(conn, stored.game.username)
+            losses = repo.list_user_accuracy_losses(conn, stored.game.username)
         facts = build_game_facts(stored, moves)
         enough = len(losses) >= MIN_GAMES_FOR_AVERAGE
-        # Mean over every move, like the accuracy in the Progress page.
-        average = accuracy(loss for game in losses.values() for loss in game) if enough else None
+        # Mean over the games, like the accuracy in the Progress page.
+        average = average_accuracy(losses.values()) if enough else None
         return {
             "story": game_story(facts, moves, average),
             "exercises": len(game_exercises(facts)),
@@ -193,7 +193,7 @@ class CoachBackend:
         if move is not None:
             with self.engine_tools(game_id) as tools:
                 evaluation = tools.evaluate_move(target.fen_before, move, marks=True)
-        solved = evaluation is not None and evaluation["classification"] == "ok"
+        solved = evaluation is not None and evaluation["acceptable"]
         attempt = Attempt(game_id, ply, date.today(), solved)
         with self.connection() as conn:
             counted = repo.record_attempt(conn, attempt, move)

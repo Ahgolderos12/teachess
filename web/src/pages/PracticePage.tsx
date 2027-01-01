@@ -57,7 +57,7 @@ function Practice({ practice }: { practice: GameExercises }) {
       ) : exercises.length === 0 ? (
         <section>
           <h1>No hay errores que practicar</h1>
-          <p>En esta partida no cometiste ningún error serio, o aún no está analizada.</p>
+          <p>En esta partida no cometiste ningún error grave, o aún no está analizada.</p>
         </section>
       ) : (
         <Finished

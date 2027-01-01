@@ -413,7 +413,7 @@ function judgedMove(move: GameMove): JudgedMove {
     fenAfter: move.fen_after,
     uci: move.uci,
     bestUci: analysis?.best_move_uci ?? null,
-    failed: analysis !== null && analysis.classification !== "ok",
+    failed: analysis !== null && analysis.classification !== "ok" && analysis.badge !== "tricky",
     explanation: analysis?.explanation ?? null,
     created: move.created,
   };

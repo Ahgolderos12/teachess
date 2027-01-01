@@ -29,7 +29,6 @@ from teachess.engine.lines import (
     to_name,
     value_at,
 )
-from teachess.engine.scoring import BLUNDER_WIN, MISTAKE_WIN
 from teachess.engine.tactics import pin_at
 
 PositionalReason = Literal[
@@ -594,6 +593,10 @@ def _neighbour_files(square: chess.Square) -> chess.SquareSet:
     )
 
 
+# Win probability lost from which a minor defect cannot be the whole story.
+SERIOUS_LOSS = 20.0
+BIG_LOSS = 30.0
+
 # In order: the first one the lines prove is told. `max_loss` keeps minor defects from being
 # presented as the cause of a mistake they are too small for.
 _DETECTORS: tuple[tuple[Callable[[Context], Finding | None], float], ...] = (
@@ -604,12 +607,12 @@ _DETECTORS: tuple[tuple[Callable[[Context], Finding | None], float], ...] = (
     (_should_castle, ANY_LOSS),
     (_lost_pawn_ending, ANY_LOSS),
     (_wrong_recapture, ANY_LOSS),
-    (_allows_pin, BLUNDER_WIN),
-    (_loses_tempo, BLUNDER_WIN),
-    (_missed_tempo, MISTAKE_WIN),
-    (_allows_outpost, BLUNDER_WIN),
-    (_bad_trade, BLUNDER_WIN),
-    (_loses_bishop_pair, BLUNDER_WIN),
-    (_slow_development, MISTAKE_WIN),
-    (_weak_pawns, MISTAKE_WIN),
+    (_allows_pin, BIG_LOSS),
+    (_loses_tempo, BIG_LOSS),
+    (_missed_tempo, SERIOUS_LOSS),
+    (_allows_outpost, BIG_LOSS),
+    (_bad_trade, BIG_LOSS),
+    (_loses_bishop_pair, BIG_LOSS),
+    (_slow_development, SERIOUS_LOSS),
+    (_weak_pawns, SERIOUS_LOSS),
 )

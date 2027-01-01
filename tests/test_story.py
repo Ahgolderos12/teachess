@@ -5,6 +5,7 @@ from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.analysis import analyse_game
 from teachess.engine.models import MoveAnalysis
+from teachess.engine.scoring import played_loss
 from teachess.ingest.models import ImportedGame
 from teachess.patterns.facts import build_game_facts
 from teachess.patterns.story import game_story
@@ -69,7 +70,7 @@ def test_a_draw_tells_the_biggest_swing_without_calling_it_decisive() -> None:
 def test_games_without_a_decisive_error() -> None:
     assert story(moves=quiet(300))["text"].startswith("No hubo un error decisivo: la partida se te")
     assert story("white", moves=quiet(300))["text"].startswith("No hubo un error decisivo: fuiste")
-    assert story(result="*", moves=quiet(0))["text"].startswith("Nadie cometió un error serio")
+    assert story(result="*", moves=quiet(0))["text"].startswith("Nadie cometió un error grave")
     on_time = story(moves=quiet(-300), termination="time")
     assert on_time["text"].startswith("Perdiste por tiempo en una posición que no estaba perdida")
     assert on_time["ply"] is None
@@ -94,12 +95,12 @@ def test_the_thinking_time_is_told_only_for_the_players_own_move() -> None:
     assert "La jugaste" not in story(color="white", moves=timed)["why"]
 
 
-def test_win_losses_are_only_the_players(tmp_path: Any) -> None:
+def test_accuracy_losses_are_only_the_players(tmp_path: Any) -> None:
     conn = repo.connect(tmp_path / "test.sqlite")
     repo.insert_game(conn, imported())
     [stored] = repo.list_games(conn)
     repo.save_move_analysis(conn, stored.id, MOVES, 10)
-    losses = repo.list_user_win_losses(conn, "alice")
-    assert losses == {stored.id: [m.win_loss for m in MOVES if m.ply % 2 == 0]}
-    assert repo.list_user_win_losses(conn, "Bob") == {}
+    losses = repo.list_user_accuracy_losses(conn, "alice")
+    assert losses == {stored.id: [played_loss(m) for m in MOVES if m.ply % 2 == 0]}
+    assert repo.list_user_accuracy_losses(conn, "Bob") == {}
     conn.close()

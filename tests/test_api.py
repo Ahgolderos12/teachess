@@ -269,7 +269,7 @@ def test_mistakes_get_a_level_for_the_rating_of_who_moved() -> None:
     detail = game_detail(StoredGame(1, game, "2026-10-01", 10), None, analysis)
     levels = {m["ply"]: m["analysis"]["level"] for m in detail["moves"]}
     assert levels[6] == "visible"  # 3...Nf6 allows mate in one
-    assert detail["moves"][2]["analysis"]["classification"] == "inaccuracy"
+    assert detail["moves"][2]["analysis"]["classification"] == "mistake"
     assert levels[3] == "visible"  # 2. Qh5, the rival's: hard to see for 990, not for 2500
 
 

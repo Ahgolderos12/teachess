@@ -2,9 +2,9 @@
 
 Badges add nuance to `Classification`, they never contradict it: the three error badges are the
 same classes, "miss" is an error made right after the opponent's own error, and the rest split
-the moves classified as "ok". A known opening move that is not an error is "book", however good
-it is. "tricky" is a move
-classified as "ok", not the best, that sets a problem with a single way out.
+the moves classified as "ok". The exception is "tricky", which, as on Chess.com, can also be an
+inaccuracy. A known opening move that is not an error is "book", however good
+it is. "tricky" is a move that is not the best but sets a problem with a single way out.
 Nothing here calls the engine.
 """
 
@@ -16,7 +16,7 @@ from teachess.engine.book import is_book_move
 from teachess.engine.created import created_tactic
 from teachess.engine.lines import exchange
 from teachess.engine.models import MoveAnalysis, PositionEval
-from teachess.engine.scoring import MISTAKE_WIN, classify, win_percent
+from teachess.engine.scoring import ACCEPTABLE_WIN, MISTAKE_WIN, classify, win_percent
 
 Badge = Literal[
     "brilliant",
@@ -34,7 +34,9 @@ Badge = Literal[
 ]
 
 EXCELLENT_WIN = 2.0  # win-% points lost at most
-ONLY_MOVE_GAP = MISTAKE_WIN  # any other move would have been a mistake
+ONLY_MOVE_GAP = 20.0  # any other move would have been a blunder
+# Lost, worse, level, better and won: a best move that keeps a change between them is great.
+RESULT_STEPS = (20.0, 39.0, 61.0, 80.0)
 SACRIFICE_MATERIAL = 2  # net pawns offered: from the exchange upwards
 CAPTURE_PLIES = 4  # captures followed to tell a sacrifice from a trade
 ALREADY_WINNING = 90.0  # a sacrifice when everything wins is not brilliant
@@ -80,6 +82,8 @@ def move_badge(
         missed = previous is not None and previous.win_loss >= MISTAKE_WIN
         if missed and loss >= MISTAKE_WIN and win_after >= STILL_FINE:
             return "miss"
+        if loss < ACCEPTABLE_WIN and _is_tricky(board, move, before, after, loss, previous):
+            return "tricky"
         return classification
     if board.legal_moves.count() == 1:
         return "forced"
@@ -97,7 +101,10 @@ def move_badge(
     ):
         return "brilliant"
     if is_best:
-        return "great" if _only_good_move(board, move, before, previous) else "best"
+        great = _only_good_move(board, move, before, previous) or _punishes(
+            board, move, before, previous
+        )
+        return "great" if great else "best"
     if _is_tricky(board, move, before, after, loss, previous):
         return "tricky"
     return "excellent" if loss < EXCELLENT_WIN else "good"
@@ -114,6 +121,21 @@ def _only_good_move(
     if gap < ONLY_MOVE_GAP:
         return False
     return not _is_recapture(move, previous) and not _wins_material(board, move)
+
+
+def _punishes(
+    board: chess.Board, move: chess.Move, before: PositionEval, previous: MoveAnalysis | None
+) -> bool:
+    """The opponent's error changed who is better, and this is the best way to keep it so."""
+    if previous is None or previous.win_loss < MISTAKE_WIN or _is_recapture(move, previous):
+        return False
+    return _step(_mover_win(before, board.turn)) > _step(
+        _mover_win(previous.eval_before, board.turn)
+    )
+
+
+def _step(win: float) -> int:
+    return sum(win >= limit for limit in RESULT_STEPS)
 
 
 def _is_tricky(

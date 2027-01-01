@@ -162,7 +162,7 @@ def test_migration_from_v1_rescores_stored_moves(tmp_path: Path) -> None:
     start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
     after_e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
     rows = [
-        # White, +8 -> +4: a centipawn "blunder" that is only an inaccuracy by win probability.
+        # White, +8 -> +4: a centipawn "blunder" that is only a mistake by win probability.
         (1, 1, "a2a3", start, 800, None, "e2e4", 400, None, 400, "blunder"),
         # Black played the engine's move: no loss whatever the evaluations say.
         (1, 2, "e7e5", after_e4, 0, None, "e7e5", 900, None, 0, "ok"),
@@ -180,10 +180,39 @@ def test_migration_from_v1_rescores_stored_moves(tmp_path: Path) -> None:
     connection = repo.connect(db_path)
     assert connection.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     moves = repo.get_move_analysis(connection, 1)
-    assert [m.classification for m in moves] == ["inaccuracy", "ok"]
+    assert [m.classification for m in moves] == ["mistake", "ok"]
     assert moves[0].win_loss == pytest.approx(13.7, abs=0.1)
     assert moves[0].cp_loss == 400  # kept for the ACPL
     assert moves[1].win_loss == 0.0
+    connection.close()
+
+
+def test_migration_to_v8_relabels_stored_moves(tmp_path: Path) -> None:
+    db_path = tmp_path / "v7.sqlite"
+    repo.connect(db_path).close()
+    old = sqlite3.connect(db_path)
+    old.execute(
+        "INSERT INTO games (id, platform, external_id, username, user_color, white, black, "
+        "result, pgn, imported_at, analyzed_depth) "
+        "VALUES (1, 'pgn', 'x', 'alice', 'white', 'alice', 'bob', '1-0', '', '', 10)"
+    )
+    old.executemany(
+        "INSERT INTO move_analysis (game_id, ply, san, uci, fen_before, before_pv, before_depth, "
+        "after_pv, after_depth, cp_loss, win_loss, classification, phase) "
+        "VALUES (1, ?, 'm', 'a2a3', '', '', 10, '', 10, 0, ?, ?, 'opening')",
+        [(1, 4.0, "ok"), (2, 7.0, "ok"), (3, 12.0, "inaccuracy"), (4, 22.0, "mistake")],
+    )
+    old.execute("PRAGMA user_version = 7")
+    old.commit()
+    old.close()
+    connection = repo.connect(db_path)
+    rows = connection.execute("SELECT win_loss, classification FROM move_analysis ORDER BY ply")
+    assert [tuple(r) for r in rows] == [
+        (4.0, "ok"),
+        (7.0, "inaccuracy"),
+        (12.0, "mistake"),
+        (22.0, "blunder"),
+    ]
     connection.close()
 
 

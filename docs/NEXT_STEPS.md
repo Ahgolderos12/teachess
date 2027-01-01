@@ -11,6 +11,11 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Parecerse al análisis de Chess.com (2027-01-01)
+
+- [x] Límites de error de Chess.com, «Genial» al castigar un error, precisión y ELO de la partida ajustados con datos reales. Decisiones en `CLAUDE.md`.
+- [ ] Que el usuario diga si ahora cuadra. Con más capturas de revisiones se afina el ELO de la partida.
+
 ## Barra flotante de cristal en el móvil (2026-12-31)
 
 - [x] Hecha y probada en Chromium con tamaño de iPhone. Decisiones en `CLAUDE.md`.
@@ -26,7 +31,7 @@
 
 - [x] Notas del usuario en Notion y sus comentarios sobre la muestra, en `claude/project-thread-ekzmsm`. Decisiones en `CLAUDE.md`.
 - [x] Pidió subirlo el 2026-12-31. Se junta en `claude/project-thread-thdtvr` y se publica en la web.
-- [ ] Calibrar `scoring.game_rating` con la puntuación que le da Chess.com en algunas partidas.
+- [x] Calibrar `scoring.game_rating` con la puntuación que le da Chess.com (dos partidas, 2027-01-01).
 
 ## Partidas, Aperturas y carga instantánea (2026-12-30)
 

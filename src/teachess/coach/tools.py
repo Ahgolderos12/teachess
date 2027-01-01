@@ -17,7 +17,15 @@ from teachess.engine.created import tactics_to_draw
 from teachess.engine.explain import explain_analysis, explain_move
 from teachess.engine.lines import VALUES, piece_name
 from teachess.engine.models import Classification, Engine, MoveAnalysis
-from teachess.engine.scoring import classify, cp_loss, move_accuracy, win_loss, win_percent
+from teachess.engine.scoring import (
+    ACCEPTABLE_WIN,
+    accuracy_loss,
+    classify,
+    cp_loss,
+    move_accuracy,
+    win_loss,
+    win_percent,
+)
 from teachess.report.builder import (
     GameReport,
     best_line_san,
@@ -294,12 +302,13 @@ class EngineTools:
             "win_loss_pct": round(drop, 1),
             "cp_loss": 0 if played_best else cp_loss(before, after, mover_color),
             "classification": classify(drop),
+            "acceptable": drop < ACCEPTABLE_WIN,
             "badge": move_badge(board_before, move, before, after, drop),
             "explanation": explanation.to_dict(marks=marks) if explanation else None,
             **(
                 {
                     "created": created.to_dict() if created else None,
-                    "accuracy": round(move_accuracy(drop), 1),
+                    "accuracy": round(move_accuracy(accuracy_loss(before, drop, mover_color)), 1),
                     "white_win_pct_before": round(win_percent(before), 1),
                     "white_win_pct_after": round(win_percent(after), 1),
                     "best_move_uci": before.best_move if best_san else None,

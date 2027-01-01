@@ -21,7 +21,7 @@ MIN_GAMES = 2  # a pattern needs at least this many games behind it
 EARLY_MOVE = 15  # a game decided by move 15 points at the opening
 TIME_TROUBLE_FRACTION = 0.10  # less than 10 % of the base time left
 HASTY_MIN_CLOCK_FRACTION = 0.25  # ...while still having at least a quarter of the time
-SERIOUS = ("mistake", "blunder")
+SERIOUS = ("blunder",)  # those that lose SERIOUS_WIN or more
 MAX_EVIDENCE = 5
 
 
@@ -213,7 +213,7 @@ def hasty_errors(games: list[GameFacts]) -> Finding | None:
         kind="hasty_errors",
         title="Errores por jugar demasiado rápido",
         summary=(
-            f"{len(hasty)} de tus {serious_total} errores y errores graves de las últimas "
+            f"{len(hasty)} de tus {serious_total} errores graves de las últimas "
             f"{len(games)} partidas los jugaste en muy pocos segundos teniendo tiempo de sobra; "
             f"{len(decided)} decidieron la partida."
         ),
@@ -290,7 +290,7 @@ def weak_phase(games: list[GameFacts]) -> Finding | None:
         kind="weak_phase",
         title=f"Más errores en {name}",
         summary=(
-            f"En {name} cometes {_num(measured[worst]['serious_per_100'])} errores serios cada "
+            f"En {name} cometes {_num(measured[worst]['serious_per_100'])} errores graves cada "
             f"100 jugadas, frente a {_num(baseline)} en el resto de fases; {len(decided)} partidas "
             "se decidieron ahí."
         ),

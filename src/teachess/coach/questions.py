@@ -134,7 +134,7 @@ def general_answers(facts: list[GameFacts]) -> list[dict[str, Any]]:
         {
             "id": "phases",
             "text": "¿En qué fase fallo más?",
-            "answer": _answer(f"Errores serios cada 100 jugadas tuyas: {', '.join(parts)}."),
+            "answer": _answer(f"Errores graves cada 100 jugadas tuyas: {', '.join(parts)}."),
         }
     )
     return result
@@ -233,7 +233,7 @@ def _by_phase(move: MoveAnalysis, recent: Sequence[GameFacts]) -> Answer:
     text = "Este fallo no tiene un motivo concreto con el que compararlo."
     if rate is not None:
         text += (
-            f" En {PHASE_NAMES[move.phase]} cometes {_decimal(rate)} errores serios cada 100 "
+            f" En {PHASE_NAMES[move.phase]} cometes {_decimal(rate)} errores graves cada 100 "
             "jugadas."
         )
     return _answer(text)

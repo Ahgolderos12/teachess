@@ -6,7 +6,7 @@ from typing import Any
 
 from teachess.engine.explain import Reason, explain_analysis
 from teachess.engine.models import MoveAnalysis
-from teachess.engine.scoring import MISTAKE_WIN
+from teachess.engine.scoring import SERIOUS_WIN
 from teachess.patterns.facts import GameFacts
 from teachess.report.builder import move_label
 
@@ -47,7 +47,7 @@ class Mistake:
 
     @property
     def serious(self) -> bool:
-        return self.move.win_loss >= MISTAKE_WIN
+        return self.move.win_loss >= SERIOUS_WIN
 
     def to_dict(self) -> dict[str, Any]:
         """Enough to name the move and link to it."""

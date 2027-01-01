@@ -5,35 +5,52 @@ No database or engine dependencies, so schema migrations can reuse it to rescore
 
 import math
 from collections.abc import Iterable
-from statistics import mean
+from statistics import mean, pstdev
 
 import chess
 
-from teachess.engine.models import CHECKMATE_CP, Classification, PositionEval
+from teachess.engine.models import CHECKMATE_CP, Classification, MoveAnalysis, PositionEval
 
 # Evaluations are clamped so that moves in already-decided positions are not over-penalised;
 # forced mates count as a fully decided position. Used for the centipawn loss (ACPL).
 EVAL_CLAMP_CP = 1000
 
-# Classification by drop in win probability (percentage points), as Lichess does.
-INACCURACY_WIN = 10.0
-MISTAKE_WIN = 20.0
-BLUNDER_WIN = 30.0
+# Classification by drop in win probability (percentage points), with Chess.com's published limits:
+# https://support.chess.com/en/articles/8572705
+INACCURACY_WIN = 5.0
+MISTAKE_WIN = 10.0
+BLUNDER_WIN = 20.0
+
+# What the lessons use, whatever the labels are called: an error worth practising or that can
+# decide a game, and how much an answer may lose and still be fine.
+SERIOUS_WIN = 20.0
+ACCEPTABLE_WIN = 10.0
 
 # Lichess win-probability model: https://lichess.org/page/accuracy
 _WIN_K = 0.00368208
 
-# How fast accuracy falls with the win probability lost. Lichess's curve uses 0.0435, but its
-# plain mean is about 15 points above what Chess.com shows; this value was fitted to Chess.com's
-# accuracies for 31 real games (62 sides): mean error 5 points, validated leaving games out.
-_ACCURACY_K = 0.165
+# Accuracy, fitted to the ones Chess.com shows for 436 real games of the user (858 sides): mean
+# error 4.9 points, measured on games left out of the fit; the formula before it, 6.7.
+# - Chess.com's win probability is flatter at club level than Lichess's: going from +8 to +4, or
+#   from -2 to -5, costs more. That is `_FLATTER`, and mates count as the clamped score.
+# - Each move falls with what it loses (the shape is Lichess's, with another speed).
+# - A few terrible moves weigh more than the mean says: that is what the deviation adds.
+_FLATTER = 0.4
+_ACCURACY_K = 0.1
+# - A least-squares fit gives figures less spread than the real ones, so very good games came out
+#   low and very bad ones high: the three numbers are stretched by 1.12 to spread the same.
+_GAME_MEAN = 1.58
+_GAME_DEVIATION = -0.45
+_GAME_BASE = -53.0
 
 # Average accuracy at each rating in rapid games on Chess.com: 64 + rating / 100
-# (https://www.chess.com/blog/hissha/accuracy-and-ratings-on-chess-com). That is 100 points of
-# rating for each one of accuracy, but between averages: a single game swings much more, so here
-# it counts half. That half is a judgement, not a fit: Chess.com's figure is not in its API.
+# (https://www.chess.com/blog/hissha/accuracy-and-ratings-on-chess-com). How much each point above
+# it is worth, and what the result adds, come from the four figures of two of the user's game
+# reviews (January 2027): winners got far more than losers with a similar accuracy. Chess.com's
+# figure is not in its API, so there is little to fit it with.
 _EXPECTED_ACCURACY = 64.0
-_RATING_PER_POINT = 50.0
+_RATING_PER_POINT = 15.0
+_RATING_BY_SCORE = {1.0: 425.0, 0.5: 225.0, 0.0: 25.0}
 GAME_RATING_MIN_MOVES = 10
 
 
@@ -67,27 +84,60 @@ def win_loss(before: PositionEval, after: PositionEval, mover: chess.Color) -> f
     return max(0.0, drop if mover == chess.WHITE else -drop)
 
 
+def accuracy_loss(before: PositionEval, loss: float, mover: chess.Color) -> float:
+    """What a move costs for the accuracy, from its `win_loss` and the evaluation before it."""
+    if loss == 0:
+        return 0.0
+    white = win_percent(before)
+    win = white if mover == chess.WHITE else 100 - white
+    return max(0.0, _flatter(win) - _flatter(win - loss))
+
+
+def played_loss(move: MoveAnalysis) -> float:
+    """`accuracy_loss` of a stored move."""
+    mover = chess.WHITE if " w " in move.fen_before else chess.BLACK
+    return accuracy_loss(move.eval_before, move.win_loss, mover)
+
+
+def _flatter(win: float) -> float:
+    lowest = win_percent(PositionEval(cp=-EVAL_CLAMP_CP, mate=None, best_move=None, pv=(), depth=0))
+    win = max(lowest, min(100 - lowest, win)) / 100
+    return float(100 / (1 + ((1 - win) / win) ** _FLATTER))
+
+
 def move_accuracy(loss: float) -> float:
-    """Accuracy of one move (0-100) from its win-probability drop."""
+    """Accuracy of one move (0-100) from its `accuracy_loss`."""
     return max(0.0, min(100.0, 103.1668 * math.exp(-_ACCURACY_K * loss) - 3.1669))
 
 
 def accuracy(losses: Iterable[float]) -> float | None:
-    """Accuracy of a set of moves: the mean of each one's; None without moves."""
+    """Accuracy of the moves of a game, from each one's `accuracy_loss`; None without moves."""
     values = [move_accuracy(loss) for loss in losses]
+    if not values:
+        return None
+    game = _GAME_MEAN * mean(values) + _GAME_DEVIATION * pstdev(values) + _GAME_BASE
+    return max(0.0, min(100.0, game))
+
+
+def average_accuracy(games: Iterable[Iterable[float]]) -> float | None:
+    """Mean accuracy of several games; None without any."""
+    values = [value for losses in games if (value := accuracy(losses)) is not None]
     return mean(values) if values else None
 
 
-def game_rating(game_accuracy: float | None, rating: int | None, moves: int) -> int | None:
+def game_rating(
+    game_accuracy: float | None, rating: int | None, moves: int, score: float | None
+) -> int | None:
     """Rating a player's moves were worth in one game: a rough guide, not a measure.
 
     Chess.com does not publish how it works out its own, only that it compares the moves with
-    what is expected at the player's rating. So does this one. None with too few moves.
+    what is expected at the player's rating. So does this one. `score`: 1, 0.5 or 0 points.
+    None with too few moves or without a result.
     """
-    if game_accuracy is None or rating is None or moves < GAME_RATING_MIN_MOVES:
+    if game_accuracy is None or rating is None or score is None or moves < GAME_RATING_MIN_MOVES:
         return None
     expected = _EXPECTED_ACCURACY + rating / 100
-    value = rating + _RATING_PER_POINT * (game_accuracy - expected)
+    value = rating + _RATING_PER_POINT * (game_accuracy - expected) + _RATING_BY_SCORE[score]
     return max(100, min(3200, 50 * round(value / 50)))
 
 

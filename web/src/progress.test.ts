@@ -52,7 +52,7 @@ it("names openings in Spanish", () => {
 
 describe("recentChange", () => {
   const games = (count: number) =>
-    Array.from({ length: count }, (_, i) => ({ accuracy: i, blunders: 1, mistakes: i < count / 2 ? 1 : 0 })) as unknown as PlayerStats["timeline"];
+    Array.from({ length: count }, (_, i) => ({ accuracy: i, blunders: i < count / 2 ? 2 : 1 })) as unknown as PlayerStats["timeline"];
 
   it("compares the latest games with the ones before", () => {
     expect(recentChange(games(20))).toEqual({

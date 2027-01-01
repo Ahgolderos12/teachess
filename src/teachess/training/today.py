@@ -14,7 +14,7 @@ import chess
 from teachess.engine.explain import explain_analysis
 from teachess.engine.level import Level, mistake_level
 from teachess.engine.models import MoveAnalysis
-from teachess.engine.scoring import MISTAKE_WIN, win_percent
+from teachess.engine.scoring import SERIOUS_WIN, win_percent
 from teachess.patterns.diagnosis import DEFAULT_WINDOW, phase_error_rates, weak_phase
 from teachess.patterns.facts import GameFacts, UserMove
 from teachess.report.builder import best_line_san, move_label
@@ -139,7 +139,7 @@ def _streak(day: date, attempts: Sequence[Attempt]) -> int:
 def _is_exercise(move: MoveAnalysis) -> bool:
     """A serious error with something better to find."""
     return (
-        move.win_loss >= MISTAKE_WIN
+        move.win_loss >= SERIOUS_WIN
         and move.best_move_san is not None
         and move.eval_before.best_move not in (None, move.uci)
     )

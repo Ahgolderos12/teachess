@@ -80,7 +80,7 @@ function Focus({ focus }: { focus: Today["focus"] }) {
             }))}
           />
           <p className="muted small">
-            Errores serios cada 100 jugadas tuyas,{" "}
+            Errores graves cada 100 jugadas tuyas,{" "}
             {focus.games === 1 ? "en tu última partida" : `en tus últimas ${focus.games} partidas`}.
           </p>
         </>
@@ -115,7 +115,7 @@ function NoExercises({ analysed, syncing }: { analysed: number; syncing: boolean
       <h1>{analysed ? "Hoy no hay errores que repasar" : "Preparando tus ejercicios"}</h1>
       <p>
         {analysed
-          ? "En tus últimas partidas analizadas no hay errores serios. Juega alguna más y vuelve."
+          ? "En tus últimas partidas analizadas no hay errores graves. Juega alguna más y vuelve."
           : syncing
             ? "Estoy analizando tus partidas. El primer ejercicio saldrá de tus propios errores."
             : "Tus partidas aún no están analizadas. Hazlo desde Partidas y aquí tendrás ejercicios."}
