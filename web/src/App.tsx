@@ -1,4 +1,4 @@
-import { type MouseEvent, useState } from "react";
+import { type MouseEvent, useEffect, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useParams } from "react-router-dom";
 
 import { useAuth } from "./auth";
@@ -8,6 +8,7 @@ import { SyncIndicator } from "./components/SyncIndicator";
 import { CrownIcon } from "./components/TeacherIcon";
 import { TeacherDock } from "./components/TeacherPanel";
 import { UpdateNotice } from "./components/UpdateNotice";
+import { openInstall, tellGames, useInstall } from "./install";
 import { IN_BROWSER } from "./local/client";
 import { AccountPage } from "./pages/AccountPage";
 import { GamePage } from "./pages/GamePage";
@@ -32,6 +33,10 @@ export function App() {
   const { user: account } = useAuth().session;
   const { panelOpen, open, close } = useTeacher();
   const { pathname } = useLocation();
+  const canInstall = useInstall().way !== null;
+  useEffect(() => {
+    if (status) tellGames(status.users.length > 0);
+  }, [status]);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const toggleRail = () => {
     setCollapsed(!collapsed);
@@ -149,6 +154,14 @@ export function App() {
             <>
               {" · "}
               <a href="https://github.com/ahgolderos12/teachess">Código y licencia (GPL)</a>
+            </>
+          )}
+          {canInstall && (
+            <>
+              {" · "}
+              <button type="button" className="link-button" onClick={openInstall}>
+                Instalar en el móvil
+              </button>
             </>
           )}
         </footer>

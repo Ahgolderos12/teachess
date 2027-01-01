@@ -11,6 +11,11 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Aviso para instalar en el móvil (2027-01-01)
+
+- [x] Hecho y probado en Chromium con tamaño de iPhone y de Android. Decisiones en `CLAUDE.md`.
+- [ ] Publicarlo y probar la instalación en un iPhone y un Android de verdad.
+
 ## Insignias en Progreso (2027-01-01)
 
 - [x] «Tus insignias de cada mes» en Progreso. Decisiones en `CLAUDE.md`.
