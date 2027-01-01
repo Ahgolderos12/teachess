@@ -20,7 +20,7 @@ from teachess.patterns.facts import GameFacts, UserMove
 from teachess.report.builder import best_line_san, move_label
 from teachess.training.review import Attempt, group_attempts, next_review
 
-MAX_EXERCISES = 10  # a day, counting the ones already answered
+DAILY_EXERCISES = 10  # counting the ones already answered
 
 _LEVEL_ORDER: dict[Level | None, int] = {"visible": 0, None: 1, "hard": 2}
 
@@ -32,15 +32,20 @@ def with_thoughts(
     return [{**e, "thought": thoughts.get((e["game_id"], e["ply"]))} for e in exercises]
 
 
-def today(facts: list[GameFacts], day: date, attempts: Sequence[Attempt] = ()) -> dict[str, Any]:
+def today(
+    facts: list[GameFacts],
+    day: date,
+    attempts: Sequence[Attempt] = (),
+    limit: int = DAILY_EXERCISES,
+) -> dict[str, Any]:
     """`facts` newest first. The same day always proposes the same exercises first."""
     all_analysed = [f for f in facts if f.analysed]
     analysed = all_analysed[:DEFAULT_WINDOW]
     finding = weak_phase(analysed)
     phase = finding.metrics["phase"] if finding else None
     return {
-        "exercises": exercises(all_analysed, day, phase, attempts),
-        "progress": _progress(day, attempts),
+        "exercises": exercises(all_analysed, day, phase, attempts, limit),
+        "progress": _progress(day, attempts, {f.game_id for f in facts}),
         "focus": {
             "phase": phase,
             "games": len(analysed),
@@ -52,7 +57,11 @@ def today(facts: list[GameFacts], day: date, attempts: Sequence[Attempt] = ()) -
 
 
 def exercises(
-    games: list[GameFacts], day: date, phase: str | None, attempts: Sequence[Attempt] = ()
+    games: list[GameFacts],
+    day: date,
+    phase: str | None,
+    attempts: Sequence[Attempt] = (),
+    limit: int = DAILY_EXERCISES,
 ) -> list[dict[str, Any]]:
     """What to solve today: failed exercises whose review is due, then new ones.
 
@@ -87,7 +96,7 @@ def exercises(
     reviews = [_exercise(f, um, review=True) for _, f, um in due]
     fresh = [_exercise(f, um, review=False) for f, um in sorted(candidates, key=order)]
     done_today = sum(a.day == day for a in attempts)
-    return (reviews + fresh)[: max(0, MAX_EXERCISES - done_today)]
+    return (reviews + fresh)[: max(0, limit - done_today)]
 
 
 def game_exercises(f: GameFacts, attempts: Sequence[Attempt] = ()) -> list[dict[str, Any]]:
@@ -100,9 +109,11 @@ def game_exercises(f: GameFacts, attempts: Sequence[Attempt] = ()) -> list[dict[
     ]
 
 
-def _progress(day: date, attempts: Sequence[Attempt]) -> dict[str, Any]:
+def _progress(day: date, attempts: Sequence[Attempt], games: set[int]) -> dict[str, Any]:
+    """Of every answer; the reviews to come, only of these `games`, not of the ones left out."""
     done = [a for a in attempts if a.day == day]
-    reviews = [next_review(tried) for tried in group_attempts(attempts).values()]
+    listed = [a for a in attempts if a.game_id in games]
+    reviews = [next_review(tried) for tried in group_attempts(listed).values()]
     pending = [review for review in reviews if review is not None and review > day]
     return {
         "done": len(done),

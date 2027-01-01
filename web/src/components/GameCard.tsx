@@ -40,6 +40,9 @@ export function GameCard({ game }: { game: GameRow }) {
           <span>{openingName(game.opening)}</span>
           <span>{game.user_color === "white" ? "Blancas" : "Negras"}</span>
           <span>{formatTimeControl(game.time_control)}</span>
+          {game.rated === false && (
+            <span title={game.counted ? "No cambió tu ELO" : "No cambió tu ELO ni cuenta en tus estadísticas"}>No evaluada</span>
+          )}
           <span>{formatDate(game.played_at)}</span>
         </p>
       </div>

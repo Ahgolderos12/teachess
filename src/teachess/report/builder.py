@@ -112,7 +112,7 @@ def load_game_report(conn: sqlite3.Connection, game_id: int) -> GameReport | Non
 
 
 def load_user_report(conn: sqlite3.Connection, username: str) -> UserReport:
-    games = repo.list_games(conn, username=username)
+    games = repo.list_counted_games(conn, username=username)
     analysed = [g for g in games if g.analyzed_depth is not None]
     reports = [build_game_report(g, repo.get_move_analysis(conn, g.id)) for g in analysed]
     return build_user_report(username, reports, pending=len(games) - len(analysed))

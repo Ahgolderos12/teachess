@@ -200,4 +200,5 @@ def _to_imported(raw: dict[str, Any], username: str) -> ImportedGame | None:
         ),
         url=raw["url"],
         pgn=str(parsed),
+        rated=rated if isinstance(rated := raw.get("rated"), bool) else None,
     )

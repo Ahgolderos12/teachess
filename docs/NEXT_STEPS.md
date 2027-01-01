@@ -21,6 +21,11 @@
 - [x] Límites de error de Chess.com, «Genial» al castigar un error, precisión y ELO de la partida ajustados con datos reales. Decisiones en `CLAUDE.md`.
 - [ ] Que el usuario diga si ahora cuadra. Con más capturas de revisiones se afina el ELO de la partida.
 
+## Ajustes y partidas no evaluadas (2027-01-01)
+
+- [x] Página de Ajustes y opción para no contar las partidas no evaluadas. Decisiones en `CLAUDE.md`.
+- [ ] Que el usuario diga si echa en falta algún ajuste.
+
 ## Barra flotante de cristal en el móvil (2026-12-31)
 
 - [x] Hecha y probada en Chromium con tamaño de iPhone. Decisiones en `CLAUDE.md`.
@@ -29,7 +34,6 @@
 ## Todas las partidas, no solo 50 (2026-12-31)
 
 - [x] El historial entero se descarga y analiza en segundo plano, en el PC y en la versión web. Decisiones en `CLAUDE.md`.
-- [x] Opción «Ocultar sin analizar» en Partidas.
 - [ ] Comprobarlo con el historial real del usuario y publicar la versión web.
 
 ## Análisis en una sola pantalla (2026-12-31)

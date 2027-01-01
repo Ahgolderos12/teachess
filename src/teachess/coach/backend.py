@@ -89,6 +89,7 @@ class CoachBackend:
                     "user": game.username,
                     "user_color": game.user_color,
                     "result": game.result,
+                    "rated": game.rated,  # False: casual; None: unknown
                     "analyzed": stored.analyzed_depth is not None,
                 }
                 report = load_game_report(conn, stored.id)
@@ -124,7 +125,8 @@ class CoachBackend:
             facts = load_facts(conn, user)
             attempts = repo.list_attempts(conn, user)
             thoughts = repo.list_thoughts(conn, user)
-        page = today(facts, date.today(), attempts)
+            a_day = repo.get_preferences(conn).daily_exercises
+        page = today(facts, date.today(), attempts, a_day)
         said = {(t.game_id, t.ply): t.text for t in thoughts}
         return {"user": user, **page, "exercises": with_thoughts(page["exercises"], said)}
 

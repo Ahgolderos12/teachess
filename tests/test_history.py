@@ -233,3 +233,20 @@ def test_in_the_browser(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         assert len(page.evaluated) == 4  # the same moves in every game: nothing asked twice
 
     in_page(tmp_path, page, use)
+
+
+def test_reading_the_history_again_tells_which_games_are_casual(
+    tmp_path: Path, site: ChessCom
+) -> None:
+    make_history(tmp_path, site).start()  # lists that do not say it, as in an older version
+    with repo.connect(tmp_path / "t.sqlite") as conn:
+        assert {g.game.rated for g in repo.list_games(conn)} == {None}
+    for month in MONTHS:
+        for day, game in enumerate(site.pages[f"{PLAYER}/{month}"]["games"]):
+            game["rated"] = day != 0
+    history = make_history(tmp_path, site)
+    history.reopen("chesscom", "ana")
+    history.start()
+    with repo.connect(tmp_path / "t.sqlite") as conn:
+        rated = [g.game.rated for g in repo.list_games(conn)]
+    assert rated.count(False) == 4 and rated.count(True) == 8

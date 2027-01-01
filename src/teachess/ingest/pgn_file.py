@@ -9,7 +9,7 @@ from pathlib import Path
 
 import chess.pgn
 
-from teachess.ingest.models import Color, ImportedGame
+from teachess.ingest.models import Color, ImportedGame, rated_from_event
 
 
 @dataclass
@@ -135,6 +135,7 @@ def load_pgn_text(
                 played_at=pgn_played_at(game),
                 url=None,
                 pgn=pgn,
+                rated=rated_from_event(game.headers.get("Event", "")),
             )
         )
     return result

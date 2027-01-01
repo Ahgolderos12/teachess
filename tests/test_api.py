@@ -605,3 +605,43 @@ def test_prepared_questions_need_no_engine(client: TestClient) -> None:
     assert client.get("/api/games/1/moves/99/questions").status_code == 404
     general = ok(client.get("/api/users/alice/questions"))
     assert general["questions"][-1]["id"] == "phases"
+
+
+def test_casual_games_are_listed_but_may_not_count(config: ApiConfig, client: TestClient) -> None:
+    import_and_analyse(client)
+    casual_id = ok(client.get("/api/games"))["games"][0]["id"]
+    with repo.connect(config.db_path) as conn:
+        conn.execute("UPDATE games SET rated = 0 WHERE id = ?", (casual_id,))
+        total = len(repo.list_games(conn))
+        user = repo.list_usernames(conn)[0]
+
+    def counted() -> int:
+        stats = ok(client.get(f"/api/users/{user}/stats"))
+        games = int(stats["summary"]["record"]["games"])
+        assert sum(month["badge_games"] for month in stats["monthly"]) == games
+        return games
+
+    status = ok(client.get("/api/status"))
+    assert status["games_casual"] == 1
+    assert status["preferences"] == {"count_casual": True, "daily_exercises": 10}
+    before = counted()
+
+    saved = ok(client.put("/api/preferences", json={"count_casual": False}))
+    assert saved == {"count_casual": False, "daily_exercises": 10}
+    assert counted() == before - 1
+    rows = ok(client.get("/api/games"))["games"]
+    assert len(rows) == total  # still there, to be looked at
+    [casual] = [row for row in rows if row["rated"] is False]
+    assert casual["id"] == casual_id and casual["counted"] is False
+    assert all(
+        e["game_id"] != casual_id
+        for e in ok(client.get("/api/users/" + user + "/today"))["exercises"]
+    )
+    ok(client.get(f"/api/games/{casual_id}"))
+    ok(client.get(f"/api/games/{casual_id}/insights"))
+
+    assert ok(client.put("/api/preferences", json={"daily_exercises": 5})) == {
+        "count_casual": False,
+        "daily_exercises": 5,
+    }
+    assert client.put("/api/preferences", json={"daily_exercises": 7}).status_code == 422

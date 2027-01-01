@@ -8,7 +8,7 @@ from teachess.engine.analysis import analyse_game
 from teachess.ingest.models import ImportedGame
 from teachess.patterns.facts import GameFacts, build_game_facts
 from teachess.training.review import Attempt
-from teachess.training.today import MAX_EXERCISES, exercises, game_exercises, today
+from teachess.training.today import DAILY_EXERCISES, exercises, game_exercises, today
 from tests.fakes import SCHOLAR_PGN, ScriptedEngine, read
 
 DAY = date(2026, 12, 29)
@@ -51,7 +51,7 @@ def test_rivals_errors_and_small_slips_are_not_exercises() -> None:
 def test_order_is_stable_within_a_day_and_changes_between_days() -> None:
     games = [scholar_facts(i) for i in range(1, 21)]
     first = [e["id"] for e in exercises(games, DAY, None)]
-    assert len(first) == MAX_EXERCISES
+    assert len(first) == DAILY_EXERCISES
     assert first == [e["id"] for e in exercises(list(reversed(games)), DAY, None)]
     assert first != [e["id"] for e in exercises(games, date(2026, 12, 30), None)]
 
@@ -95,12 +95,12 @@ def test_reviews_may_be_older_than_the_window_of_new_exercises() -> None:
 
 def test_daily_dose_ends_and_progress_is_reported() -> None:
     games = [scholar_facts(i) for i in range(1, 21)]
-    attempts = [Attempt(i, 6, DAY, i > 3) for i in range(1, MAX_EXERCISES + 1)]
+    attempts = [Attempt(i, 6, DAY, i > 3) for i in range(1, DAILY_EXERCISES + 1)]
     page = today(games, DAY, attempts)
     assert page["exercises"] == []
     assert page["progress"] == {
-        "done": MAX_EXERCISES,
-        "solved": MAX_EXERCISES - 3,
+        "done": DAILY_EXERCISES,
+        "solved": DAILY_EXERCISES - 3,
         "scheduled": 3,
         "next_review": "2026-12-31",
     }

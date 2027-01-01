@@ -33,7 +33,7 @@ function PlayerToday({ user }: { user: string }) {
   if (!today.data) return <Loading />;
   const { progress, focus, week, streak } = today.data;
   const last = games.data?.games
-    .filter((g) => g.username === user && g.user_result !== "unknown")
+    .filter((g) => g.username === user && g.counted !== false && g.user_result !== "unknown")
     .reduce<GameRow | null>((a, b) => (a && a.sort_date >= b.sort_date ? a : b), null);
 
   return (
