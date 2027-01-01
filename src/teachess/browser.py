@@ -150,7 +150,7 @@ class PageTransport(httpx.BaseTransport):
 
 
 class Runtime:
-    def __init__(self, host: Host, db_path: Path, depth: int = BROWSER_DEPTH):
+    def __init__(self, host: Host, db_path: Path, depth: int = BROWSER_DEPTH, guest: bool = False):
         self._host = host
         self._db_path = db_path
         self._tasks: set[asyncio.Task[Any]] = set()
@@ -171,6 +171,7 @@ class Runtime:
                 background_games=ANALYSED_GAMES,
                 teacher_ais=("openrouter",),
                 in_page=True,
+                guest=guest,
                 once=self._once,
                 analyse_games=self._analyse_games,
                 start_sync=self._start_sync,

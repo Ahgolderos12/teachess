@@ -1,5 +1,6 @@
 import { BADGE_ORDER, BADGES, badgePlies } from "../badges";
 import { formatNumber } from "../format";
+import { SHARED } from "../local/shared";
 import type { Badge, Color, GameDetail, GameMove } from "../types";
 import { MoveBadge } from "./MoveBadge";
 
@@ -31,7 +32,7 @@ export function AccuracyDuel({ game }: { game: GameDetail }) {
         <span className="duel-dot" style={{ left: x(own) }} />
       </div>
       <p className="duel-caption">
-        {average === null ? (
+        {SHARED ? null : average === null ? (
           "Con más partidas la compararé con tu media."
         ) : (
           <>

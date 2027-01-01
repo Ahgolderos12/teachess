@@ -17,6 +17,7 @@ from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.analysis import analyse_game
 from teachess.engine.models import QUICK_DEPTH, Engine
+from teachess.engine.shared import unpack_game
 from teachess.engine.stockfish import StockfishNotConfiguredError
 from teachess.ingest import http
 from teachess.ingest.models import ImportedGame
@@ -660,3 +661,31 @@ def test_goal_is_kept_for_the_player(client: TestClient) -> None:
     assert client.put(url, json={**chosen, "rating": 9000}).status_code == 422
     assert ok(client.delete(url)) == {"goal": None}
     assert ok(client.get(url)) == {"goal": None}
+
+
+def test_favorites_link_and_lesson(client: TestClient, config: ApiConfig) -> None:
+    client.post("/api/imports", json={"platform": "lichess", "user": "alice"})
+    game_id = client.get("/api/games").json()["games"][0]["id"]
+    assert client.get(f"/api/games/{game_id}/link").status_code == 404  # not analysed yet
+    assert client.get("/api/users/alice/lesson").json() == {"game": None, "lesson": None}
+    client.post("/api/analyses", json={"game_id": game_id})
+
+    assert client.get(f"/api/games/{game_id}").json()["favorite"] is False
+    assert client.put(f"/api/games/{game_id}/favorite", json={"favorite": True}).status_code == 200
+    assert client.put("/api/games/99/favorite", json={"favorite": True}).status_code == 404
+    assert client.get("/api/games").json()["games"][0]["favorite"] is True
+    assert client.get(f"/api/games/{game_id}").json()["favorite"] is True
+
+    url = client.get(f"/api/games/{game_id}/link").json()["url"]
+    opened, moves, _ = unpack_game(url.split("#")[1])
+    assert (opened.white, opened.black, len(moves)) == ("Bob", "alice", 7)
+    # Only the page that opens links takes them: here the game would pass for one of the player.
+    assert client.post("/api/shared", json={"data": "x"}).status_code == 404
+
+    latest = client.get("/api/users/alice/lesson").json()
+    assert latest["game"]["id"] == game_id and latest["lesson"]["ply"] == 6
+    assert client.get(f"/api/games/{game_id}").json()["lesson"] == latest["lesson"]
+
+    with repo.connect(config.db_path) as conn:
+        repo.delete_game(conn, game_id)
+        assert repo.get_favorites(conn) == set()

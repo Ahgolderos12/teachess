@@ -3,9 +3,12 @@ import { Link, useLocation } from "react-router-dom";
 
 import { PLATFORM_LABELS } from "../format";
 import type { GameDetail, GameInsights } from "../types";
+import { SHARED } from "../local/shared";
+import { FavoriteButton } from "./FavoriteButton";
 import { GameHeaderFacts } from "./GameFacts";
 import { Moves } from "./Moves";
 import { OpeningChip } from "./OpeningChip";
+import { ShareButton } from "./ShareButton";
 
 export function GameHeader({
   game,
@@ -21,26 +24,29 @@ export function GameHeader({
     <header className="game-header">
       {/* The players are beside the board: the name of the game is only for screen readers. */}
       <h1 className="sr-only">Partida contra {game.opponent}</h1>
-      <Link
-        to={`/games${state?.list ?? ""}`}
-        className="back-link back-link-icon"
-        aria-label="Volver a Partidas"
-        title="Volver a Partidas"
-      >
-        <svg viewBox="0 0 10 16" aria-hidden="true">
-          <path d="M8 2L2 8l6 6" />
-        </svg>
-      </Link>
+      {!SHARED && (
+        <Link
+          to={`/games${state?.list ?? ""}`}
+          className="back-link back-link-icon"
+          aria-label="Volver a Partidas"
+          title="Volver a Partidas"
+        >
+          <svg viewBox="0 0 10 16" aria-hidden="true">
+            <path d="M8 2L2 8l6 6" />
+          </svg>
+        </Link>
+      )}
       <OpeningChip
         name={game.opening}
-        family={insights?.opening.family ?? null}
+        family={SHARED ? null : (insights?.opening.family ?? null)}
         color={game.user_color}
         line={insights?.opening.line ?? []}
         record={insights?.opening.record ?? null}
       />
       <GameHeaderFacts game={game} />
+      {!SHARED && <FavoriteButton game={game} />}
       {game.url && (
-        <a className="outside-link" href={game.url} target="_blank" rel="noreferrer">
+        <a className="outside-link" title={`Verla en ${PLATFORM_LABELS[game.platform]}`} href={game.url} target="_blank" rel="noreferrer">
           <span className="outside-link-name">{PLATFORM_LABELS[game.platform]}</span>
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M6 3H3v10h10v-3M9 2h5v5M14 2L7.5 8.5" />
@@ -48,8 +54,9 @@ export function GameHeader({
           <span className="sr-only">(se abre en otra pestaña)</span>
         </a>
       )}
+      {!SHARED && game.analyzed_depth !== null && <ShareButton game={game} />}
       {/* It shares the line, so the board does not move when it goes away. */}
-      {game.refining && game.analyzed_depth !== null && (
+      {!SHARED && game.refining && game.analyzed_depth !== null && (
         <span
           className="muted small refining"
           role="status"
@@ -67,7 +74,7 @@ export function GameHeader({
 /** In the header or, on a phone, below the board (`practice-below`): only one of them shows. */
 export function PracticeLink({ game, className }: { game: GameDetail; className: string }) {
   const { state } = useLocation();
-  if (!game.exercises) return null;
+  if (!game.exercises || SHARED) return null;
   return (
     <Link to={`/games/${game.id}/practice`} state={state} className={`button ${className}`}>
       Practicar {game.exercises} {game.exercises === 1 ? "error" : "errores"}

@@ -59,9 +59,7 @@ def game_insights(
     return {
         "opening": {
             "family": facts.opening_family,
-            "line": line_json(
-                opening_line(facts.stored.game.pgn, facts.opening_family)
-            ),
+            "line": line_json(opening_line(facts.stored.game.pgn, facts.opening_family)),
             "record": opening_record(all_facts, facts.opening_family, color),
         },
         "phases": _phases(facts.user_moves, rival),

@@ -4,6 +4,7 @@ import { BADGE_ORDER, BADGES } from "../badges";
 import { formatNumber, TERMINATION_LABELS } from "../format";
 import type { GameMoment, GameRow, UserResult } from "../types";
 import { BadgedBoard } from "./BadgedBoard";
+import { FavoriteButton } from "./FavoriteButton";
 import { GameFacts } from "./GameFacts";
 import { MoveBadge } from "./MoveBadge";
 import { MomentReason } from "./MomentReason";
@@ -36,6 +37,7 @@ export function GameCard({ game }: { game: GameRow }) {
           <Link to={`/games/${game.id}`} state={state}>
             {game.opponent}
           </Link>
+          <FavoriteButton game={game} />
         </h3>
         <GameFacts game={game} full />
       </div>

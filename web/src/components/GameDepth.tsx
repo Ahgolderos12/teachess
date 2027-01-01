@@ -8,9 +8,12 @@ import type { GameDetail, GameInsights, GameMove, SideTime, TacticSeen } from ".
 import { RecordBar } from "./RecordBar";
 import { Loading } from "./common";
 import { GameStory } from "./GameHeader";
+import { SHARED } from "../local/shared";
+import { LessonText } from "./Lesson";
 import { MaterialBlock } from "./MaterialBlock";
 import { MiniBoard } from "./MiniBoard";
 import { Moves } from "./Moves";
+import { CrownIcon } from "./TeacherIcon";
 import { openingPath } from "./OpeningChip";
 
 /** The figures for going over the game slowly, under the board. */
@@ -29,6 +32,19 @@ export function GameDepth({
   return (
     <section className="depth">
       <h2>La partida a fondo</h2>
+      {game.lesson && !SHARED && (
+        <div className="lesson-card">
+          <h3>
+            <CrownIcon /> La lección de esta partida
+          </h3>
+          <LessonText lesson={game.lesson} color={game.user_color} />
+          {game.lesson.ply && (
+            <button type="button" className="outside-link" onClick={() => onSelect(game.lesson!.ply!)}>
+              Ver la jugada
+            </button>
+          )}
+        </div>
+      )}
       <GameStory game={game} onSelect={onSelect} />
       <div className="depth-grid">
         <div className="depth-pair">
@@ -63,7 +79,7 @@ function OpeningBlock({ game, opening }: { game: GameDetail; opening: GameInsigh
               <RecordBar record={record} />
             </>
           )}
-          {family && <Link className="outside-link" to={openingPath(family, game.user_color)}>Ver en Aperturas</Link>}
+          {family && !SHARED && <Link className="outside-link" to={openingPath(family, game.user_color)}>Ver en Aperturas</Link>}
         </div>
       </div>
       {game.book?.exit_ply && (

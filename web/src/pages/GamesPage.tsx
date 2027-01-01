@@ -1,15 +1,18 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
 import { Alert, JobProgress, Loading } from "../components/common";
+import { Star } from "../components/FavoriteButton";
+import { DateRange, FilterPill } from "../components/FilterPill";
 import { GameCard } from "../components/GameCard";
 import { GamesForm } from "../components/GamesForm";
 import { RecordBar } from "../components/RecordBar";
+import { useFavorites } from "../favorites";
+import { FILTER_KEYS, filterGames, filterLabel, parseFilters } from "../gameFilters";
 import {
   groupByDate,
   parseSort,
-  searchGames,
   type SortKey,
   sortGames,
   SORTS,
@@ -18,28 +21,16 @@ import { useSection } from "../sections";
 import type { Direction } from "../sorting";
 import { useStatus } from "../status";
 import { useSync, useSyncListProgress } from "../sync";
-import type { AnalysisResult, GameRow, Job } from "../types";
+import type { AnalysisResult, Job } from "../types";
 
-const FILTERS: Record<string, { label: string; test: (game: GameRow) => boolean }> = {
-  all: { label: "Todas", test: () => true },
-  rated: { label: "Evaluadas", test: (g) => g.rated !== false }, // unknown: they count, as everywhere
-  wins: { label: "Victorias", test: (g) => g.user_result === "win" },
-  losses: { label: "Derrotas", test: (g) => g.user_result === "loss" },
-  draws: { label: "Tablas", test: (g) => g.user_result === "draw" },
-  slipped: { label: "Se te escaparon", test: (g) => g.slipped },
-  blunders: { label: "Con errores graves", test: (g) => (g.summary?.counts.blunder ?? 0) > 0 },
-};
-const HINTS: Record<string, string> = {
-  slipped: "Llegaste a tener una posición ganadora y no ganaste.",
-  rated: "Sin las amistosas, que no cambian tu ELO.",
-};
 const PAGE = 20; // cards shown at first and added each time
 
 export function GamesPage() {
   const { status, reload: reloadStatus } = useStatus();
   const [params, setParams] = useSearchParams();
   const user = params.get("user") ?? "";
-  const filter = FILTERS[params.get("show") ?? ""] ? params.get("show")! : "all";
+  const filters = parseFilters(params);
+  const isFavorite = useFavorites();
   const query = params.get("q") ?? "";
   const [sort, direction] = parseSort(params.get("sort"), params.get("dir"));
   // Empty values are left out of the address.
@@ -83,10 +74,19 @@ export function GamesPage() {
     }
   };
 
-  const shown = sortGames(
-    searchGames(all.filter(FILTERS[filter]!.test), query),
-    sort,
-    direction,
+  const { games: found, options, favorites } = filterGames(all, filters, query, new Date(), isFavorite);
+  const shown = sortGames(found, sort, direction);
+  const active = FILTER_KEYS.filter((key) => filters[key]);
+  const pill = (key: keyof typeof options, name: string, children?: ReactNode) => (
+    <FilterPill
+      name={name}
+      chosen={filters[key] && filterLabel(key, filters[key])}
+      value={filters[key]}
+      options={options[key]}
+      onChange={(value) => setParam(key, value)}
+    >
+      {children}
+    </FilterPill>
   );
   const visible = Math.max(PAGE, Number(params.get("n")) || 0); // kept when coming back from a game
   const cards = shown.slice(0, visible);
@@ -171,27 +171,7 @@ export function GamesPage() {
           {(user || users.length === 1) && (
             <GamesForm games={all.filter((g) => g.counted !== false)} average={games.data?.average_accuracy ?? null} />
           )}
-          <div className="choices game-filters" role="group" aria-label="Qué partidas ver">
-            {Object.entries(FILTERS).map(([key, { label, test }]) => {
-              const count = all.filter(test).length;
-              // Nor the rated ones when they are all of them.
-              const useless = count === 0 || (key === "rated" && count === all.length);
-              if (useless && key !== filter && key !== "all") return null;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  className="choice"
-                  aria-pressed={key === filter}
-                  title={HINTS[key]}
-                  onClick={() => setParam("show", key === "all" ? "" : key)}
-                >
-                  {label} <span className="choice-count">{count}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="list-tools">
+          <div className="games-filters" role="group" aria-label="Qué partidas ver">
             <input
               type="search"
               value={search}
@@ -202,23 +182,50 @@ export function GamesPage() {
               placeholder="Buscar rival o apertura"
               aria-label="Buscar por rival o apertura"
             />
-            <label className="field-inline">
-              <span className="list-tools-label">Ordenar por</span>
-              <select
-                aria-label="Ordenar por"
-                value={sort}
-                onChange={(e) => {
-                  const key = e.target.value as SortKey;
-                  change({ sort: key === "date" ? "" : key, dir: "", n: "" });
-                }}
+            {(favorites > 0 || filters.fav) && (
+              <span className={filters.fav ? "filter-pill filter-pill-on" : "filter-pill"}>
+                <button
+                  type="button"
+                  aria-pressed={filters.fav === "1"}
+                  onClick={() => setParam("fav", filters.fav ? "" : "1")}
+                >
+                  <Star /> Favoritas
+                </button>
+              </span>
+            )}
+            {(options.speed.length > 1 || filters.speed) && pill("speed", "Ritmo")}
+            {pill("color", "Color")}
+            {pill("result", "Resultado")}
+            {pill("when", "Fecha", <DateRange value={filters.when} onChange={(value) => setParam("when", value)} />)}
+            {pill("show", "Más")}
+            {active.length > 1 && (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => change({ ...Object.fromEntries(active.map((key) => [key, ""])), n: "" })}
               >
-                {Object.entries(SORTS).map(([key, { label }]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                Quitar filtros
+              </button>
+            )}
+          </div>
+          <div className="games-order">
+            <span className="muted" role="status">
+              {shown.length.toLocaleString("es-ES")} {shown.length === 1 ? "partida" : "partidas"}
+            </span>
+            <select
+              aria-label="Ordenar por"
+              value={sort}
+              onChange={(e) => {
+                const key = e.target.value as SortKey;
+                change({ sort: key === "date" ? "" : key, dir: "", n: "" });
+              }}
+            >
+              {Object.entries(SORTS).map(([key, { label }]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               className="button button-secondary"
@@ -230,9 +237,6 @@ export function GamesPage() {
             >
               {directionLabel(sort, direction)}
             </button>
-            <span className="muted" role="status">
-              {shown.length} {shown.length === 1 ? "partida" : "partidas"}
-            </span>
           </div>
           {groups.map(({ title, record, games: inGroup }) => (
             <section key={title} className="game-group">
@@ -256,7 +260,12 @@ export function GamesPage() {
               Ver {Math.min(PAGE, shown.length - visible)} más
             </button>
           )}
-          {shown.length === 0 && <p className="muted">{query ? `No hay partidas que coincidan con «${query}».` : "No hay partidas de este tipo."}</p>}
+          {shown.length === 0 && (
+            <p className="muted">
+              {query ? `No hay partidas que coincidan con «${query}»` : "No hay partidas"}
+              {active.length > 0 && " con estos filtros"}.
+            </p>
+          )}
         </>
       )}
     </section>
