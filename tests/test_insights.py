@@ -9,7 +9,7 @@ from teachess.db.repository import StoredGame
 from teachess.engine.models import MoveAnalysis
 from teachess.patterns.facts import GameFacts, build_game_facts
 from teachess.patterns.insights import game_insights
-from teachess.patterns.openings import opening_line, player_openings
+from teachess.patterns.openings import first_moves, opening_line, player_openings
 from tests.fakes import SCHOLAR_PGN
 from tests.test_story import MOVES, imported
 
@@ -72,11 +72,35 @@ def test_tactics_say_who_allowed_what_and_whether_it_was_punished() -> None:
 
 def test_the_opening_line_stops_where_the_family_gets_its_name() -> None:
     line = opening_line(PHILIDOR, "Philidor Defense")
-    assert [m["san"] for m in line] == ["e4", "e5", "Nf3", "d6"]
-    assert line[-1]["fen"].startswith("rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/")
+    assert [m.san for m in line] == ["e4", "e5", "Nf3", "d6"]
+    assert line[-1].fen.startswith("rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/")
     # Without a family, as far as the book has a name.
     assert len(opening_line(PHILIDOR, None)) > 4
-    assert opening_line("1. a4 a5 2. h4 h5 3. a3 *", None) != []
+    assert opening_line("1. a4 a5 2. h4 h5 3. a3 *", None) != ()
+
+
+def test_first_moves_skip_what_is_not_a_move_of_the_game() -> None:
+    pgn = (
+        '[White "a"]\n[Opening "x"]\n\n'
+        "1. e4 {[%clk 0:05:00]} 1... e5 $1 (1... c5 2. Nf3 (2. c3 d5)) 2.Nf3 Nc6 ; note\n"
+        "3. Bb5 a6 4. O-O *"
+    )
+    assert list(first_moves(pgn)) == ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "O-O"]
+    assert opening_line('[FEN "4k3/8/8/8/8/8/8/4K2R w K - 0 1"]\n\n1. O-O *', None) == ()
+
+
+def test_names_for_the_same_opening_are_one_row_with_its_usual_moves() -> None:
+    usual = "1. e4 c5 2. Nf3 d6 *"
+    other = "1. Nf3 c5 2. e4 d6 *"
+    rows = player_openings(
+        [
+            facts(pgn='[Opening "Alapin Sicilian Defense"]\n\n' + other),
+            facts(pgn='[Opening "Sicilian"]\n\n' + usual),
+            facts(pgn='[Opening "Sicilian Defense: Open"]\n\n' + usual),
+        ]
+    )
+    assert [(r["opening"], r["games"]) for r in rows] == [("Sicilian Defense", 3)]
+    assert [m["san"] for m in rows[0]["line"]] == ["e4", "c5"]
 
 
 def test_openings_are_grouped_by_colour() -> None:

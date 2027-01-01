@@ -19,7 +19,7 @@ from teachess.patterns.diagnosis import (
     quick_seconds,
 )
 from teachess.patterns.facts import GameFacts, UserMove, moves_of
-from teachess.patterns.openings import opening_line, opening_record
+from teachess.patterns.openings import line_json, opening_line, opening_record
 from teachess.report.builder import PHASES
 
 # Mistakes about winning or losing something concrete; the rest are positional.
@@ -59,7 +59,9 @@ def game_insights(
     return {
         "opening": {
             "family": facts.opening_family,
-            "line": opening_line(facts.stored.game.pgn, facts.opening_family),
+            "line": line_json(
+                opening_line(facts.stored.game.pgn, facts.opening_family)
+            ),
             "record": opening_record(all_facts, facts.opening_family, color),
         },
         "phases": _phases(facts.user_moves, rival),
