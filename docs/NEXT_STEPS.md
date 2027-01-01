@@ -24,6 +24,7 @@
 - [ ] Que lo vea con sus partidas.
 - Comentarios del usuario sobre las capturas (PR 50, web versión 12): apertura, ritmo y fecha se distinguen por su aspecto en Inicio y en Partidas, y «Últimas partidas» de Inicio deja fuera las no evaluadas si no las cuenta. El resto de Inicio ya lo respetaba.
 - Las no evaluadas no cuentan de entrada (pedido por el usuario el 2027-01-01); quien ya tocó sus Ajustes conserva lo que eligió.
+- De su Notion (2027-01-01): filtro «Evaluadas» en Partidas en lugar de «No evaluadas», y ritmo, fecha y color en el análisis con el diseño de Partidas.
 
 ## Aviso para instalar en el móvil (2027-01-01)
 

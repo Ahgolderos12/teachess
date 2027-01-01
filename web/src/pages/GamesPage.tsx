@@ -22,16 +22,16 @@ import type { AnalysisResult, GameRow, Job } from "../types";
 
 const FILTERS: Record<string, { label: string; test: (game: GameRow) => boolean }> = {
   all: { label: "Todas", test: () => true },
+  rated: { label: "Evaluadas", test: (g) => g.rated !== false }, // unknown: they count, as everywhere
   wins: { label: "Victorias", test: (g) => g.user_result === "win" },
   losses: { label: "Derrotas", test: (g) => g.user_result === "loss" },
   draws: { label: "Tablas", test: (g) => g.user_result === "draw" },
   slipped: { label: "Se te escaparon", test: (g) => g.slipped },
   blunders: { label: "Con errores graves", test: (g) => (g.summary?.counts.blunder ?? 0) > 0 },
-  casual: { label: "No evaluadas", test: (g) => g.rated === false },
 };
 const HINTS: Record<string, string> = {
   slipped: "Llegaste a tener una posición ganadora y no ganaste.",
-  casual: "Las amistosas, que no cambian tu ELO. En Ajustes eliges si cuentan en tus estadísticas.",
+  rated: "Sin las amistosas, que no cambian tu ELO.",
 };
 const PAGE = 20; // cards shown at first and added each time
 
@@ -174,7 +174,9 @@ export function GamesPage() {
           <div className="choices game-filters" role="group" aria-label="Qué partidas ver">
             {Object.entries(FILTERS).map(([key, { label, test }]) => {
               const count = all.filter(test).length;
-              if (count === 0 && key !== filter && key !== "all") return null;
+              // Nor the rated ones when they are all of them.
+              const useless = count === 0 || (key === "rated" && count === all.length);
+              if (useless && key !== filter && key !== "all") return null;
               return (
                 <button
                   key={key}

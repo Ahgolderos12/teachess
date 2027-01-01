@@ -60,7 +60,7 @@ export function SettingsPage() {
           onChange={(on) => save({ count_casual: on }, "")}
         >
           Son las amistosas, que no cambian tu ELO. Si no las cuentas, siguen en{" "}
-          <Link to="/games?show=casual">Partidas</Link>, pero no entran en Progreso, Aperturas, los
+          <Link to="/games">Partidas</Link>, con su etiqueta, pero no entran en Progreso, Aperturas, los
           ejercicios ni el Teacher.{" "}
           {casual > 0 ? `Tienes ${formatNumber(casual, 0)}.` : "Por ahora no hay ninguna."}
         </Switch>

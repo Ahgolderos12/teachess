@@ -32,7 +32,7 @@ export function ThemeSettings() {
         </p>
         {changed && (
           <button type="button" className="button button-secondary button-small" onClick={resetTheme}>
-            Volver a los colores de Teachess
+            Volver al aspecto de Teachess
           </button>
         )}
       </div>
