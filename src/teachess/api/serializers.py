@@ -13,7 +13,14 @@ from teachess.engine.created import tactics_to_draw
 from teachess.engine.explain import explain_analysis
 from teachess.engine.level import mistake_level
 from teachess.engine.models import MoveAnalysis, PositionEval
-from teachess.engine.scoring import game_rating, move_accuracy, played_loss, win_percent
+from teachess.engine.scoring import (
+    accuracy,
+    game_rating,
+    game_rating_losses,
+    move_accuracy,
+    played_loss,
+    win_percent,
+)
 from teachess.report.builder import (
     ERROR_CLASSES,
     PHASES,
@@ -148,9 +155,11 @@ def _game_ratings(row: dict[str, Any], report: GameReport | None) -> dict[str, i
     own, theirs = len(report.user_moves), len(report.opponent_moves)
     score = {"win": 1.0, "draw": 0.5, "loss": 0.0}.get(row["user_result"])
     rival_score = None if score is None else 1 - score
+    own_accuracy = accuracy(game_rating_losses(report.user_moves))
+    rival_accuracy = accuracy(game_rating_losses(report.opponent_moves))
     return {
-        "own": game_rating(report.accuracy, row["user_elo"], own, score),
-        "rival": game_rating(report.opponent_accuracy, row["opponent_elo"], theirs, rival_score),
+        "own": game_rating(own_accuracy, row["user_elo"], own, score),
+        "rival": game_rating(rival_accuracy, row["opponent_elo"], theirs, rival_score),
     }
 
 
