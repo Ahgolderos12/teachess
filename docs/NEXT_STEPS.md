@@ -14,7 +14,8 @@
 ## Inicio con el perfil del jugador (2027-01-01)
 
 - [x] Hecho y probado en Chromium, ordenador y tamaño móvil, con partidas inventadas. Decisiones en `CLAUDE.md`.
-- [ ] Que el usuario lo vea, juntarlo y publicar la versión web.
+- [x] Aprobado por el usuario; en la versión web 11.
+- [ ] Que lo vea con sus partidas.
 
 ## Aviso para instalar en el móvil (2027-01-01)
 
