@@ -876,8 +876,32 @@ textarea {
 
 /* --- settings ---------------------------------------------------------------------------- */
 
+.settings {
+  container: settings / inline-size;
+}
+
 .settings h2 {
   margin-top: 28px;
+}
+
+.settings-columns {
+  display: grid;
+  gap: 0 40px;
+}
+
+.settings-columns > div {
+  min-width: 0;
+}
+
+@container settings (min-width: 900px) {
+  .settings-columns {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: start;
+  }
+
+  .settings-columns h2:first-child {
+    margin-top: 12px;
+  }
 }
 
 .settings-group {
@@ -939,7 +963,7 @@ textarea {
 
 .theme-settings {
   display: grid;
-  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 24px 28px;
 }
 
@@ -962,7 +986,7 @@ textarea {
 
 .theme-part {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 64px));
+  grid-template-columns: repeat(5, minmax(0, 76px));
   gap: 8px 6px;
   min-width: 0;
   margin: 0;
@@ -5560,6 +5584,125 @@ button.story-moment:focus-visible {
   }
 }
 
+/* The last months against the ones before. */
+.periods {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.periods-verdict {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.periods table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.periods :is(th, td) {
+  padding: 8px 0 8px 16px;
+  text-align: right;
+  font-weight: 400;
+}
+
+.periods tr > :first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.periods tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+.periods thead :is(th, td) {
+  vertical-align: bottom;
+  font-weight: 700;
+}
+
+.periods thead .muted {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 400;
+}
+
+.periods td > strong {
+  font-size: 1.15rem;
+}
+
+.period-same {
+  color: var(--muted);
+}
+
+.period-better,
+.period-worse {
+  font-weight: 700 !important;
+}
+
+.period-better {
+  color: var(--win);
+}
+
+.period-worse {
+  color: var(--loss);
+}
+
+.sessions .sessions-note {
+  margin: 16px 0 0;
+}
+
+.session-list {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.session-list li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.session-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.session-games {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.session-games .form-chip {
+  width: 26px;
+  height: 26px;
+}
+
+.session-change .rating-change {
+  margin: 0;
+}
+
+@container progress (max-width: 640px) {
+  .periods {
+    padding: 14px;
+  }
+
+  .periods :is(th, td) {
+    padding-left: 8px;
+  }
+
+  .periods td > span {
+    display: none; /* the colour and the sentence above say it */
+  }
+}
+
 .progress-panels .link-button {
   color: inherit;
   text-decoration: none;
@@ -6097,6 +6240,131 @@ button.story-moment:focus-visible {
   margin: 0;
 }
 
+/* The week and the rating to reach. */
+.home-aims {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 16px;
+}
+
+.home-aims > :only-child {
+  grid-column: 1 / -1;
+}
+
+.week-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px 28px;
+}
+
+.week-games {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-self: end;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.week-games > li > div {
+  display: flex;
+  flex-direction: column-reverse; /* the first game of the day, at the bottom */
+  border-bottom: 2px solid var(--border);
+}
+
+.week-games a {
+  flex: none;
+  border: solid var(--surface-2);
+  border-width: 1px 0;
+  border-radius: 4px;
+}
+
+.week-games a:hover {
+  filter: brightness(1.15);
+}
+
+.week-games span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.week-facts > p {
+  margin: 0 0 6px;
+  font-size: 1.2rem;
+}
+
+.week-facts dl {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+}
+
+.week-facts dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.week-facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.week-facts dd .muted {
+  font-weight: 400;
+}
+
+.week-facts .rating-change {
+  margin: 0;
+}
+
+.goal-rating {
+  font-size: 1.1rem;
+}
+
+.goal-rating strong {
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.goal-track {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.goal-track > span {
+  display: block;
+  min-width: 14px;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.home-card > .goal-ends {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0 12px;
+  color: var(--muted);
+}
+
+.goal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.goal-form {
+  display: grid;
+  gap: 14px;
+}
+
 .home .figures {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -6229,6 +6497,7 @@ button.story-moment:focus-visible {
 
 @container home (max-width: 860px) {
   .home-main,
+  .home-aims,
   .profile-rating {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
@@ -6257,6 +6526,10 @@ button.story-moment:focus-visible {
 }
 
 @container home (max-width: 480px) {
+  .week-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .facts-columns {
     grid-template-columns: auto minmax(0, 1fr);
   }

@@ -10,6 +10,7 @@ import type {
   GameInsights,
   GameList,
   GeneralQuestion,
+  Goal,
   ImportResult,
   Job,
   MoveEvaluation,
@@ -115,6 +116,11 @@ export const api = {
   deleteAccount: (username: string) =>
     request<unknown>(`/api/auth/accounts/${encodeURIComponent(username)}`, { method: "DELETE" }),
   status: () => request<Status>("/api/status"),
+  goal: (user: string) => request<{ goal: Goal | null }>(`/api/users/${encodeURIComponent(user)}/goal`),
+  setGoal: (user: string, goal: Omit<Goal, "set_at">) =>
+    put<{ goal: Goal }>(`/api/users/${encodeURIComponent(user)}/goal`, goal),
+  deleteGoal: (user: string) =>
+    request<unknown>(`/api/users/${encodeURIComponent(user)}/goal`, { method: "DELETE" }),
   setPreferences: (changed: Partial<Preferences>) => put<Preferences>("/api/preferences", changed),
   games: (user?: string) =>
     request<GameList>(user ? `/api/games?user=${encodeURIComponent(user)}` : "/api/games"),

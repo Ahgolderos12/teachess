@@ -22,6 +22,11 @@
 - [x] Un solo «Ahgolderos», patrones con las partidas recientes, cifras de Progreso con su rango y nada tapado en el móvil ni en ventanas medianas. Decisiones en `CLAUDE.md`.
 - [ ] Que el usuario lo vea en su móvil.
 
+## Metas, comparación y Ajustes (2027-01-01)
+
+- [x] «Tu semana» y «Tu meta» en Inicio, últimos 3 meses y sesiones en Progreso, Ajustes a dos columnas. Decisiones en `CLAUDE.md`. Versión web 18.
+- [ ] Que el usuario lo vea con sus partidas.
+
 ## Personalizar el aspecto (2027-01-01)
 
 - [x] Fondo, tablero, piezas, diseño y color de las flechas a elegir en Ajustes, y fondo de entrada que no es blanco. Decisiones en `CLAUDE.md`.
