@@ -1,17 +1,11 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 
-import { formatDate, formatTimeControl, PLATFORM_LABELS } from "../format";
+import { PLATFORM_LABELS } from "../format";
 import type { GameDetail, GameInsights } from "../types";
+import { GameHeaderFacts } from "./GameFacts";
 import { Moves } from "./Moves";
 import { OpeningChip } from "./OpeningChip";
-
-const RESULTS: Record<GameDetail["user_result"], string> = {
-  win: "Victoria",
-  loss: "Derrota",
-  draw: "Tablas",
-  unknown: "Sin dato",
-};
 
 export function GameHeader({
   game,
@@ -44,24 +38,7 @@ export function GameHeader({
         line={insights?.opening.line ?? []}
         record={insights?.opening.record ?? null}
       />
-      <dl className="game-facts">
-        <div>
-          <dt>Resultado</dt>
-          <dd>{RESULTS[game.user_result]}</dd>
-        </div>
-        <div>
-          <dt>Fecha</dt>
-          <dd>{formatDate(game.played_at)}</dd>
-        </div>
-        <div>
-          <dt>Ritmo</dt>
-          <dd>{formatTimeControl(game.time_control)}</dd>
-        </div>
-        <div>
-          <dt>Jugaste con</dt>
-          <dd>{game.user_color === "white" ? "Blancas" : "Negras"}</dd>
-        </div>
-      </dl>
+      <GameHeaderFacts game={game} />
       {game.url && (
         <a className="outside-link" href={game.url} target="_blank" rel="noreferrer">
           {PLATFORM_LABELS[game.platform]}

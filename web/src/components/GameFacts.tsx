@@ -1,7 +1,8 @@
-import { formatShortDate, formatTimeControl, openingName, timeClassOf } from "../format";
-import type { GameRow, TimeClass } from "../types";
+import { formatDate, formatShortDate, formatTimeControl, openingName, timeClassOf } from "../format";
+import type { GameDetail, GameRow, TimeClass } from "../types";
 
 const SPEEDS: Record<TimeClass, string> = { bullet: "Bala", blitz: "Blitz", rapid: "Rápida", daily: "Diaria" };
+const RESULTS = { win: "Victoria", loss: "Derrota", draw: "Tablas", unknown: "Sin acabar" };
 const ICONS = {
   opening: "M8 4C6.6 3 4.5 2.7 2 2.7v9.6c2.5 0 4.6.3 6 1.3 1.4-1 3.5-1.3 6-1.3V2.7C11.5 2.7 9.4 3 8 4zM8 4v9.6",
   date: "M2.5 3.5h11v10h-11zM2.5 6.7h11M5.5 1.8v3M10.5 1.8v3",
@@ -21,7 +22,6 @@ function Icon({ name }: { name: keyof typeof ICONS }) {
 
 /** Opening, speed and date of a game in a list, each with its own look. `full`: also the colour and whether it was rated. */
 export function GameFacts({ game, full = false }: { game: GameRow; full?: boolean }) {
-  const speed = timeClassOf(game.time_control);
   const opening = openingName(game.opening);
   return (
     <span className={full ? "facts" : "facts facts-columns"}>
@@ -29,25 +29,9 @@ export function GameFacts({ game, full = false }: { game: GameRow; full?: boolea
         <Icon name="opening" />
         <span>{opening}</span>
       </span>
-      {speed && (
-        <span className={`fact-speed fact-speed-${speed}`} title="Ritmo de la partida">
-          <Icon name={speed} />
-          {SPEEDS[speed]}
-          {speed !== "daily" && ` ${formatTimeControl(game.time_control)}`}
-        </span>
-      )}
-      {game.played_at && (
-        <span className="fact-plain" title="Fecha">
-          <Icon name="date" />
-          {formatShortDate(game.played_at, new Date())}
-        </span>
-      )}
-      {full && (
-        <span className="fact-plain" title="Color con el que jugaste">
-          <span className={`side side-${game.user_color}`} aria-hidden="true" />
-          {game.user_color === "white" ? "Blancas" : "Negras"}
-        </span>
-      )}
+      <Speed game={game} />
+      <PlayedOn game={game} />
+      {full && <Side game={game} />}
       {full && game.rated === false && (
         <span
           className="fact-plain"
@@ -56,6 +40,51 @@ export function GameFacts({ game, full = false }: { game: GameRow; full?: boolea
           No evaluada
         </span>
       )}
+    </span>
+  );
+}
+
+/** The same facts at the top of a game, whose opening is beside them. */
+export function GameHeaderFacts({ game }: { game: GameDetail }) {
+  return (
+    <span className="facts facts-header">
+      <span className={`outcome outcome-${game.user_result}`}>{RESULTS[game.user_result]}</span>
+      <Speed game={game} />
+      <PlayedOn game={game} />
+      <Side game={game} />
+    </span>
+  );
+}
+
+type Facts = Pick<GameRow, "time_control" | "played_at" | "user_color">;
+
+function Speed({ game }: { game: Facts }) {
+  const speed = timeClassOf(game.time_control);
+  if (!speed) return null;
+  return (
+    <span className={`fact-speed fact-speed-${speed}`} title="Ritmo de la partida">
+      <Icon name={speed} />
+      {SPEEDS[speed]}
+      {speed !== "daily" && ` ${formatTimeControl(game.time_control)}`}
+    </span>
+  );
+}
+
+function PlayedOn({ game }: { game: Facts }) {
+  if (!game.played_at) return null;
+  return (
+    <span className="fact-plain" title={`Fecha: ${formatDate(game.played_at)}`}>
+      <Icon name="date" />
+      {formatShortDate(game.played_at, new Date())}
+    </span>
+  );
+}
+
+function Side({ game }: { game: Facts }) {
+  return (
+    <span className="fact-plain" title="Color con el que jugaste">
+      <span className={`side side-${game.user_color}`} aria-hidden="true" />
+      {game.user_color === "white" ? "Blancas" : "Negras"}
     </span>
   );
 }
