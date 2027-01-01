@@ -19,6 +19,7 @@ from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.models import MoveAnalysis
 from teachess.engine.scoring import SERIOUS_WIN, win_percent
+from teachess.patterns.opening_names import opening_family
 from teachess.report.builder import mover, opening_name, pgn_headers
 
 Outcome = Literal["win", "draw", "loss"]
@@ -34,8 +35,6 @@ SCORE: dict[Outcome, float] = {"win": 1.0, "draw": 0.5, "loss": 0.0}
 LOST_BELOW_WIN = 50.0
 # Advantage considered decisive (win probability >= 80 % is about +3.8 pawns).
 DECISIVE_WIN = 80.0
-
-_OPENING_KEYWORDS = {"Opening", "Defense", "Defence", "Game", "Gambit", "Attack", "System"}
 
 
 @dataclass(frozen=True)
@@ -304,22 +303,6 @@ def parse_termination(text: str, final_board: chess.Board) -> Termination:
     if final_board.is_stalemate():
         return "stalemate"
     return "other"
-
-
-def opening_family(name: str | None) -> str | None:
-    """'Sicilian Defense Alapin Variation 2...d5' -> 'Sicilian Defense'.
-
-    Lichess writes the variation after a colon: 'Sicilian Defense: Alapin Variation'.
-    """
-    if not name:
-        return None
-    words = name.split(":")[0].split()
-    for index, word in enumerate(words):
-        if word in _OPENING_KEYWORDS:
-            return " ".join(words[: index + 1])
-        if any(char.isdigit() for char in word):
-            return " ".join(words[: min(index, 3)]) or name
-    return " ".join(words[:3])
 
 
 def _user_moves(

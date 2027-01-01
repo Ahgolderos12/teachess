@@ -7,34 +7,37 @@ import { MiniBoard } from "../components/MiniBoard";
 import { Moves } from "../components/Moves";
 import { OpeningReplay } from "../components/OpeningChip";
 import { RecordBar } from "../components/RecordBar";
-import { type Column, SortableTable } from "../components/SortableTable";
 import { COLOR_LABELS, formatDate, formatNumber, lineText, openingName, TIME_CLASS_LABELS, winPct } from "../format";
 import { useAsync } from "../hooks";
 import {
-  groupOpenings,
-  GROUPINGS,
+  addRecords,
+  bestOpening,
   OPENING_SORTS,
   type OpeningGroup,
+  type OpeningSort,
   openingToWorkOn,
+  periodStart,
+  repertoire,
   searchOpenings,
+  SHOWN,
 } from "../openings";
 import { sectionKey } from "../sections";
-import { sortRows } from "../sorting";
 import { useStatus } from "../status";
 import { useSyncFinished } from "../sync";
-import type { PlayerOpening } from "../types";
+import type { Color, PlayerOpening, ResultRecord } from "../types";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const OUTCOMES = { win: "Victoria", draw: "Tablas", loss: "Derrota" };
-const COUNTS = { win: "wins", draw: "draws", loss: "losses" } as const;
 const LETTERS = { win: "V", draw: "T", loss: "D" };
-const COLORS = { "": "Todas", white: "Con blancas", black: "Con negras" };
-const PERIODS = { "": "Todas", "20": "Últimas 20", "50": "Últimas 50", "100": "Últimas 100" };
+const SIDES: Record<Color, string> = { white: "Con blancas", black: "Con negras" };
+const PERIODS = { "": "Siempre", "12": "Último año", "3": "Últimos 3 meses" };
 
 const pick = <K extends string>(options: Record<K, unknown>, value: string | null, fallback: K): K =>
   value !== null && Object.hasOwn(options, value) ? (value as K) : fallback;
-const cardId = (o: PlayerOpening) => `${o.opening}-${o.color}`;
-const gamesPath = (o: PlayerOpening) => `/games?${new URLSearchParams({ q: `${openingName(o.opening)} ${COLOR_LABELS[o.color].toLowerCase()}` })}`;
+const rowId = (o: PlayerOpening) => `${o.opening}-${o.color}`;
+const gamesPath = (o: PlayerOpening) =>
+  `/games?${new URLSearchParams({ q: `${openingName(o.opening)} ${COLOR_LABELS[o.color].toLowerCase()}` })}`;
+const gamesText = (games: number) => `${games} ${games === 1 ? "partida" : "partidas"}`;
 
 /** Every opening the player has used: how it starts and how it goes for them. */
 export function OpeningsPage() {
@@ -56,12 +59,12 @@ export function OpeningsPage() {
 
 function PlayerOpenings({ user }: { user: string }) {
   const [params, setParams] = useSearchParams();
-  const color = pick(COLORS, params.get("side"), "");
-  const last = pick(PERIODS, params.get("last"), "");
+  const linked = params.get("opening") && `${params.get("opening")}-${params.get("color")}`;
+  // In a narrow window only one colour fits.
+  const side = pick(SIDES, params.get("side") ?? params.get("color"), "white");
+  const period = pick(PERIODS, params.get("period"), "");
   const speed = params.get("time_class") ?? "";
-  const grouping = pick(GROUPINGS, params.get("group"), "start");
   const sort = pick(OPENING_SORTS, params.get("sort"), "games");
-  const asTable = params.get("view") === "table";
   const set = (key: string, value: string) =>
     setParams(
       (current) => {
@@ -73,10 +76,12 @@ function PlayerOpenings({ user }: { user: string }) {
       { replace: true },
     );
   const [search, setSearch] = useState("");
+  const [open, setOpen] = useState<string | null>(linked);
+  useEffect(() => setOpen(linked), [linked]);
 
   const chosenGames = new URLSearchParams();
   if (speed) chosenGames.set("time_class", speed);
-  if (last) chosenGames.set("last", last);
+  if (period) chosenGames.set("since", periodStart(Number(period)));
   const query = chosenGames.toString();
   const list = useAsync(() => api.openings(user, query), [], sectionKey("openings", user) + (query && `?${query}`));
   useSyncFinished(list.reload);
@@ -85,28 +90,42 @@ function PlayerOpenings({ user }: { user: string }) {
   if (!list.data) return <Loading label="Cargando tus aperturas…" />;
   const all = list.data.openings;
   const speeds = list.data.time_classes;
-  const chosen = params.get("opening") && `${params.get("opening")}-${params.get("color")}`;
-  const shown = searchOpenings(
-    all.filter((o) => !color || o.color === color),
-    search,
-  );
-  const { value, first } = OPENING_SORTS[sort];
-  const groups = groupOpenings(sortRows(shown, value, first), grouping);
+  const shown = searchOpenings(all, search);
   return (
     <section className="openings">
       <header className="page-header">
         <h1>Aperturas</h1>
       </header>
-      {all.length > 0 && <Repertoire openings={all} onSide={(side) => set("side", side)} />}
-      <div className="choices game-filters" role="group" aria-label="Con qué color">
-        {Object.entries(COLORS).map(([key, label]) => (
-          <button key={key} type="button" className="choice" aria-pressed={key === color} onClick={() => set("side", key)}>
-            {label}{" "}
-            <span className="choice-count">{all.filter((o) => !key || o.color === key).length}</span>
-          </button>
-        ))}
-      </div>
+      <Highlights openings={all} />
       <div className="list-tools opening-tools">
+        <div className="opening-periods" role="group" aria-label="De qué partidas">
+          {(["", "12", "3"] as const).map((key) => (
+            <button key={key} type="button" aria-pressed={key === period} onClick={() => set("period", key)}>
+              {PERIODS[key]}
+            </button>
+          ))}
+        </div>
+        {speeds.length > 1 && (
+          <select value={speed} onChange={(e) => set("time_class", e.target.value)} aria-label="Ritmo">
+            <option value="">Todos los ritmos</option>
+            {speeds.map((s) => (
+              <option key={s} value={s}>
+                {TIME_CLASS_LABELS[s] ?? s}
+              </option>
+            ))}
+          </select>
+        )}
+        <select
+          value={sort}
+          onChange={(e) => set("sort", e.target.value === "games" ? "" : e.target.value)}
+          aria-label="Ordenar"
+        >
+          {(Object.entries(OPENING_SORTS) as [OpeningSort, string][]).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
         <input
           type="search"
           value={search}
@@ -114,85 +133,45 @@ function PlayerOpenings({ user }: { user: string }) {
           placeholder="Buscar apertura"
           aria-label="Buscar apertura"
         />
-        {speeds.length > 1 && (
-          <Choose
-            label="Ritmo"
-            value={speed}
-            options={{ "": "Todos", ...Object.fromEntries(speeds.map((s) => [s, TIME_CLASS_LABELS[s] ?? s])) }}
-            onChange={(v) => set("time_class", v)}
-          />
-        )}
-        <Choose label="Partidas" value={last} options={PERIODS} onChange={(v) => set("last", v)} />
-        {!asTable && (
-          <>
-            <Choose
-              label="Agrupar por"
-              value={grouping}
-              options={GROUPINGS}
-              onChange={(v) => set("group", v === "start" ? "" : v)}
-            />
-            <Choose
-              label="Ordenar por"
-              value={sort}
-              options={mapValues(OPENING_SORTS, (s) => s.label)}
-              onChange={(v) => set("sort", v === "games" ? "" : v)}
-            />
-          </>
-        )}
-        <button type="button" className="button button-secondary" onClick={() => set("view", asTable ? "" : "table")}>
-          {asTable ? "Ver tarjetas" : "Ver tabla"}
-        </button>
       </div>
-      {shown.length === 0 && <p className="muted">No hay aperturas con estos filtros.</p>}
-      {asTable && shown.length > 0 ? (
-        <div className="openings-table">
-          <SortableTable rows={shown} rowKey={cardId} columns={COLUMNS} />
+      <div className="opening-periods opening-side-picker" role="group" aria-label="Con qué color">
+        {(Object.keys(SIDES) as Color[]).map((color) => (
+          <button key={color} type="button" aria-pressed={color === side} onClick={() => set("side", color)}>
+            <span className={`side side-${color}`} aria-hidden="true" />
+            {SIDES[color]}
+          </button>
+        ))}
+      </div>
+      {shown.length === 0 && (
+        <p className="muted">{search ? "Ninguna apertura tuya se llama así." : "No hay partidas con estos filtros."}</p>
+      )}
+      {shown.length > 0 && (
+        <div className="opening-sides">
+          {(Object.keys(SIDES) as Color[]).map((color) => (
+            <Side
+              key={color}
+              color={color}
+              groups={repertoire(shown, color, sort)}
+              picked={color === side}
+              searching={search.trim() !== ""}
+              open={open}
+              linked={linked}
+              onToggle={(id) => setOpen(open === id ? null : id)}
+            />
+          ))}
         </div>
-      ) : (
-        groups.map((group) => <Group key={group.key} group={group} chosen={chosen} />)
       )}
     </section>
   );
 }
 
-function Choose<K extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: K;
-  options: Record<K, string>;
-  onChange: (value: K) => void;
-}) {
-  return (
-    <label className="opening-choose">
-      <span>{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value as K)}>
-        {/* Object.keys would move the numbers before "". */}
-        {(Object.entries(options) as [K, string][])
-          .sort(([a], [b]) => Number(b === "") - Number(a === ""))
-          .map(([key, text]) => (
-            <option key={key} value={key}>
-              {text}
-            </option>
-          ))}
-      </select>
-    </label>
-  );
-}
-
-const mapValues = <K extends string, A, B>(record: Record<K, A>, to: (value: A) => B) =>
-  Object.fromEntries(Object.entries<A>(record).map(([key, value]) => [key, to(value)])) as Record<K, B>;
-
-/** The opening to work on and, next to it, how each first move goes. */
-function Repertoire({ openings, onSide }: { openings: PlayerOpening[]; onSide: (side: string) => void }) {
+/** What to work on and what already goes well, among the openings in use. */
+function Highlights({ openings }: { openings: PlayerOpening[] }) {
   const work = openingToWorkOn(openings);
-  const starts = groupOpenings(openings, "start");
-  const most = Math.max(...starts.map((s) => s.record.games));
+  const best = bestOpening(openings);
+  if (!work && !best) return null;
   return (
-    <div className={work ? "games-form" : "games-form games-form-single"}>
+    <div className={work && best ? "games-form" : "games-form games-form-single"}>
       {work && (
         <Link to={`${gamesPath(work)}&show=losses`} className="featured-game">
           <MiniBoard fen={work.line.at(-1)?.fen ?? START} lastMove={work.line.at(-1)?.uci} orientation={work.color} />
@@ -200,7 +179,7 @@ function Repertoire({ openings, onSide }: { openings: PlayerOpening[]; onSide: (
             <span className="story-label">Para trabajar</span>
             <strong>{openingName(work.opening)}</strong>
             <span className="featured-game-why">
-              {COLORS[work.color]} has perdido {work.losses} de {work.games}.{" "}
+              {SIDES[work.color]} has perdido {work.losses} de {work.games}.{" "}
               {work.decided_early > 0 &&
                 `${work.decided_early === 1 ? "Una se torció" : `${work.decided_early} se torcieron`} por un error tuyo antes de la jugada 16.`}
             </span>
@@ -208,127 +187,180 @@ function Repertoire({ openings, onSide }: { openings: PlayerOpening[]; onSide: (
           </span>
         </Link>
       )}
-      <section className="form-chart" aria-label="Tu repertorio">
-        <h2>Tu repertorio</h2>
-        <ul className="repertoire">
-          {starts.map((start) => (
-            <li key={start.key}>
-              <button type="button" onClick={() => onSide(start.openings[0]!.color)}>
-                <span className="repertoire-name">{start.title}</span>
-                <span className="repertoire-bar result-bar" style={{ width: `${(100 * start.record.games) / most}%` }}>
-                  {(["win", "draw", "loss"] as const).map((kind) => {
-                    const count = start.record[COUNTS[kind]];
-                    return count > 0 && <span key={kind} className={`result-seg seg-${kind}`} style={{ flexGrow: count }} />;
-                  })}
-                </span>
-                <span className="repertoire-figure">
-                  <strong>{winPct(start.record)} %</strong> de {start.record.games}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="form-caption">Porcentaje de partidas que ganas según la primera jugada.</p>
-      </section>
+      {best && (
+        <Link to={gamesPath(best)} className="featured-game featured-opening-best">
+          <MiniBoard fen={best.line.at(-1)?.fen ?? START} lastMove={best.line.at(-1)?.uci} orientation={best.color} />
+          <span className="featured-game-text">
+            <span className="story-label">La que mejor te va</span>
+            <strong>{openingName(best.opening)}</strong>
+            <span className="featured-game-why">
+              {SIDES[best.color]} ganas el {winPct(best)}&nbsp;% de {gamesText(best.games)}.
+            </span>
+            <span className="story-go">Ver esas partidas</span>
+          </span>
+        </Link>
+      )}
     </div>
   );
 }
 
-function Group({ group, chosen }: { group: OpeningGroup; chosen: string | null }) {
+interface RowState {
+  open: string | null;
+  linked: string | null;
+  onToggle: (id: string) => void;
+}
+
+function Side({
+  color,
+  groups,
+  picked,
+  searching,
+  ...state
+}: { color: Color; groups: OpeningGroup[]; picked: boolean; searching: boolean } & RowState) {
+  const total = addRecords(groups.map((g) => g.record));
   return (
-    <section className="game-group">
-      {group.title && (
-        <header>
-          <h2>{group.title}</h2>
-          {group.openings.length > 1 && <RecordBar record={group.record} />}
-        </header>
-      )}
-      <div className="opening-cards">
-        {group.openings.map((o) => (
-          <OpeningCard key={cardId(o)} opening={o} chosen={chosen === cardId(o)} />
-        ))}
-      </div>
+    <section className={picked ? "opening-side" : "opening-side opening-side-other"} aria-label={SIDES[color]}>
+      <header className="opening-side-head">
+        <h2>
+          <span className={`side side-${color}`} aria-hidden="true" />
+          {SIDES[color]}
+        </h2>
+        {total.games > 0 && <Share record={total} lead="Ganas el " />}
+      </header>
+      {groups.length === 0 && <p className="muted">Ninguna.</p>}
+      {groups.map((group) => (
+        <Group key={group.title} group={group} searching={searching} {...state} />
+      ))}
     </section>
   );
 }
 
-function OpeningCard({ opening: o, chosen }: { opening: PlayerOpening; chosen: boolean }) {
-  const [playing, setPlaying] = useState(false);
-  const card = useRef<HTMLElement>(null);
+function Share({ record, lead }: { record: ResultRecord; lead?: string }) {
+  return (
+    <span className="opening-share">
+      {lead}
+      <strong>{winPct(record)}&nbsp;%</strong> de {gamesText(record.games)}
+    </span>
+  );
+}
+
+function Group({ group, searching, ...state }: { group: OpeningGroup; searching: boolean } & RowState) {
+  const [all, setAll] = useState(false);
+  const { openings } = group;
+  const hidden = openings.length - SHOWN;
+  // A single one behind the button would take as much room as the button.
+  const whole = all || searching || hidden <= 1 || openings.slice(SHOWN).some((o) => rowId(o) === state.linked);
+  return (
+    <section className="opening-group">
+      <header>
+        <h3>{group.title}</h3>
+        <Share record={group.record} />
+      </header>
+      <ul className="opening-rows">
+        {(whole ? openings : openings.slice(0, SHOWN)).map((o) => (
+          <OpeningRow
+            key={rowId(o)}
+            opening={o}
+            open={state.open === rowId(o)}
+            linked={state.linked === rowId(o)}
+            onToggle={() => state.onToggle(rowId(o))}
+          />
+        ))}
+      </ul>
+      {!whole && (
+        <button type="button" className="opening-more" onClick={() => setAll(true)}>
+          Ver {hidden} más
+        </button>
+      )}
+    </section>
+  );
+}
+
+function OpeningRow({
+  opening: o,
+  open,
+  linked,
+  onToggle,
+}: {
+  opening: PlayerOpening;
+  open: boolean;
+  linked: boolean;
+  onToggle: () => void;
+}) {
+  const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
-    if (chosen) card.current?.scrollIntoView({ block: "center" });
-  }, [chosen]);
+    if (linked) row.current?.scrollIntoView({ block: "center" });
+  }, [linked]);
   const last = o.line.at(-1);
   return (
-    <article ref={card} className={chosen ? "opening-card opening-card-chosen" : "opening-card"}>
-      <div onPointerEnter={() => setPlaying(true)} onPointerLeave={() => setPlaying(false)}>
-        {playing && o.line.length > 0 ? (
-          <OpeningReplay line={o.line} color={o.color} />
-        ) : (
-          <MiniBoard fen={last?.fen ?? START} lastMove={last?.uci} orientation={o.color} />
-        )}
-      </div>
-      <div className="opening-card-text">
-        <h3>
-          <Link to={gamesPath(o)} title="Ver las partidas con esta apertura">
-            {openingName(o.opening)}
-          </Link>
-        </h3>
-        {o.line.length > 0 && (
-          <p className="muted">
-            <Moves text={lineText(START, o.line.map((m) => m.san))} />
+    <li ref={row} className={open ? "opening-row opening-row-open" : "opening-row"}>
+      <button type="button" aria-expanded={open} onClick={onToggle}>
+        <MiniBoard fen={last?.fen ?? START} lastMove={last?.uci} orientation={o.color} />
+        <span className="opening-row-name">
+          <strong>{openingName(o.opening)}</strong>
+          <span className="result-bar" aria-hidden="true">
+            {(
+              [
+                ["win", o.wins],
+                ["draw", o.draws],
+                ["loss", o.losses],
+              ] as const
+            ).map(
+              ([kind, count]) =>
+                count > 0 && <span key={kind} className={`result-seg seg-${kind}`} style={{ flexGrow: count }} />,
+            )}
+          </span>
+        </span>
+        <span className="opening-row-figure">
+          <strong>{winPct(o)}&nbsp;%</strong>
+          <span>{gamesText(o.games)}</span>
+        </span>
+        <svg viewBox="0 0 16 10" className="opening-row-arrow" aria-hidden="true">
+          <path d="M2 2l6 6 6-6" />
+        </svg>
+      </button>
+      {open && <OpeningDetail opening={o} />}
+    </li>
+  );
+}
+
+function OpeningDetail({ opening: o }: { opening: PlayerOpening }) {
+  return (
+    <div className="opening-detail">
+      <OpeningReplay line={o.line} color={o.color} />
+      <div className="opening-detail-text">
+        {o.line.length > 0 && <Moves text={lineText(START, o.line.map((m) => m.san))} />}
+        <RecordBar record={o} />
+        {(o.accuracy !== null || o.decided_early > 0) && (
+          <p>
+            {o.accuracy !== null && (
+              <>
+                Tu precisión media es <strong>{formatNumber(o.accuracy, 0)}</strong>.{" "}
+              </>
+            )}
+            {o.decided_early > 0 &&
+              `${gamesText(o.decided_early)} ${o.decided_early === 1 ? "se torció" : "se torcieron"} por un error tuyo antes de la jugada 16.`}
           </p>
         )}
-        <dl className="opening-figures">
-          <div>
-            <dt>Ganas</dt>
-            <dd>{winPct(o)} %</dd>
-          </div>
-          <div>
-            <dt>Precisión</dt>
-            <dd>{formatNumber(o.accuracy, 0)}</dd>
-          </div>
-        </dl>
-        <RecordBar record={o} />
+        <Link to={gamesPath(o)} className="opening-all-games">
+          Ver {o.games === 1 ? "la partida" : `las ${o.games} partidas`}
+        </Link>
       </div>
       <ul className="opening-games" aria-label="Últimas partidas, de la más antigua a la más reciente">
         <li className="muted small" aria-hidden="true">
           Últimas
         </li>
-        {[...o.recent].reverse().map((g) => (
-          <li key={g.game_id}>
-            <Link
-              to={`/games/${g.game_id}`}
-              className={`last-${g.outcome}`}
-              title={`${OUTCOMES[g.outcome]} contra ${g.opponent}, ${formatDate(g.played_at)}`}
-              aria-label={`${OUTCOMES[g.outcome]} contra ${g.opponent}, ${formatDate(g.played_at)}`}
-            >
-              {LETTERS[g.outcome]}
-            </Link>
-          </li>
-        ))}
+        {[...o.recent].reverse().map((g) => {
+          const title = `${OUTCOMES[g.outcome]} contra ${g.opponent}, ${formatDate(g.played_at)}`;
+          return (
+            <li key={g.game_id}>
+              <Link to={`/games/${g.game_id}`} className={`last-${g.outcome}`} title={title} aria-label={title}>
+                {LETTERS[g.outcome]}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
-    </article>
+    </div>
   );
 }
-
-const COLUMNS: Column<PlayerOpening>[] = [
-  {
-    label: "Apertura",
-    first: "asc",
-    value: (o) => openingName(o.opening),
-    cell: (o) => <Link to={gamesPath(o)}>{openingName(o.opening)}</Link>,
-  },
-  { label: "Color", first: "asc", value: (o) => COLOR_LABELS[o.color] },
-  { label: "Partidas", value: (o) => o.games },
-  { label: "Ganas", value: winPct, cell: (o) => `${winPct(o)} %` },
-  { label: "Victorias", value: (o) => o.wins },
-  { label: "Tablas", value: (o) => o.draws },
-  { label: "Derrotas", value: (o) => o.losses },
-  { label: "Precisión", value: (o) => o.accuracy, cell: (o) => formatNumber(o.accuracy, 0) },
-  {
-    label: "Decididas pronto",
-    title: "Partidas que no ganaste por un error antes de la jugada 16",
-    value: (o) => o.decided_early,
-  },
-];
