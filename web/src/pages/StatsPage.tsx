@@ -42,7 +42,7 @@ import { type Example, findingCost, findingExamples, examplePath, findingText } 
 import { useSection } from "../sections";
 import { useStatus } from "../status";
 import { useSyncFinished } from "../sync";
-import type { ErrorCounts, Finding, NotableBadge, Outcome, PlayerStats } from "../types";
+import type { Diagnosis, ErrorCounts, Finding, NotableBadge, Outcome, PlayerStats } from "../types";
 
 /** Called by a chart row to filter the page by it (clicking the active row clears it). */
 type OnFilter = (patch: Partial<StatsFilter>) => void;
@@ -252,7 +252,7 @@ function StatsBody({ user }: { user: string }) {
           {wholeGames && <PeriodComparison periods={s.periods} />}
           {wholeGames && <Sessions sessions={s.sessions} />}
           <Evolution stats={s} />
-          <Highlights stats={s} onFilter={onFilter} />
+          <Highlights stats={s} recent={everything ? diagnosis.data : null} onFilter={onFilter} />
           <MonthlyBadges stats={s} filter={filter} onFilter={onFilter} />
           <details className="all-data">
             <summary>Ver todos los datos</summary>
@@ -388,7 +388,16 @@ function markWorst<T extends { key: string; value: number | null; enough: boolea
   return rows.map((r) => ({ ...r, hot: differs && r.enough && r.value === target }));
 }
 
-function Highlights({ stats, onFilter }: { stats: PlayerStats; onFilter: OnFilter }) {
+/** `recent`: the diagnosis, when every game counts. The errors of years ago say little about today. */
+function Highlights({
+  stats,
+  recent,
+  onFilter,
+}: {
+  stats: PlayerStats;
+  recent: Diagnosis | null;
+  onFilter: OnFilter;
+}) {
   const pct = (value: number) => `${formatNumber(value)} %`;
   const hours = stats.results.by_time_of_day
     .filter((r) => r.games > 0)
@@ -411,31 +420,35 @@ function Highlights({ stats, onFilter }: { stats: PlayerStats; onFilter: OnFilte
       onSelect: () => onFilter({ opening: o.opening, color: o.color }),
     }));
   const phases = PHASES.map((phase) => {
-    const { moves, serious_per_100 } = stats.errors.by_phase[phase];
+    const { moves, serious_per_100 } = (recent?.by_phase ?? stats.errors.by_phase)[phase];
     return { key: PHASE_LABELS[phase], value: serious_per_100, enough: moves >= MIN_MOVES };
   });
+  const games = stats.summary.record.games;
+  const within = `en ${games === 1 ? "1 partida" : `${formatNumber(games, 0)} partidas`}`;
   return (
     <div className="progress-panels">
       <section>
         <h2>Según la fase</h2>
-        <p className="muted">Errores graves cada 100 jugadas</p>
+        <p className="muted">
+          Errores graves cada 100 jugadas, {recent ? `en tus últimas ${recent.window.games} partidas` : within}
+        </p>
         <LabelBars rows={markWorst(phases, "high")} />
       </section>
       <section>
         <h2>Según la hora</h2>
-        <p className="muted">Puntos que consigues</p>
+        <p className="muted">Puntos que consigues, {within}</p>
         <LabelBars rows={markWorst(hours, "low")} format={pct} max={100} />
       </section>
       {thinking.length > 0 && (
         <section>
           <h2>Según lo que piensas</h2>
-          <p className="muted">Jugadas con error grave</p>
+          <p className="muted">Jugadas con error grave, {within}</p>
           <LabelBars rows={markWorst(thinking, "high")} format={pct} />
         </section>
       )}
       <section>
         <h2>Tus aperturas más jugadas</h2>
-        <p className="muted">Puntos que consigues</p>
+        <p className="muted">Puntos que consigues, {within}</p>
         <LabelBars rows={markWorst(openings, "low")} format={pct} max={100} />
       </section>
     </div>
@@ -699,6 +712,7 @@ function Errors({ stats }: { stats: PlayerStats }) {
   return (
     <section className="card">
       <h2>Errores</h2>
+      <p className="muted">En {formatNumber(stats.games_analysed, 0)} partidas analizadas.</p>
       <div className="stats stats-inline">
         {ERROR_CLASSES.map((cls) => (
           <div key={cls} className={`stat card stat-${cls}`}>

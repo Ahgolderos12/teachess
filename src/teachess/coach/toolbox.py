@@ -126,11 +126,12 @@ def coach_tools(backend: CoachBackend) -> Toolbox:
             "Diagnóstico del jugador sobre sus últimas partidas analizadas: resultados y "
             "patrones medidos (derrotas en la apertura, apuros de tiempo, errores por jugar "
             "rápido, ventajas que se escapan, fase más débil, aperturas con mal resultado), "
-            "con cifras y posiciones de ejemplo. window: número de partidas recientes (5-100). "
+            "con cifras y posiciones de ejemplo. window: número de partidas recientes (5-100); "
+            "si no se indica, las 20 últimas o toda la última semana si jugó más. "
             "user: jugador (por defecto, el de las partidas más recientes)."
         )
     )
-    def get_player_diagnosis(window: int = 20, user: str | None = None) -> dict[str, Any]:
+    def get_player_diagnosis(window: int | None = None, user: str | None = None) -> dict[str, Any]:
         return _checked(lambda: backend.diagnosis(user, window))
 
     @toolbox.tool(

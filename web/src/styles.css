@@ -2643,6 +2643,109 @@ textarea {
   gap: 4px 16px;
 }
 
+.practice-below {
+  display: none;
+}
+
+/* On a phone the header leaves the room to the board and its buttons. */
+@media (max-width: 640px) {
+  /* The arrow goes back to Partidas, where the logo and the settings are. */
+  .on-game .sidebar {
+    padding: env(safe-area-inset-top) 0 0;
+  }
+
+  .on-game .sidebar > :not(.nav) {
+    display: none;
+  }
+
+  .game-layout .board-column {
+    gap: 6px;
+  }
+
+  .game-header {
+    gap: 6px 10px;
+  }
+
+  .game-header .opening-anchor {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .on-game .main {
+    padding-top: 0.5rem;
+  }
+
+  .game-page {
+    gap: 10px;
+  }
+
+  .game-header .opening-chip {
+    gap: 8px;
+    max-width: 100%;
+    padding-right: 10px;
+  }
+
+  .game-header .opening-chip-text {
+    min-width: 0;
+  }
+
+  .game-header .opening-chip-text > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .game-header .outside-link {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .game-header .outside-link-name,
+  .game-header .practice-link {
+    display: none;
+  }
+
+  .game-header .facts-header {
+    order: 1;
+    flex-basis: 100%;
+    gap: 4px 8px;
+    font-size: 0.88rem;
+  }
+
+  .game-header :is(.refining, .imported-actions) {
+    order: 2;
+  }
+
+  .practice-below {
+    display: flex;
+    justify-content: center;
+  }
+
+  .game-page .player-bar {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .game-page .player-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .game-page .player-material {
+    flex: 1 0 auto;
+    flex-wrap: nowrap;
+  }
+
+  .game-page .player-bar .piece-icon {
+    width: 16px;
+    height: 16px;
+  }
+}
+
 .board-reason {
   margin: 8px 0 0;
 }
@@ -3727,6 +3830,10 @@ textarea {
 
   .teacher-band .teacher-icon {
     height: 72px;
+  }
+
+  .today:has(> .exercise) {
+    gap: 16px;
   }
 
   .teacher-band-small .teacher-icon {
@@ -4968,6 +5075,26 @@ button.story-moment:focus-visible {
     display: none; /* the board comes first on a phone */
   }
 
+  /* So does its question: the greeting is one line, and the bar below already opens the Teacher. */
+  .teacher-band-today:has(~ .exercise) {
+    gap: 10px 14px;
+    align-items: center;
+    padding: 12px 0;
+  }
+
+  .teacher-band-today:has(~ .exercise) :is(.teacher-band-actions, .teacher-icon + div > p) {
+    display: none;
+  }
+
+  .teacher-band-today:has(~ .exercise) .teacher-icon {
+    height: 48px;
+  }
+
+  .teacher-band-today:has(~ .exercise) h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+
   .featured-game {
     grid-template-columns: 116px minmax(0, 1fr);
     gap: 14px;
@@ -5049,17 +5176,34 @@ button.story-moment:focus-visible {
 }
 
 @container today (min-width: 900px) and (max-width: 1299px) {
+  /* The question beside the board and the conversation under it: nothing to scroll for. */
+  .class-layout:has(.exercise) {
+    grid-template-rows: auto 1fr;
+    gap: 22px 28px;
+  }
+
+  .class-layout:has(.exercise) .class-board,
   .class-layout .exercise {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 22px;
+    display: contents;
   }
 
   .class-layout .exercise-board {
+    grid-row: 1 / span 2;
     max-width: min(100%, calc(100vh - 230px));
   }
 
+  .class-layout .exercise-text {
+    grid-column: 2;
+  }
+
   .class-layout .exercise-text h1 {
-    font-size: 2rem;
+    font-size: 1.75rem;
+  }
+
+  .class-layout:has(.exercise) .class-chat {
+    grid-column: 2;
+    position: static;
+    min-height: 0;
   }
 }
 

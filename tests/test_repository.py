@@ -309,3 +309,33 @@ def test_migration_to_v9_learns_which_games_are_casual(tmp_path: Path) -> None:
     assert repo.get_ui_state(connection, "history:chesscom:alice") is None  # to be read again
     assert repo.get_ui_state(connection, "history:lichess:alice") is not None
     connection.close()
+
+
+def test_upper_and_lower_case_are_the_same_player(conn: sqlite3.Connection) -> None:
+    repo.insert_game(conn, by_hand(external_id="1", username="ALICE", white="Alice"))
+    assert repo.list_usernames(conn) == ["Alice"]  # as the game writes it, not as it was typed
+    repo.insert_game(conn, by_hand(external_id="2", username="alice", white="alice", black="Eve"))
+    assert {g.game.username for g in repo.list_games(conn)} == {"Alice"}
+
+
+def test_migration_to_v10_joins_the_spellings_of_a_player(tmp_path: Path) -> None:
+    db_path = tmp_path / "v9.sqlite"
+    repo.connect(db_path).close()
+    old = sqlite3.connect(db_path)
+    old.executemany(
+        "INSERT INTO games (platform, external_id, username, user_color, white, black, "
+        "result, pgn, played_at, imported_at) "
+        "VALUES ('chesscom', ?, ?, ?, ?, ?, '1-0', '', ?, '')",
+        [
+            ("a", "alice", "white", "Alice", "bob", "2026-01-01"),
+            ("b", "Alice", "black", "bob", "Alice", "2026-01-02"),
+            ("c", "club", "white", "Dr. Smith", "bob", "2026-01-03"),  # not the name in the game
+        ],
+    )
+    old.execute("PRAGMA user_version = 9")
+    old.commit()
+    old.close()
+    connection = repo.connect(db_path)
+    names = {g.game.external_id: g.game.username for g in repo.list_games(connection)}
+    assert names == {"a": "Alice", "b": "Alice", "c": "club"}
+    connection.close()
