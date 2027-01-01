@@ -68,7 +68,7 @@ function Corners({ at: [x, y], color }: { at: Point; color: string }) {
   return <path className="board-corners" d={corners.join("")} stroke={color} />;
 }
 
-/** The way a knight goes: the long side first. Null for any other move. */
+/** Where a knight turns: every arrow of its moves is an L, the long side first. Null for any other move. */
 function knightCorner(from: Point, to: Point): Point | null {
   const [dx, dy] = [Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1])];
   if (dx * dy !== 2) return null;
@@ -82,7 +82,7 @@ interface LayerProps {
 }
 
 /** The app's arrows, under the pieces so that none is covered. */
-export function BoardArrows({ arrows, fen, orientation, own = false }: LayerProps & { own?: boolean }) {
+export function BoardArrows({ arrows, fen, orientation }: LayerProps) {
   const id = useId();
   if (arrows.length === 0) return null;
   return (
@@ -90,7 +90,7 @@ export function BoardArrows({ arrows, fen, orientation, own = false }: LayerProp
       {arrows.map(({ startSquare, endSquare, color, motif, via }) => {
         const [from, end] = [centre(startSquare, orientation), centre(endSquare, orientation)];
         const to = via ? centre(via, orientation) : end;
-        const corner = own ? knightCorner(from, to) : null;
+        const corner = knightCorner(from, to);
         // Up to the edge of the square it frames or of the piece it takes; else, into the square.
         const gap = motif || pieceAt(fen, endSquare) ? toEdge(corner ?? from, to) - 0.02 : 0.1;
         const key = `${startSquare}${endSquare}${motif ?? color}`;
@@ -126,7 +126,7 @@ export function OwnArrows({ fen, orientation }: Omit<LayerProps, "arrows">) {
   const drawn = internalArrows.filter(
     (a) => !drawing.some((d) => d.startSquare === a.startSquare && d.endSquare === a.endSquare),
   );
-  return <BoardArrows arrows={[...drawn, ...drawing]} fen={fen} orientation={orientation} own />;
+  return <BoardArrows arrows={[...drawn, ...drawing]} fen={fen} orientation={orientation} />;
 }
 
 const SEAL = 0.32; // half its diagonal, in squares
@@ -140,7 +140,8 @@ export function sealPosition({ square, targets }: MotifIcon, orientation: Color)
     const spot: Point = [x + i * 0.42, y + j * 0.42];
     const outside = spot.filter((v) => v < SEAL || v > 8 - SEAL).length * 0.5;
     const closest = targets.map((target) => {
-      const [tx, ty] = centre(target, orientation);
+      const to = centre(target, orientation);
+      const [tx, ty] = knightCorner([x, y], to) ?? to; // the way the arrow leaves
       const length = Math.hypot(tx - x, ty - y);
       const cosine = ((tx - x) * i + (ty - y) * j) / (length * Math.SQRT2);
       return cosine > 0.8 ? 2 : cosine > 0.6 && length < 1.2 ? 1 : 0; // a short arrow has little room
