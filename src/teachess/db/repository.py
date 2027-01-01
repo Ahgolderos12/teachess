@@ -40,7 +40,7 @@ class StoredGame:
 class Preferences:
     """What the player chose in Ajustes that changes what is worked out."""
 
-    count_casual: bool = True  # casual games: always listed, but they may not count
+    count_casual: bool = False  # casual games: always listed, but they only count if asked
     daily_exercises: int = 10
 
 

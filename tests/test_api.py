@@ -623,12 +623,14 @@ def test_casual_games_are_listed_but_may_not_count(config: ApiConfig, client: Te
 
     status = ok(client.get("/api/status"))
     assert status["games_casual"] == 1
-    assert status["preferences"] == {"count_casual": True, "daily_exercises": 10}
-    before = counted()
+    assert status["preferences"] == {"count_casual": False, "daily_exercises": 10}  # by default
+    without = counted()
 
-    saved = ok(client.put("/api/preferences", json={"count_casual": False}))
-    assert saved == {"count_casual": False, "daily_exercises": 10}
-    assert counted() == before - 1
+    saved = ok(client.put("/api/preferences", json={"count_casual": True}))
+    assert saved == {"count_casual": True, "daily_exercises": 10}
+    assert counted() == without + 1
+    ok(client.put("/api/preferences", json={"count_casual": False}))
+    assert counted() == without
     rows = ok(client.get("/api/games"))["games"]
     assert len(rows) == total  # still there, to be looked at
     [casual] = [row for row in rows if row["rated"] is False]
