@@ -5085,3 +5085,111 @@ button.story-moment:focus-visible {
     gap: 14px;
   }
 }
+
+/* --- offering to install it on the phone --- */
+.install {
+  inset: auto 0 max(14px, env(safe-area-inset-bottom));
+  width: min(100% - 24px, 436px);
+  max-height: calc(100dvh - 28px);
+  margin: 0 auto;
+  padding: 0; /* a click outside the body closes it */
+  border: 0;
+  border-radius: 16px;
+  background: var(--rail);
+  color: var(--rail-text);
+  box-shadow: 0 10px 32px rgba(15, 47, 40, 0.4);
+}
+
+.install:focus {
+  outline: none;
+}
+
+.install::backdrop {
+  background: rgba(15, 47, 40, 0.55);
+}
+
+.install-body {
+  padding: 14px 16px 16px;
+}
+
+.install-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.install-head h2 {
+  flex: 1;
+  margin: 0;
+  color: #fff;
+}
+
+.install-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--accent);
+}
+
+.install-icon .teacher-icon {
+  width: 32px;
+  height: auto;
+}
+
+.install-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -6px -10px -6px 0;
+  padding: 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.install-close svg,
+.install-share {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.install-share {
+  display: inline-block;
+  vertical-align: -4px;
+}
+
+.install p {
+  margin: 10px 0 0;
+}
+
+.install ol {
+  margin: 10px 0 0;
+  padding-left: 1.3rem;
+}
+
+.install li + li {
+  margin-top: 4px;
+}
+
+.install b {
+  color: #fff;
+}
+
+.install .button {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.install :focus-visible {
+  outline-color: var(--highlight);
+}

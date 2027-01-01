@@ -5,6 +5,8 @@ import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import { AuthProvider } from "./auth";
 import { BrowserGate } from "./components/BrowserGate";
+import { InstallNotice } from "./components/InstallNotice";
+import { watchInstall } from "./install";
 import { IN_BROWSER } from "./local/client";
 import { StatusProvider } from "./status";
 import { SyncProvider } from "./sync";
@@ -15,6 +17,8 @@ import "./styles.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Falta el elemento #root");
+
+watchInstall();
 
 const Gate = IN_BROWSER ? BrowserGate : Fragment;
 
@@ -34,6 +38,7 @@ createRoot(root).render(
           </StatusProvider>
         </AuthProvider>
       </Gate>
+      <InstallNotice />
     </BrowserRouter>
   </StrictMode>,
 );

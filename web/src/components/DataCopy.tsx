@@ -1,6 +1,6 @@
 import { type ChangeEvent, useState } from "react";
 
-import { downloadCopy, restoreCopy } from "../local/client";
+import { restoreCopy, saveCopy } from "../local/client";
 import { Alert } from "./common";
 
 /** The browser is the only place where the games are: a way to take them out and back in. */
@@ -16,14 +16,7 @@ export function DataCopy() {
       .finally(() => setBusy(false));
   };
 
-  const save = () =>
-    run(async () => {
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(await downloadCopy());
-      link.download = `teachess-${new Date().toISOString().slice(0, 10)}.sqlite`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-    });
+  const save = () => run(saveCopy);
 
   const restore = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -49,7 +42,8 @@ export function DataCopy() {
         </button>
         <label className="field">
           Recuperar una copia
-          <input type="file" accept=".sqlite" onChange={restore} disabled={busy} />
+          {/* No `accept`: phones may grey out an extension they do not know. Any file is checked. */}
+          <input type="file" onChange={restore} disabled={busy} />
         </label>
         {error && <Alert kind="error">{error}</Alert>}
       </div>
