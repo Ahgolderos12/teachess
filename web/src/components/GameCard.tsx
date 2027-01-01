@@ -1,9 +1,10 @@
 import { Link, useLocation } from "react-router-dom";
 
 import { BADGE_ORDER, BADGES } from "../badges";
-import { formatDate, formatNumber, formatTimeControl, openingName, TERMINATION_LABELS } from "../format";
+import { formatNumber, TERMINATION_LABELS } from "../format";
 import type { GameMoment, GameRow, UserResult } from "../types";
 import { BadgedBoard } from "./BadgedBoard";
+import { GameFacts } from "./GameFacts";
 import { MoveBadge } from "./MoveBadge";
 import { MomentReason } from "./MomentReason";
 import { Moves } from "./Moves";
@@ -36,15 +37,7 @@ export function GameCard({ game }: { game: GameRow }) {
             {game.opponent}
           </Link>
         </h3>
-        <p className="game-card-facts muted">
-          <span>{openingName(game.opening)}</span>
-          <span>{game.user_color === "white" ? "Blancas" : "Negras"}</span>
-          <span>{formatTimeControl(game.time_control)}</span>
-          {game.rated === false && (
-            <span title={game.counted ? "No cambió tu ELO" : "No cambió tu ELO ni cuenta en tus estadísticas"}>No evaluada</span>
-          )}
-          <span>{formatDate(game.played_at)}</span>
-        </p>
+        <GameFacts game={game} full />
       </div>
       <div className="game-card-moment">
         <Moment game={game} />

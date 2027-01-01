@@ -6,13 +6,14 @@ import { Alert, Loading } from "../components/common";
 import { DayTally } from "../components/DayTally";
 import { FigureList, playFigures } from "../components/Figures";
 import { RatingChange } from "../components/GameCard";
+import { GameFacts } from "../components/GameFacts";
 import { MiniBoard } from "../components/MiniBoard";
 import { openingPath } from "../components/OpeningChip";
 import { ProfileBand } from "../components/ProfileBand";
 import { RecordBar } from "../components/RecordBar";
 import { TeacherIcon } from "../components/TeacherIcon";
 import { Welcome } from "../components/Welcome";
-import { COLOR_LABELS, formatDate, formatNumber, formatTimeControl, openingName, PHASE_LABELS, winPct } from "../format";
+import { COLOR_LABELS, formatNumber, openingName, PHASE_LABELS, winPct } from "../format";
 import { mainOpenings } from "../profile";
 import { examplePath, findingCost, findingExamples, findingText } from "../progress";
 import { useSection } from "../sections";
@@ -147,9 +148,7 @@ function LatestGames({ games }: { games: GameRow[] }) {
                   <strong>{g.opponent}</strong>
                   {g.opponent_elo !== null && <span className="muted"> {g.opponent_elo}</span>}
                 </span>
-                <span className="muted small">
-                  {openingName(g.opening)} · {formatTimeControl(g.time_control)} · {formatDate(g.played_at)}
-                </span>
+                <GameFacts game={g} />
               </span>
               <span className="latest-figure">
                 <strong>{formatNumber(g.summary?.accuracy, 0)}</strong>

@@ -2204,10 +2204,70 @@ textarea {
   background: var(--loss);
 }
 
-.game-card-facts {
+/* Opening, speed and date of a game: strong text, a chip and quiet text. */
+.facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 14px;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+/* Under each other in a list, so each fact is always in its place. */
+.facts-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px 74px;
+  justify-items: start;
+}
+
+.facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.facts svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.facts > .fact-opening {
+  font-weight: 700;
+}
+
+.fact-opening > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fact-opening svg {
+  color: var(--accent);
+}
+
+.facts > .fact-speed {
+  padding: 1px 8px 1px 6px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.fact-speed-blitz svg {
+  fill: var(--highlight);
+}
+
+.fact-plain {
+  color: var(--muted);
 }
 
 .game-card-moment {
@@ -2326,6 +2386,10 @@ textarea {
 }
 
 @container games (max-width: 600px) {
+  .facts > .fact-opening {
+    flex-basis: 100%;
+  }
+
   .featured-game {
     grid-template-columns: 116px minmax(0, 1fr);
     gap: 14px;
@@ -5667,11 +5731,6 @@ button.story-moment:focus-visible {
   gap: 2px;
 }
 
-.latest-who > .small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 .latest-figure {
   align-items: flex-end;
@@ -5842,6 +5901,14 @@ button.story-moment:focus-visible {
 }
 
 @container home (max-width: 480px) {
+  .facts-columns {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .facts-columns .fact-opening {
+    grid-column: 1 / -1;
+  }
+
   .training {
     grid-template-columns: minmax(0, 120px) minmax(0, 1fr);
     gap: 16px;
