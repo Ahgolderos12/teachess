@@ -584,6 +584,9 @@ export interface Periods {
   time_class: TimeClass | null;
   recent: Period;
   previous: Period;
+  previous_since: string;
+  previous_until: string;
+  adjacent: boolean; // false: nothing was played right before, so it is an older period
 }
 
 /** Games played one after another, in the last twelve months. */
