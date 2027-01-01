@@ -103,7 +103,7 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [ ] Publicar la descarga (etiqueta `v…`), con el visto bueno del usuario. Después: avisar dentro del programa cuando haya versión nueva.
 - [x] Cuentas con contraseña, invitaciones y datos separados (decisiones en `CLAUDE.md`).
 - [ ] Si se retoma Oracle, publicarlo allí, con el visto bueno del usuario: servidor, dominio con https, Stockfish para ARM, copias de seguridad automáticas y `TEACHESS_WORKERS=2`.
-- [ ] Botón de opiniones.
+- [x] Botón de opiniones (2027-01-01, decisiones en `CLAUDE.md`). Falta que el usuario lo vea.
 - [ ] Teacher con IA para los amigos: programado con OpenRouter en el instalador, cada uno con su cuenta gratuita (decisiones en `CLAUDE.md`). Probado con una cuenta real: responde en 5-7 s, pero mete algún dato falso; sirve de respaldo. El usuario también la quiere para él: selector en la página Teacher.
 
 ## Analizador (hilo 2)
