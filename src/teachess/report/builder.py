@@ -12,7 +12,7 @@ import chess.pgn
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.models import CHECKMATE_CP, Classification, MoveAnalysis, Phase, PositionEval
-from teachess.engine.scoring import accuracy, win_percent
+from teachess.engine.scoring import accuracy, played_loss, win_percent
 
 ERROR_CLASSES: tuple[Classification, ...] = ("inaccuracy", "mistake", "blunder")
 PHASES: tuple[Phase, ...] = ("opening", "middlegame", "endgame")
@@ -34,11 +34,11 @@ class GameReport:
 
     @property
     def accuracy(self) -> float | None:
-        return accuracy(m.win_loss for m in self.user_moves)
+        return accuracy(played_loss(m) for m in self.user_moves)
 
     @property
     def opponent_accuracy(self) -> float | None:
-        return accuracy(m.win_loss for m in self.opponent_moves)
+        return accuracy(played_loss(m) for m in self.opponent_moves)
 
     @property
     def counts(self) -> Counter[Classification]:

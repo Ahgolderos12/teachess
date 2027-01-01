@@ -11,7 +11,7 @@ import chess
 
 from teachess.engine.explain import explain_analysis
 from teachess.engine.models import MoveAnalysis, Phase
-from teachess.engine.scoring import INACCURACY_WIN, accuracy
+from teachess.engine.scoring import ACCEPTABLE_WIN, accuracy, played_loss
 from teachess.patterns.diagnosis import (
     HASTY_MIN_CLOCK_FRACTION,
     SERIOUS,
@@ -158,7 +158,7 @@ def _tactics(facts: GameFacts, moves: Sequence[MoveAnalysis]) -> list[dict[str, 
                 "kind": "missed" if missed else "allowed",
                 "theme": theme,
                 # Whether the other side took the chance; None if there was no next move.
-                "punished": None if missed or answer is None else answer.win_loss < INACCURACY_WIN,
+                "punished": None if missed or answer is None else answer.win_loss < ACCEPTABLE_WIN,
             }
         )
     return found
@@ -173,7 +173,7 @@ def _phase_accuracy(moves: Sequence[UserMove]) -> float | None:
 
 
 def _accuracy(moves: Sequence[UserMove]) -> float | None:
-    value = accuracy(um.move.win_loss for um in moves)
+    value = accuracy(played_loss(um.move) for um in moves)
     return None if value is None else round(value, 1)
 
 

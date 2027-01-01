@@ -8,7 +8,7 @@ import chess
 from teachess.engine.models import PositionEval
 from teachess.engine.scoring import classify, win_loss
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 _SCHEMA_V1 = """
 CREATE TABLE games (
@@ -94,6 +94,8 @@ def migrate(conn: sqlite3.Connection) -> None:
         _migrate_to_v6(conn)
     if version < 7:
         _migrate_to_v7(conn)
+    if version < 8:
+        _migrate_to_v8(conn)
 
 
 def _migrate_to_v2(conn: sqlite3.Connection) -> None:
@@ -185,6 +187,17 @@ def _migrate_to_v7(conn: sqlite3.Connection) -> None:
             "row TEXT NOT NULL)"
         )
         conn.execute("PRAGMA user_version = 7")
+
+
+def _migrate_to_v8(conn: sqlite3.Connection) -> None:
+    """Relabel the stored moves with the limits of Chess.com; the losses do not change."""
+    with conn:
+        rows = conn.execute("SELECT game_id, ply, win_loss FROM move_analysis").fetchall()
+        conn.executemany(
+            "UPDATE move_analysis SET classification = ? WHERE game_id = ? AND ply = ?",
+            [(classify(loss), game_id, ply) for game_id, ply, loss in rows],
+        )
+        conn.execute("PRAGMA user_version = 8")
 
 
 def _rescore(row: tuple[Any, ...]) -> tuple[Any, ...]:

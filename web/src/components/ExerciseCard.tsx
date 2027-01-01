@@ -55,7 +55,7 @@ export function ExerciseCard({
   const request = useRef(0);
 
   const result = attempt?.result ?? null;
-  const solved = result !== null && (result.is_best || result.classification === "ok");
+  const solved = result !== null && (result.is_best || result.acceptable);
   const finished = solved || solutionShown;
   useTeacherExercise(exercise.game_id, exercise.ply, !finished);
 
@@ -351,7 +351,7 @@ function Feedback({
         </p>
       );
     }
-    if (result.classification === "ok") {
+    if (result.acceptable) {
       return (
         <p>
           <strong>Buena jugada: {own(san)}.</strong> Stockfish prefiere {own(exercise.best_san)}, pero la tuya

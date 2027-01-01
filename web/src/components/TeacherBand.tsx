@@ -31,7 +31,7 @@ export function TeacherBand({
           Hola, {user}. {!pending ? "Por hoy hemos terminado." : phase ? `Hoy toca ${phase}.` : "Vamos con tus errores."}
         </h2>
         <p>
-          {phase && pending && `Es donde más fallas: ${formatNumber(rate)} errores serios cada 100 jugadas. `}
+          {phase && pending && `Es donde más fallas: ${formatNumber(rate)} errores graves cada 100 jugadas. `}
           {pending
             ? "Empezamos por uno tuyo, y primero quiero saber qué pensabas."
             : "Si quieres saber algo de tus partidas, pregúntame."}

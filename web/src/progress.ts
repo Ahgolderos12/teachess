@@ -72,7 +72,7 @@ export function recentChange(timeline: PlayerStats["timeline"]) {
   return {
     games,
     accuracy: compare((g) => g.accuracy ?? 0),
-    errors: compare((g) => (g.blunders ?? 0) + (g.mistakes ?? 0)),
+    errors: compare((g) => g.blunders ?? 0),
   };
 }
 

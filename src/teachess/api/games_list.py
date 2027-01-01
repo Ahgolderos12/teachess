@@ -12,7 +12,7 @@ import teachess
 from teachess.api import serializers
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
-from teachess.engine.scoring import accuracy
+from teachess.engine.scoring import average_accuracy
 from teachess.patterns.cards import game_card
 from teachess.patterns.facts import build_game_facts
 from teachess.patterns.ratings import rating_changes
@@ -75,12 +75,12 @@ def _row(conn: sqlite3.Connection, game: StoredGame) -> dict[str, Any]:
 
 
 def _average(conn: sqlite3.Connection, games: list[StoredGame]) -> float | None:
-    """Mean over every move, like the accuracy in the Progress page."""
+    """Mean over the games, like the accuracy in the Progress page."""
     users = {g.game.username for g in games}
     if len(users) != 1:
         return None
-    losses = repo.list_user_win_losses(conn, users.pop())
+    losses = repo.list_user_accuracy_losses(conn, users.pop())
     if len(losses) < MIN_GAMES_FOR_AVERAGE:
         return None
-    average = accuracy(loss for game in losses.values() for loss in game)
+    average = average_accuracy(losses.values())
     return None if average is None else round(average, 1)

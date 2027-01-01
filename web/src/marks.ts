@@ -268,7 +268,7 @@ export function triedMove(fenBefore: string, san: string, result: MoveEvaluation
     fenAfter: played.after,
     uci: played.lan,
     bestUci: best || null,
-    failed: result.classification !== "ok",
+    failed: result.classification !== "ok" && result.badge !== "tricky",
     explanation: result.explanation,
     created: result.created,
   };

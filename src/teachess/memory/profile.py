@@ -116,7 +116,7 @@ def _by_kind(
     return Supposition(
         kind,
         text,
-        f"En {len(hits)} de tus {len(serious)} últimos errores serios {reason}.",
+        f"En {len(hits)} de tus {len(serious)} últimos errores graves {reason}.",
         tuple(m.to_dict() for m in hits[:MAX_EXAMPLES]),
     )
 

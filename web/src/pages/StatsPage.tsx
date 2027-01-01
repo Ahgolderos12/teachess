@@ -360,8 +360,7 @@ function Figures({ stats }: { stats: PlayerStats }) {
   const pct = (value: number | null) => (value === null ? "—" : `${formatNumber(value, 0)} %`);
   const recent = recentChange(stats.timeline);
   const window = recent && `últimas ${recent.games} partidas`;
-  const { blunder, mistake } = errors.per_game;
-  const serious = blunder === null || mistake === null ? null : blunder + mistake;
+  const serious = errors.per_game.blunder;
   const rating = ratings[0];
   const figures: Figure[] = [
     {
@@ -371,7 +370,7 @@ function Figures({ stats }: { stats: PlayerStats }) {
       change: recent ? { ...recent.accuracy, noise: 1 } : undefined,
     },
     {
-      label: "Errores serios por partida",
+      label: "Errores graves por partida",
       value: formatNumber(recent ? recent.errors.now : serious),
       note: window ?? "de media",
       change: recent ? { ...recent.errors, noise: 0.2, lessIsBetter: true } : undefined,
@@ -467,7 +466,7 @@ function Highlights({ stats, onFilter }: { stats: PlayerStats; onFilter: OnFilte
     <div className="progress-panels">
       <section>
         <h2>Según la fase</h2>
-        <p className="muted">Errores serios cada 100 jugadas</p>
+        <p className="muted">Errores graves cada 100 jugadas</p>
         <LabelBars rows={markWorst(phases, "high")} />
       </section>
       <section>
@@ -478,7 +477,7 @@ function Highlights({ stats, onFilter }: { stats: PlayerStats; onFilter: OnFilte
       {thinking.length > 0 && (
         <section>
           <h2>Según lo que piensas</h2>
-          <p className="muted">Jugadas con error serio</p>
+          <p className="muted">Jugadas con error grave</p>
           <LabelBars rows={markWorst(thinking, "high")} format={pct} />
         </section>
       )}
@@ -775,7 +774,7 @@ function Errors({ stats }: { stats: PlayerStats }) {
           },
           { label: "Jugadas", value: (row) => row.moves },
           {
-            label: "Errores serios / 100",
+            label: "Errores graves / 100",
             title: "Errores y errores graves cada 100 jugadas",
             value: (row) => row.serious_per_100,
             cell: (row) => formatNumber(row.serious_per_100),
@@ -826,7 +825,7 @@ function Time({ stats }: { stats: PlayerStats }) {
       </div>
       <div className="grid-2">
         <div>
-          <h3>Errores serios según lo que piensas cada jugada</h3>
+          <h3>Errores graves según lo que piensas cada jugada</h3>
           <BarList
             className="seg-mistake"
             format={(v) => `${formatNumber(v)} %`}
@@ -838,7 +837,7 @@ function Time({ stats }: { stats: PlayerStats }) {
           />
         </div>
         <div>
-          <h3>Errores serios cada 100 jugadas según el reloj</h3>
+          <h3>Errores graves cada 100 jugadas según el reloj</h3>
           <BarList
             className="seg-mistake"
             rows={[

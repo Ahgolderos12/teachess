@@ -8,8 +8,11 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+import chess
+
 from teachess.db.schema import migrate
 from teachess.engine.models import ANALYSIS_VERSION, ENGINE_LINES, MoveAnalysis, PositionEval
+from teachess.engine.scoring import accuracy_loss
 from teachess.ingest.models import Color, ImportedGame, Platform
 from teachess.ingest.pgn_file import same_game
 from teachess.memory.models import Thought
@@ -302,17 +305,20 @@ def list_analysis_versions(conn: sqlite3.Connection) -> dict[int, int]:
     return dict(conn.execute("SELECT id, analysis_version FROM games").fetchall())
 
 
-def list_user_win_losses(conn: sqlite3.Connection, username: str) -> dict[int, list[float]]:
-    """Win probability lost by each of the player's own moves, per analysed game."""
+def list_user_accuracy_losses(conn: sqlite3.Connection, username: str) -> dict[int, list[float]]:
+    """`accuracy_loss` of each of the player's own moves, per analysed game."""
     rows = conn.execute(
-        "SELECT m.game_id, m.win_loss FROM move_analysis m JOIN games g ON g.id = m.game_id "
+        "SELECT m.game_id, m.win_loss, m.before_cp, m.before_mate, g.user_color "
+        "FROM move_analysis m JOIN games g ON g.id = m.game_id "
         "WHERE g.username = ? AND g.analyzed_depth IS NOT NULL "
         "AND (instr(m.fen_before, ' w ') > 0) = (g.user_color = 'white')",
         (username,),
     ).fetchall()
     losses: dict[int, list[float]] = {}
-    for game_id, loss in rows:
-        losses.setdefault(game_id, []).append(loss)
+    for game_id, loss, cp, mate, color in rows:
+        before = PositionEval(cp=cp, mate=mate, best_move=None, pv=(), depth=0)
+        mover = chess.WHITE if color == "white" else chess.BLACK
+        losses.setdefault(game_id, []).append(accuracy_loss(before, loss, mover))
     return losses
 
 

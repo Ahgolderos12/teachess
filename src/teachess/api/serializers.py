@@ -13,7 +13,7 @@ from teachess.engine.created import tactics_to_draw
 from teachess.engine.explain import explain_analysis
 from teachess.engine.level import mistake_level
 from teachess.engine.models import MoveAnalysis, PositionEval
-from teachess.engine.scoring import game_rating, move_accuracy, win_percent
+from teachess.engine.scoring import game_rating, move_accuracy, played_loss, win_percent
 from teachess.report.builder import (
     ERROR_CLASSES,
     PHASES,
@@ -146,9 +146,11 @@ def _game_ratings(row: dict[str, Any], report: GameReport | None) -> dict[str, i
     if report is None:
         return None
     own, theirs = len(report.user_moves), len(report.opponent_moves)
+    score = {"win": 1.0, "draw": 0.5, "loss": 0.0}.get(row["user_result"])
+    rival_score = None if score is None else 1 - score
     return {
-        "own": game_rating(report.accuracy, row["user_elo"], own),
-        "rival": game_rating(report.opponent_accuracy, row["opponent_elo"], theirs),
+        "own": game_rating(report.accuracy, row["user_elo"], own, score),
+        "rival": game_rating(report.opponent_accuracy, row["opponent_elo"], theirs, rival_score),
     }
 
 
@@ -174,6 +176,7 @@ def _move_analysis(
 ) -> dict[str, Any]:
     """`elo`: the rating of who moved, so a mistake is judged by their own level."""
     explanation = explain_analysis(m)
+    badge = analysis_badge(m, previous)
     return {
         "eval_before": _eval(m.eval_before),
         "eval_after": _eval(m.eval_after),
@@ -181,12 +184,12 @@ def _move_analysis(
         "best_move_uci": m.eval_before.best_move,
         "engine_line": best_line_san(m, LINE_PLIES),
         "win_loss": round(m.win_loss, 1),
-        "accuracy": round(move_accuracy(m.win_loss), 1),
+        "accuracy": round(move_accuracy(played_loss(m)), 1),
         "cp_loss": m.cp_loss,
         "classification": m.classification,
-        "badge": analysis_badge(m, previous),
+        "badge": badge,
         "explanation": explanation.to_dict() if explanation else None,
-        "level": mistake_level(m, explanation, elo),
+        "level": None if badge == "tricky" else mistake_level(m, explanation, elo),
         "phase": m.phase,
     }
 

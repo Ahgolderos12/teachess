@@ -112,8 +112,8 @@ function PhasesBlock({ game, phases }: { game: GameDetail; phases: GameInsights[
               </td>
               <td className={p.serious_errors ? "error-text" : "muted"}>
                 {p.serious_errors === 0
-                  ? "sin errores"
-                  : `${p.serious_errors} ${p.serious_errors === 1 ? "error" : "errores"}`}
+                  ? "sin errores graves"
+                  : `${p.serious_errors} ${p.serious_errors === 1 ? "error grave" : "errores graves"}`}
               </td>
             </tr>
           ))}

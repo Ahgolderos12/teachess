@@ -7,7 +7,7 @@ import chess
 
 from teachess.engine.explain import explain_analysis
 from teachess.engine.models import MoveAnalysis
-from teachess.engine.scoring import MISTAKE_WIN, win_percent
+from teachess.engine.scoring import SERIOUS_WIN, win_percent
 from teachess.patterns.facts import LOST_BELOW_WIN, GameFacts
 from teachess.report.builder import move_label, mover
 
@@ -104,14 +104,14 @@ def key_moment(facts: GameFacts, moves: Sequence[MoveAnalysis]) -> MoveAnalysis 
     if facts.outcome == "win":
         return _rival_decisive_error(facts, moves)
     # Draws and unfinished games were not decided: the biggest swing, whoever made it.
-    serious = [m for m in moves if m.win_loss >= MISTAKE_WIN]
+    serious = [m for m in moves if m.win_loss >= SERIOUS_WIN]
     return max(serious, key=lambda m: m.win_loss, default=None)
 
 
 def _rival_decisive_error(facts: GameFacts, moves: Sequence[MoveAnalysis]) -> MoveAnalysis | None:
     """Mirror of `GameFacts.decisive_error` for games the player won."""
     for m in moves:
-        if m.win_loss < MISTAKE_WIN or _by_user(facts, m):
+        if m.win_loss < SERIOUS_WIN or _by_user(facts, m):
             continue
         if all(win > 100 - LOST_BELOW_WIN for win in facts.win_curve[m.ply - 1 :]):
             return m
@@ -143,7 +143,7 @@ def _no_moment_text(facts: GameFacts) -> str:
         if final <= LOST_BELOW_WIN:
             return f"Ganaste{how} sin tener ventaja en el tablero"
         return "No hubo un error decisivo: fuiste sumando ventaja poco a poco"
-    return "Nadie cometió un error serio"
+    return "Nadie cometió un error grave"
 
 
 def _by_user(facts: GameFacts, m: MoveAnalysis) -> bool:
