@@ -23,6 +23,12 @@ export type UserResult = "win" | "loss" | "draw" | "unknown";
 
 export type ErrorCounts = Record<ErrorClass, number>;
 
+/** What the player chose in Ajustes that changes what the server works out. */
+export interface Preferences {
+  count_casual: boolean; // casual games are always listed, but they may not count
+  daily_exercises: number;
+}
+
 export interface Status {
   version: string;
   stockfish: boolean;
@@ -31,6 +37,8 @@ export interface Status {
   users: string[];
   games: number;
   games_analyzed: number;
+  games_casual: number; // they do not count for the rating
+  preferences: Preferences;
   published: boolean; // on the internet, with accounts: no Claude lesson nor paid coach
   updates: boolean; // the installed program, which can update itself
   coach: { web_enabled: boolean; model: string; mcp_command: string };
@@ -55,6 +63,8 @@ export interface GameRow {
   user_elo: number | null; // as in the PGN: after the game on Chess.com
   opponent_elo: number | null;
   rating_change?: number | null; // points won or lost; null if unknown, only in the list
+  rated?: boolean | null; // false: a casual game; null: unknown; only in the list
+  counted?: boolean; // in the figures and the exercises; only in the list
   result: string;
   user_result: UserResult;
   played_at: string | null;

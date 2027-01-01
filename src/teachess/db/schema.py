@@ -8,7 +8,7 @@ import chess
 from teachess.engine.models import PositionEval
 from teachess.engine.scoring import classify, win_loss
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 _SCHEMA_V1 = """
 CREATE TABLE games (
@@ -96,6 +96,8 @@ def migrate(conn: sqlite3.Connection) -> None:
         _migrate_to_v7(conn)
     if version < 8:
         _migrate_to_v8(conn)
+    if version < 9:
+        _migrate_to_v9(conn)
 
 
 def _migrate_to_v2(conn: sqlite3.Connection) -> None:
@@ -198,6 +200,20 @@ def _migrate_to_v8(conn: sqlite3.Connection) -> None:
             [(classify(loss), game_id, ply) for game_id, ply, loss in rows],
         )
         conn.execute("PRAGMA user_version = 8")
+
+
+def _migrate_to_v9(conn: sqlite3.Connection) -> None:
+    """Which games count for the rating. Lichess writes it in the PGN (always the first header);
+    Chess.com only in its lists, so the history is read again to learn it."""
+    with conn:
+        conn.execute("ALTER TABLE games ADD COLUMN rated INTEGER")  # NULL: unknown
+        for rated, kind in ((1, "rated"), (0, "casual")):
+            conn.execute(
+                "UPDATE games SET rated = ? WHERE platform <> 'chesscom' AND pgn LIKE ?",
+                (rated, f'[Event "{kind}%'),
+            )
+        conn.execute("DELETE FROM ui_state WHERE key LIKE 'history:chesscom:%'")
+        conn.execute("PRAGMA user_version = 9")
 
 
 def _rescore(row: tuple[Any, ...]) -> tuple[Any, ...]:

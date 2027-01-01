@@ -202,6 +202,7 @@ def test_migration_to_v8_relabels_stored_moves(tmp_path: Path) -> None:
         "VALUES (1, ?, 'm', 'a2a3', '', '', 10, '', 10, 0, ?, ?, 'opening')",
         [(1, 4.0, "ok"), (2, 7.0, "ok"), (3, 12.0, "inaccuracy"), (4, 22.0, "mistake")],
     )
+    old.execute("ALTER TABLE games DROP COLUMN rated")
     old.execute("PRAGMA user_version = 7")
     old.commit()
     old.close()
@@ -280,3 +281,31 @@ def test_second_best_reply_comes_from_the_next_move(conn: sqlite3.Connection) ->
     stored = repo.get_move_analysis(conn, 1)
     assert stored[0].eval_after == reply.eval_before
     assert stored[1].eval_after.second is None  # the last position has no move that answers it
+
+
+def test_migration_to_v9_learns_which_games_are_casual(tmp_path: Path) -> None:
+    db_path = tmp_path / "v8.sqlite"
+    repo.connect(db_path).close()
+    old = sqlite3.connect(db_path)
+    old.execute("ALTER TABLE games DROP COLUMN rated")
+    old.executemany(
+        "INSERT INTO games (platform, external_id, username, user_color, white, black, "
+        "result, pgn, imported_at) VALUES (?, ?, 'alice', 'white', 'alice', 'bob', '1-0', ?, '')",
+        [
+            ("lichess", "a", '[Event "Casual blitz game"]\n'),
+            ("lichess", "b", '[Event "rated blitz game"]\n'),
+            ("pgn", "c", '[Event "Club"]\n'),
+            ("chesscom", "d", '[Event "Live Chess"]\n'),
+        ],
+    )
+    old.execute("INSERT INTO ui_state VALUES ('history:chesscom:alice', '{}', '')")
+    old.execute("INSERT INTO ui_state VALUES ('history:lichess:alice', '{}', '')")
+    old.execute("PRAGMA user_version = 8")
+    old.commit()
+    old.close()
+    connection = repo.connect(db_path)
+    rated = {g.game.external_id: g.game.rated for g in repo.list_games(connection)}
+    assert rated == {"a": False, "b": True, "c": None, "d": None}
+    assert repo.get_ui_state(connection, "history:chesscom:alice") is None  # to be read again
+    assert repo.get_ui_state(connection, "history:lichess:alice") is not None
+    connection.close()

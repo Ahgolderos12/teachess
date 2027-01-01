@@ -24,6 +24,8 @@ def rating_changes(games: Sequence[StoredGame], complete: Collection[str] = ()) 
     chesscom.sort(key=lambda g: (g.sort_date, g.id))
     gaps = _possible_gaps(chesscom)
     for stored in chesscom:
+        if stored.game.rated is False:
+            continue
         player = stored.game.username.casefold()
         if stored.id in gaps and player not in complete:
             previous = {key: elo for key, elo in previous.items() if key[0] != player}

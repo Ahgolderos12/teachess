@@ -1,5 +1,6 @@
 """Rating points won or lost in each game."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from teachess.db.repository import StoredGame
@@ -82,3 +83,9 @@ def test_a_complete_history_has_no_gaps() -> None:
     games = [stored(1, 0, 1000), *(stored(100 - h, h, 1000 + h) for h in range(1, 51))]
     assert 99 not in rating_changes(games)
     assert rating_changes(games, {"me"})[99] == 1
+
+
+def test_casual_games_move_no_rating() -> None:
+    casual = stored(2, 2, 1010)
+    casual = replace(casual, game=replace(casual.game, rated=False))
+    assert rating_changes([stored(1, 3, 1008), casual, stored(3, 1, 1000)]) == {1: 8}

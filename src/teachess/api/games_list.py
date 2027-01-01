@@ -52,6 +52,7 @@ def load_games_list(
     started = time.monotonic()
     rows: list[dict[str, Any]] = []
     made: list[tuple[int, str, dict[str, Any]]] = []
+    count_casual = repo.get_preferences(conn).count_casual
     for game in stored[:limit]:
         data = _data_stamp(game, versions.get(game.id, 0))
         stamp = f"{data}:{_code_stamp()}"
@@ -62,7 +63,10 @@ def load_games_list(
         if old_stamp != stamp and not (late and usable):
             row = _row(conn, game)
             made.append((game.id, stamp, row))
-        rows.append(row | {"rating_change": changes.get(game.id)})
+        rated = game.game.rated
+        # Kept apart from the stored row: they change without the game being analysed again.
+        now = {"rated": rated, "counted": count_casual or rated is not False}
+        rows.append(row | now | {"rating_change": changes.get(game.id)})
     if made:
         repo.put_game_cards(conn, made)
     return {"games": rows, "average_accuracy": _average(conn, stored)}

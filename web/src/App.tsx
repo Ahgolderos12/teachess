@@ -16,6 +16,7 @@ import { ImportPage } from "./pages/ImportPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OpeningsPage } from "./pages/OpeningsPage";
 import { PracticePage } from "./pages/PracticePage";
+import { SettingsPage } from "./pages/SettingsPage";
 import { StatsPage } from "./pages/StatsPage";
 import { TeacherPage } from "./pages/TeacherPage";
 import { TodayPage } from "./pages/TodayPage";
@@ -103,6 +104,10 @@ export function App() {
           <span className="nav-text">Minimizar menú</span>
         </button>
         <SyncIndicator />
+        <NavLink to="/settings" className="settings-link" aria-label="Ajustes" title={hint("Ajustes")}>
+          <NavIcon name="settings" />
+          <span className="nav-text">Ajustes</span>
+        </NavLink>
       </header>
       <div className="content">
         <main className="main">
@@ -132,6 +137,7 @@ export function App() {
             <Route path="/stats/:user" element={<StatsPage />} />
             <Route path="/report" element={<Navigate to="/stats" replace />} />
             <Route path="/report/:user" element={<ReportRedirect />} />
+            <Route path="/settings" element={<SettingsPage />} />
             <Route path="/account" element={<AccountPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

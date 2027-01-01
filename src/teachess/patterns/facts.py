@@ -173,7 +173,11 @@ _known_lock = threading.Lock()
 
 
 def load_facts(conn: sqlite3.Connection, username: str) -> list[GameFacts]:
-    """Facts for every imported game of the player, newest first."""
+    """Facts for the player's games, newest first; without the casual ones if they
+    do not want them counted.
+
+    Everything worked out from several games must start here, so that it respects that choice.
+    """
     database = conn.execute("PRAGMA database_list").fetchone()[2]
     versions = repo.list_analysis_versions(conn)
     facts = []
@@ -187,7 +191,10 @@ def load_facts(conn: sqlite3.Connection, username: str) -> list[GameFacts]:
                 if database:
                     _known[database, stored.id] = known
             facts.append(known[1])
-    return estimate_pre_game_ratings(facts)
+    facts = estimate_pre_game_ratings(facts)
+    if not repo.get_preferences(conn).count_casual:
+        facts = [f for f in facts if f.stored.game.rated is not False]
+    return facts
 
 
 def estimate_pre_game_ratings(facts: list[GameFacts]) -> list[GameFacts]:
@@ -206,10 +213,15 @@ def estimate_pre_game_ratings(facts: list[GameFacts]) -> list[GameFacts]:
             (f for f in chesscom if f.time_class == time_class),
             key=lambda f: (f.stored.sort_date, f.game_id),
         )
-        k = _k_factor(games)
+        k = _k_factor([f for f in games if f.stored.game.rated is not False])
         previous: int | None = None
         for f in games:
             after = f.user_elo or 0
+            if f.stored.game.rated is False:  # it moved no rating
+                estimated[f.game_id] = replace(
+                    f, user_elo_before=after, opponent_elo_before=f.opponent_elo
+                )
+                continue
             if previous is not None:
                 change = after - previous
             elif f.opponent_elo and f.outcome:

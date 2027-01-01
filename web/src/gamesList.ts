@@ -58,7 +58,7 @@ export function groupByDate(games: GameRow[], now: Date): GameGroup[] {
     if (last?.title === title) last.games.push(game);
     else groups.push({ title, games: [game] });
   }
-  return groups.map((g) => ({ ...g, record: recordOf(g.games) }));
+  return groups.map((g) => ({ ...g, record: recordOf(g.games.filter((game) => game.counted !== false)) }));
 }
 
 function period(playedAt: string | null, now: Date): string {

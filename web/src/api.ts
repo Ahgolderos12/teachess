@@ -18,6 +18,7 @@ import type {
   Platform,
   PlayerMemory,
   PlayerStats,
+  Preferences,
   PositionEvaluation,
   Session,
   Status,
@@ -114,6 +115,7 @@ export const api = {
   deleteAccount: (username: string) =>
     request<unknown>(`/api/auth/accounts/${encodeURIComponent(username)}`, { method: "DELETE" }),
   status: () => request<Status>("/api/status"),
+  setPreferences: (changed: Partial<Preferences>) => put<Preferences>("/api/preferences", changed),
   games: (user?: string) =>
     request<GameList>(user ? `/api/games?user=${encodeURIComponent(user)}` : "/api/games"),
   game: (id: number) => request<GameDetail>(`/api/games/${id}`),

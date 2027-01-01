@@ -21,6 +21,7 @@ import {
 import { useAsync } from "../hooks";
 import { firstView, type JudgedMove, showMove, type View, withBestArrow } from "../marks";
 import { material } from "../material";
+import { setPref, usePref } from "../prefs";
 import { useStatus } from "../status";
 import { useSync, useSyncProgress } from "../sync";
 import { useTeacherMove } from "../teacher";
@@ -36,7 +37,6 @@ import type {
 import { useVariations } from "../useVariations";
 import { type Cursor, currentMove, inGame, step } from "../variations";
 
-const BEST_ARROW_KEY = "teachess.bestArrow"; // remembered by the browser
 const LAST_MOVE: CSSProperties = { backgroundColor: "rgba(255, 210, 0, 0.38)" };
 
 export function GamePage() {
@@ -93,7 +93,8 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const [asked, setAsked] = useState<View | null>(null);
   const [critical, setCritical] = useState(true);
   const [reasonStep, setReasonStep] = useState<number | null>(null); // moves of the explanation played
-  const [bestArrow, setBestArrow] = useState(() => localStorage.getItem(BEST_ARROW_KEY) === "1");
+  const bestArrow = usePref("bestArrow");
+  const tactics = usePref("tactics");
   const [orientation, setOrientation] = useState<Color>(game.user_color);
   const [job, setJob] = useState<Job<AnalysisResult> | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
@@ -108,9 +109,9 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const shown = useMemo(() => {
     if (!move) return null;
     const judged = judgedMove(move);
-    const drawn = showMove(judged, asked ?? firstView(judged.explanation, critical), reasonStep);
+    const drawn = showMove(tactics ? judged : { ...judged, created: null }, asked ?? firstView(judged.explanation, critical), reasonStep);
     return judged.failed || bestArrow ? withBestArrow(drawn, judged.bestUci) : drawn;
-  }, [move, asked, critical, reasonStep, bestArrow]);
+  }, [move, asked, critical, reasonStep, bestArrow, tactics]);
   const position = shown?.position ?? "after";
 
   const setView = (next: View | null) => {
@@ -138,10 +139,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const variation = variations.find((v) => v.id === cursor.variation);
   const lineEnd = variation ? { ...cursor, at: variation.moves.length } : inGame(moves.length);
 
-  const toggleBestArrow = () => {
-    localStorage.setItem(BEST_ARROW_KEY, bestArrow ? "0" : "1");
-    setBestArrow(!bestArrow);
-  };
+  const toggleBestArrow = () => setPref("bestArrow", !bestArrow);
 
   /** Plays on the board shown: in "Mejor", instead of the move; else after it. */
   const onMove = (from: string, to: string): boolean => {

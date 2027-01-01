@@ -212,6 +212,7 @@ code,
   }
 
   .rail-collapsed .nav a,
+  .rail-collapsed .settings-link,
   .rail-collapsed .rail-toggle,
   .rail-collapsed .sync {
     justify-content: center;
@@ -225,7 +226,8 @@ code,
   gap: 4px;
 }
 
-.nav a {
+.nav a,
+.settings-link {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -238,13 +240,19 @@ code,
   font-weight: 600;
 }
 
-.nav a:hover {
+.nav a:hover,
+.settings-link:hover {
   background: rgba(255, 255, 255, 0.1);
 }
 
-.nav a.active {
+.nav a.active,
+.settings-link.active {
   background: var(--highlight);
   color: var(--text);
+}
+
+.settings-link {
+  margin-top: -20px; /* with the other small things at the foot of the menu */
 }
 
 .sidebar :focus-visible {
@@ -869,6 +877,69 @@ textarea {
 
 .sync .icon-button:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.1);
+}
+
+/* --- settings ---------------------------------------------------------------------------- */
+
+.settings h2 {
+  margin-top: 28px;
+}
+
+.settings-group {
+  padding-block: 0;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 0;
+}
+
+.setting + .setting {
+  border-top: 1px solid var(--border);
+}
+
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setting-text :is(label, strong) {
+  font-weight: 600;
+}
+
+.switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: translate 0.15s;
+}
+
+.switch:checked {
+  background: var(--accent);
+}
+
+.switch:checked::before {
+  translate: 20px 0;
 }
 
 /* --- today ------------------------------------------------------------------------------- */
@@ -3255,6 +3326,23 @@ textarea {
 
   .rail-toggle {
     display: none;
+  }
+
+  /* No room in the bar: a button at the top right. */
+  .settings-link {
+    flex: none;
+    justify-content: center;
+    width: 44px;
+    margin: 0 -10px 0 0;
+    padding: 0;
+  }
+
+  .settings-link .nav-text {
+    display: none;
+  }
+
+  .sync {
+    margin-left: auto;
   }
 
   .nav .icon-light {

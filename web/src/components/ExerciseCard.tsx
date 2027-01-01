@@ -6,6 +6,7 @@ import { api } from "../api";
 import { refreshCached } from "../cache";
 import { formatDay, standing, uciSquares } from "../format";
 import { type BoardArrow, firstView, type JudgedMove, PLAYED_ARROW, showMove, triedMove, type View } from "../marks";
+import { getPref } from "../prefs";
 import { useStatus } from "../status";
 import { useTeacherExercise } from "../teacher";
 import type { Exercise, ExerciseAnswer, MoveEvaluation } from "../types";
@@ -41,7 +42,7 @@ export function ExerciseCard({
 }) {
   const { status } = useStatus();
   const [thought, setThought] = useState(exercise.thought);
-  const [thinking, setThinking] = useState(exercise.thought === null); // first step: ask why
+  const [thinking, setThinking] = useState(() => exercise.thought === null && getPref("askThought")); // first step: ask why
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [solutionShown, setSolutionShown] = useState(false);
   const [view, setViewOnly] = useState<View | null>(null); // null: the first one of each step
@@ -69,7 +70,7 @@ export function ExerciseCard({
       return showMove({ ...tried, explanation }, view ?? firstView(explanation), line);
     }
     // The board keeps the answer, with what it creates.
-    const created = attempt?.result?.created;
+    const created = getPref("tactics") ? attempt?.result?.created : null;
     return showMove({ ...gameMistake(exercise), created }, view ?? (solutionShown ? "best" : "game"), line);
   }, [exercise, attempt, solved, solutionShown, view, line]);
   const explaining = shown !== null && shown.view !== "game";

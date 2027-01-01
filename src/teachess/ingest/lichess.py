@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 import httpx
 
 from teachess.ingest import http
-from teachess.ingest.models import ImportedGame
+from teachess.ingest.models import ImportedGame, rated_from_event
 from teachess.ingest.pgn_file import FetchResult, parse_games, pgn_date, user_color
 
 BASE_URL = "https://lichess.org"
@@ -80,6 +80,7 @@ def _parse(text: str, username: str) -> FetchResult:
                 played_at=_played_at(pgn_date(game), game.headers.get("UTCTime")),
                 url=site,
                 pgn=str(game),
+                rated=rated_from_event(game.headers.get("Event", "")),
             )
         )
     return result

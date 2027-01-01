@@ -3,7 +3,7 @@
 import json
 import sqlite3
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, fields, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -36,6 +36,14 @@ class StoredGame:
         return min(f"{played}T23:59:59+00:00", self.imported_at)
 
 
+@dataclass(frozen=True)
+class Preferences:
+    """What the player chose in Ajustes that changes what is worked out."""
+
+    count_casual: bool = True  # casual games: always listed, but they may not count
+    daily_exercises: int = 10
+
+
 def connect(path: Path | str) -> sqlite3.Connection:
     """Open (creating if needed) the database and apply pending migrations."""
     if str(path) != ":memory:":
@@ -50,9 +58,11 @@ def connect(path: Path | str) -> sqlite3.Connection:
 
 # --- games -----------------------------------------------------------------
 
+_PREFERENCES = "preferences"  # in ui_state
+
 _GAME_FIELDS = (
     "platform, external_id, username, user_color, white, black, result, "
-    "time_control, played_at, url, pgn"
+    "time_control, played_at, url, pgn, rated"
 )
 
 
@@ -70,7 +80,7 @@ def insert_game(conn: sqlite3.Connection, game: ImportedGame) -> bool:
     with conn:
         cursor = conn.execute(
             f"INSERT INTO games ({_GAME_FIELDS}, imported_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT (platform, external_id) DO NOTHING",
             (
                 game.platform,
@@ -84,10 +94,18 @@ def insert_game(conn: sqlite3.Connection, game: ImportedGame) -> bool:
                 game.played_at,
                 game.url,
                 game.pgn,
+                game.rated,
                 datetime.now(UTC).isoformat(timespec="seconds"),
             ),
         )
-    return cursor.rowcount == 1
+        new = cursor.rowcount == 1
+        if not new and game.rated is not None:  # stored before this was known
+            conn.execute(
+                "UPDATE games SET rated = ? "
+                "WHERE platform = ? AND external_id = ? AND rated IS NULL",
+                (game.rated, game.platform, game.external_id),
+            )
+    return new
 
 
 def _find_twin(conn: sqlite3.Connection, game: ImportedGame) -> StoredGame | None:
@@ -113,7 +131,7 @@ def _adopt(conn: sqlite3.Connection, twin: StoredGame, game: ImportedGame) -> No
         # Version 0: scored again from the engine cache, now with the platform's clock times.
         conn.execute(
             "UPDATE games SET platform = ?, external_id = ?, username = ?, result = ?, "
-            "time_control = ?, played_at = ?, url = ?, pgn = ?, analysis_version = 0 "
+            "time_control = ?, played_at = ?, url = ?, pgn = ?, rated = ?, analysis_version = 0 "
             "WHERE id = ?",
             (
                 game.platform,
@@ -124,6 +142,7 @@ def _adopt(conn: sqlite3.Connection, twin: StoredGame, game: ImportedGame) -> No
                 game.played_at,
                 game.url,
                 game.pgn,
+                game.rated,
                 twin.id,
             ),
         )
@@ -166,6 +185,25 @@ def list_games(
     return sorted(map(_row_to_game, rows), key=lambda g: (g.sort_date, g.id), reverse=True)
 
 
+def get_preferences(conn: sqlite3.Connection) -> Preferences:
+    stored = get_ui_state(conn, _PREFERENCES) or {}
+    return Preferences(**{f.name: stored[f.name] for f in fields(Preferences) if f.name in stored})
+
+
+def set_preferences(conn: sqlite3.Connection, preferences: Preferences) -> None:
+    set_ui_state(conn, _PREFERENCES, asdict(preferences))
+
+
+def list_counted_games(
+    conn: sqlite3.Connection, *, username: str | None = None
+) -> list[StoredGame]:
+    """`list_games` without the casual ones, if the player does not want them counted."""
+    games = list_games(conn, username=username)
+    if get_preferences(conn).count_casual:
+        return games
+    return [g for g in games if g.game.rated is not False]
+
+
 def list_outdated_games(conn: sqlite3.Connection, depth: int) -> list[int]:
     """Analysed games, newest first, whose analysis is shallower or older than today's."""
     rows = conn.execute(
@@ -195,9 +233,13 @@ def list_newest_games(conn: sqlite3.Connection, limit: int) -> list[int]:
 
 
 def list_external_ids(conn: sqlite3.Connection, platform: Platform, username: str) -> set[str]:
-    """The games of a player already downloaded from a platform."""
+    """The games of a player already downloaded from a platform, with all that is kept of them.
+
+    Without `rated`, which Chess.com only gives in its lists, a game is worth reading again.
+    """
     rows = conn.execute(
-        "SELECT external_id FROM games WHERE platform = ? AND username = ? COLLATE NOCASE",
+        "SELECT external_id FROM games WHERE platform = ? AND username = ? COLLATE NOCASE "
+        "AND (platform <> 'chesscom' OR rated IS NOT NULL)",
         (platform, username),
     )
     return {row["external_id"] for row in rows}
@@ -225,6 +267,7 @@ def _row_to_game(row: sqlite3.Row) -> StoredGame:
         played_at=row["played_at"],
         url=row["url"],
         pgn=row["pgn"],
+        rated=None if row["rated"] is None else bool(row["rated"]),
     )
     return StoredGame(
         id=row["id"],
@@ -306,13 +349,14 @@ def list_analysis_versions(conn: sqlite3.Connection) -> dict[int, int]:
 
 
 def list_user_accuracy_losses(conn: sqlite3.Connection, username: str) -> dict[int, list[float]]:
-    """`accuracy_loss` of each of the player's own moves, per analysed game."""
+    """`accuracy_loss` of each of the player's own moves, per analysed game that counts."""
     rows = conn.execute(
         "SELECT m.game_id, m.win_loss, m.before_cp, m.before_mate, g.user_color "
         "FROM move_analysis m JOIN games g ON g.id = m.game_id "
         "WHERE g.username = ? AND g.analyzed_depth IS NOT NULL "
-        "AND (instr(m.fen_before, ' w ') > 0) = (g.user_color = 'white')",
-        (username,),
+        "AND (instr(m.fen_before, ' w ') > 0) = (g.user_color = 'white') "
+        "AND (g.rated IS NOT 0 OR ?)",
+        (username, get_preferences(conn).count_casual),
     ).fetchall()
     losses: dict[int, list[float]] = {}
     for game_id, loss, cp, mate, color in rows:

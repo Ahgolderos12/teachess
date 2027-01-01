@@ -4,8 +4,6 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { Alert, JobProgress } from "../components/common";
-import { DataCopy } from "../components/DataCopy";
-import { PlayersForm } from "../components/PlayersForm";
 import { PLATFORM_LABELS } from "../format";
 import { IN_BROWSER } from "../local/client";
 import { useStatus } from "../status";
@@ -176,22 +174,12 @@ export function ImportPage() {
         />
       )}
 
-      {status && !account && (
-        <>
-          <h2>Tus usuarios</h2>
-          <p className="muted">Teachess descarga y analiza todas sus partidas, también las antiguas, sin que tengas que pedirlo.</p>
-          <PlayersForm
-            key={`${own?.chesscom}-${own?.lichess}`}
-            players={own}
-            button="Guardar"
-            onSaved={() => {
-              reloadStatus();
-              refreshSync();
-            }}
-          />
-        </>
+      {!account && (
+        <p className="muted">
+          Tus usuarios de Chess.com y Lichess{IN_BROWSER ? ", y la copia de tus datos," : ""} están en{" "}
+          <Link to="/settings">Ajustes</Link>.
+        </p>
       )}
-      {IN_BROWSER && <DataCopy />}
     </section>
   );
 }

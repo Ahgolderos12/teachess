@@ -3,7 +3,7 @@
 import sqlite3
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from functools import partial
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -151,6 +151,13 @@ class PlayerRequest(BaseModel):
 class PlayersRequest(BaseModel):
     chesscom: str | None = Field(default=None, max_length=100)
     lichess: str | None = Field(default=None, max_length=100)
+
+
+class PreferencesRequest(BaseModel):
+    """Only what changes."""
+
+    count_casual: bool | None = None
+    daily_exercises: Literal[5, 10, 15, 20] | None = None
 
 
 class ThoughtRequest(BaseModel):
@@ -380,6 +387,7 @@ def create_app(config: ApiConfig) -> FastAPI:
         with backend.connection() as conn:
             games = repo.list_games(conn)
             users = repo.list_usernames(conn)
+            preferences = repo.get_preferences(conn)
         return {
             "version": __version__,
             "published": not config.teacher_enabled,
@@ -390,12 +398,21 @@ def create_app(config: ApiConfig) -> FastAPI:
             "users": users,
             "games": len(games),
             "games_analyzed": sum(g.analyzed_depth is not None for g in games),
+            "games_casual": sum(g.game.rated is False for g in games),
+            "preferences": asdict(preferences),
             "coach": {
                 "web_enabled": coach.enabled,
                 "model": config.model,
                 "mcp_command": MCP_COACH_COMMAND,
             },
         }
+
+    @app.put("/api/preferences")
+    def set_preferences(body: PreferencesRequest) -> dict[str, Any]:
+        with backend.connection() as conn:
+            changed = replace(repo.get_preferences(conn), **body.model_dump(exclude_none=True))
+            repo.set_preferences(conn, changed)
+        return asdict(changed)
 
     if config.editable_players:
 

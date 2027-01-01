@@ -27,11 +27,12 @@ const FILTERS: Record<string, { label: string; test: (game: GameRow) => boolean 
   draws: { label: "Tablas", test: (g) => g.user_result === "draw" },
   slipped: { label: "Se te escaparon", test: (g) => g.slipped },
   blunders: { label: "Con errores graves", test: (g) => (g.summary?.counts.blunder ?? 0) > 0 },
+  casual: { label: "No evaluadas", test: (g) => g.rated === false },
 };
 const HINTS: Record<string, string> = {
   slipped: "Llegaste a tener una posición ganadora y no ganaste.",
+  casual: "Las amistosas, que no cambian tu ELO. En Ajustes eliges si cuentan en tus estadísticas.",
 };
-const HIDE_KEY = "teachess.hideUnanalysed"; // remembered by the browser
 const PAGE = 20; // cards shown at first and added each time
 
 export function GamesPage() {
@@ -62,7 +63,6 @@ export function GamesPage() {
   const games = useSection("games", user);
   const { sync, running: syncing, refresh: refreshSync } = useSync();
   useSyncListProgress(games.reload);
-  const [hide, setHide] = useState(() => localStorage.getItem(HIDE_KEY) === "1");
   const [job, setJob] = useState<Job<AnalysisResult> | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -83,9 +83,8 @@ export function GamesPage() {
     }
   };
 
-  const listed = hide ? all.filter((g) => g.analyzed_depth !== null) : all;
   const shown = sortGames(
-    searchGames(listed.filter(FILTERS[filter]!.test), query),
+    searchGames(all.filter(FILTERS[filter]!.test), query),
     sort,
     direction,
   );
@@ -170,11 +169,11 @@ export function GamesPage() {
       ) : (
         <>
           {(user || users.length === 1) && (
-            <GamesForm games={all} average={games.data?.average_accuracy ?? null} />
+            <GamesForm games={all.filter((g) => g.counted !== false)} average={games.data?.average_accuracy ?? null} />
           )}
           <div className="choices game-filters" role="group" aria-label="Qué partidas ver">
             {Object.entries(FILTERS).map(([key, { label, test }]) => {
-              const count = listed.filter(test).length;
+              const count = all.filter(test).length;
               if (count === 0 && key !== filter && key !== "all") return null;
               return (
                 <button
@@ -229,19 +228,6 @@ export function GamesPage() {
             >
               {directionLabel(sort, direction)}
             </button>
-            {pending.length > 0 && (
-              <button
-                type="button"
-                className="choice"
-                aria-pressed={hide}
-                onClick={() => {
-                  localStorage.setItem(HIDE_KEY, hide ? "0" : "1");
-                  setHide(!hide);
-                }}
-              >
-                Ocultar sin analizar <span className="choice-count">{pending.length}</span>
-              </button>
-            )}
             <span className="muted" role="status">
               {shown.length} {shown.length === 1 ? "partida" : "partidas"}
             </span>
