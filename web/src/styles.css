@@ -1045,6 +1045,13 @@ textarea {
   width: 50%;
 }
 
+.theme-arrow {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  background: var(--board-light);
+}
+
 .theme-dot {
   width: 24px;
   height: 24px;
@@ -3152,14 +3159,12 @@ textarea {
 
 .board-corners {
   fill: none;
-  stroke-width: 0.075;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 /* From a pinned piece to the one behind it. */
 .board-dots {
-  stroke-width: 0.13;
   stroke-linecap: round;
   stroke-dasharray: 0.001 0.24;
 }

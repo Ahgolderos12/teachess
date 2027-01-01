@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { PieceShape } from "./Board";
 import type { Color } from "../types";
 
@@ -7,11 +9,13 @@ export function MiniBoard({
   orientation = "white",
   lastMove,
   label,
+  children,
 }: {
   fen: string;
   orientation?: Color;
   lastMove?: string; // UCI
   label?: string; // what it shows; without it the board is decoration
+  children?: ReactNode; // drawn under the pieces, as SVG
 }) {
   const at = (square: string) => {
     const file = square.charCodeAt(0) - 97;
@@ -41,6 +45,7 @@ export function MiniBoard({
           fill="rgba(255, 210, 0, 0.42)"
         />
       ))}
+      {children}
       {pieces(fen).map(({ square, type, white }) => (
         <g key={square} transform={`translate(${at(square).x * 45} ${at(square).y * 45})`}>
           <PieceShape type={type} white={white} />

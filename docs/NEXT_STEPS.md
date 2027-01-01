@@ -13,8 +13,9 @@
 
 ## Personalizar el aspecto (2027-01-01)
 
-- [x] Fondo, tablero, piezas y flechas a elegir en Ajustes, y fondo de entrada que no es blanco. Decisiones en `CLAUDE.md`.
-- [ ] Que el usuario lo vea, publicar la versión web y decidir si quiere también un tema oscuro.
+- [x] Fondo, tablero, piezas, diseño y color de las flechas a elegir en Ajustes, y fondo de entrada que no es blanco. Decisiones en `CLAUDE.md`.
+- [x] Aprobado por el usuario; en la versión web 14.
+- [ ] Que lo vea y decidir si quiere también un tema oscuro.
 
 ## Inicio con el perfil del jugador (2027-01-01)
 

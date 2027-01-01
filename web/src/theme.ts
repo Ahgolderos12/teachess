@@ -59,6 +59,14 @@ export const THEME = {
     { id: "walnut", name: "Marfil y nogal", vars: pieces("#fbf0d9", "#4b2e18", "#56321b", "#2b170a", "#f3dfbd") },
     { id: CLASSIC, name: "Clásicas", vars: {} },
   ],
+  // Drawn in components/BoardArrows.tsx.
+  arrow: [
+    { id: "trail", name: "Estela", vars: {} },
+    { id: "lines", name: "Líneas paralelas", vars: {} },
+    { id: "gold-trail", name: "Estela dorada", vars: {} },
+    { id: "threaded-trail", name: "Estela con hilo", vars: {} },
+    { id: "thread", name: "Hilo dorado", vars: {} },
+  ],
   // Without the red of the moves that fail.
   best: [
     { id: "green", name: "Verde oscuro", vars: { "--arrow-best": "#155443" } },
@@ -76,6 +84,7 @@ export const THEME = {
   ],
 } satisfies Record<string, Option[]>;
 
+export type ArrowDesign = "trail" | "lines" | "gold-trail" | "threaded-trail" | "thread";
 export type Part = keyof typeof THEME;
 const PARTS = Object.keys(THEME) as Part[];
 
