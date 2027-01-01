@@ -86,7 +86,7 @@ function TakeGames() {
     <>
       <p>
         La app puede abrirse vacía: escribe tu usuario y tus partidas se descargan otra vez. Si
-        quieres conservar tus ejercicios y notas, guarda una copia y ábrela en Partidas, «Importar».
+        quieres conservar tus ejercicios y notas, guarda una copia y ábrela en la app, en Ajustes.
       </p>
       <button type="button" className="button button-on-dark" onClick={() => void save()}>
         Guardar una copia
