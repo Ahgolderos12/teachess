@@ -1,4 +1,4 @@
-import type { Color, PlayerStats, TimeClass } from "./types";
+import type { Color, GameRow, PlayerStats, TimeClass } from "./types";
 
 type Timeline = PlayerStats["timeline"]; // oldest first
 
@@ -81,3 +81,10 @@ export function mainOpenings(openings: PlayerStats["openings"], each: number): P
     openings.filter((o) => o.color === color).sort((a, b) => b.games - a.games).slice(0, each);
   return [...most("white"), ...most("black")];
 }
+
+/** The newest games, without the casual ones if the player does not want them counted. */
+export const latestGames = (games: GameRow[], limit: number): GameRow[] =>
+  games
+    .filter((g) => g.counted !== false)
+    .sort((a, b) => b.sort_date.localeCompare(a.sort_date) || b.id - a.id)
+    .slice(0, limit);

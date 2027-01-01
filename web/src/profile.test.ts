@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { activity, activityLevel, mainOpenings, monthChange, ratingCurve } from "./profile";
-import type { PlayerStats } from "./types";
+import { activity, activityLevel, mainOpenings, monthChange, ratingCurve, latestGames } from "./profile";
+import type { GameRow, PlayerStats } from "./types";
 
 type Game = PlayerStats["timeline"][number];
 const game = (played_at: string | null, rating: number | null = null, time_class = "rapid") =>
@@ -57,4 +57,13 @@ it("lists the main openings of each colour, White first", () => {
     ([opening, color, games]) => ({ opening, color, games }),
   ) as unknown as PlayerStats["openings"];
   expect(mainOpenings(openings, 2).map((o) => o.opening)).toEqual(["c", "b", "a"]);
+});
+
+describe("latestGames", () => {
+  const game = (id: number, sort_date: string, counted?: boolean) => ({ id, sort_date, counted }) as GameRow;
+
+  it("leaves out the games that do not count, and fills their place", () => {
+    const games = [game(1, "2026-12-01", true), game(3, "2026-12-03", false), game(2, "2026-12-02", true)];
+    expect(latestGames(games, 2).map((g) => g.id)).toEqual([2, 1]);
+  });
 });

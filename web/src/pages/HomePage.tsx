@@ -6,14 +6,15 @@ import { Alert, Loading } from "../components/common";
 import { DayTally } from "../components/DayTally";
 import { FigureList, playFigures } from "../components/Figures";
 import { RatingChange } from "../components/GameCard";
+import { GameFacts } from "../components/GameFacts";
 import { MiniBoard } from "../components/MiniBoard";
 import { openingPath } from "../components/OpeningChip";
 import { ProfileBand } from "../components/ProfileBand";
 import { RecordBar } from "../components/RecordBar";
 import { TeacherIcon } from "../components/TeacherIcon";
 import { Welcome } from "../components/Welcome";
-import { COLOR_LABELS, formatDate, formatNumber, formatTimeControl, openingName, PHASE_LABELS, winPct } from "../format";
-import { mainOpenings } from "../profile";
+import { COLOR_LABELS, formatNumber, openingName, PHASE_LABELS, winPct } from "../format";
+import { latestGames, mainOpenings } from "../profile";
 import { examplePath, findingCost, findingExamples, findingText } from "../progress";
 import { useSection } from "../sections";
 import { useStatus } from "../status";
@@ -46,7 +47,7 @@ function Home({ user }: { user: string }) {
   });
 
   const own = (games.data?.games ?? []).filter((g) => g.username === user);
-  const latest = [...own].sort((a, b) => b.sort_date.localeCompare(a.sort_date) || b.id - a.id).slice(0, LATEST);
+  const latest = latestGames(own, LATEST);
   const errors = new Set([games, today, stats, diagnosis].map((section) => section.error).filter(Boolean));
   const s = stats.data;
   return (
@@ -59,7 +60,7 @@ function Home({ user }: { user: string }) {
       ))}
       <div className="home-main">
         {today.data ? <Training today={today.data} /> : !today.error && <Loading />}
-        {latest.length > 0 ? <LatestGames games={latest} /> : !games.error && <Loading />}
+        {latest.length > 0 ? <LatestGames games={latest} /> : !games.data && !games.error && <Loading />}
       </div>
       {s ? (
         <>
@@ -147,9 +148,7 @@ function LatestGames({ games }: { games: GameRow[] }) {
                   <strong>{g.opponent}</strong>
                   {g.opponent_elo !== null && <span className="muted"> {g.opponent_elo}</span>}
                 </span>
-                <span className="muted small">
-                  {openingName(g.opening)} · {formatTimeControl(g.time_control)} · {formatDate(g.played_at)}
-                </span>
+                <GameFacts game={g} />
               </span>
               <span className="latest-figure">
                 <strong>{formatNumber(g.summary?.accuracy, 0)}</strong>

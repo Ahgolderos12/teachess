@@ -268,9 +268,10 @@ Decisiones de Progreso, Hoy y Teacher (2026-12-30, para igualarlas a la pantalla
 
 Decisiones de Inicio (2027-01-01, pedido por el usuario en su Notion: «mejorar menú inicial, resumen de stats con un dashboard guapo sobre tu perfil, últimas partidas y demás»):
 - La portada (`web/src/pages/HomePage.tsx`) es un resumen y cada parte lleva a su sección: perfil con el ELO de cada ritmo y su curva, ejercicios del día, seis últimas partidas, cifras, días en que juega, aperturas y el hallazgo más costoso. Lo que pida detalle o filtros va en Progreso, no aquí.
-- No hay API nueva: usa los datos que ya piden las demás secciones (`useSection`), así que respeta «no contar las no evaluadas». Los cálculos de la vista están en `web/src/profile.ts`.
+- No hay API nueva: usa los datos que ya piden las demás secciones (`useSection`), así que respeta «no contar las no evaluadas», también en «Últimas partidas» (pedido por el usuario el 2027-01-01): las que no cuentan solo salen en Partidas. Los cálculos de la vista están en `web/src/profile.ts`.
 - La curva de ELO es la del último año con partidas, con el ELO al acabar cada día y colocada por fecha. «En 30 días» compara con el último ELO anterior a esos 30 días, y no sale sin partidas recientes o sin uno anterior.
 - El avatar es la inicial: no se pide la foto a Chess.com.
+- **Apertura, ritmo y fecha de una partida** se distinguen por su aspecto (pedido por el usuario el 2027-01-01, en Inicio y en Partidas): `components/GameFacts.tsx`, con la apertura en negrita, el ritmo en una etiqueta con su icono y la fecha en gris. Una lista nueva de partidas debe usarlo.
 
 ## Fuentes de datos
 

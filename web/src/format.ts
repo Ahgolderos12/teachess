@@ -1,4 +1,4 @@
-import type { BookExit, Classification, Color, ErrorClass, Phase, Platform, ResultRecord, SyncStatus, UserResult } from "./types";
+import type { BookExit, Classification, Color, ErrorClass, Phase, Platform, ResultRecord, SyncStatus, UserResult, TimeClass } from "./types";
 
 export const ERROR_CLASSES: ErrorClass[] = ["blunder", "mistake", "inaccuracy"];
 export const PHASES: Phase[] = ["opening", "middlegame", "endgame"];
@@ -56,6 +56,16 @@ export function formatDate(iso: string | null): string {
   return date.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
+const OBVIOUS_YEAR_MS = 300 * 86_400_000; // further back "24 dic" could be two different ones
+
+/** "24 dic", with the year when it is not obvious. */
+export function formatShortDate(iso: string, now: Date): string {
+  const date = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
+  const year = now.getTime() - date.getTime() < OBVIOUS_YEAR_MS ? undefined : "numeric";
+  return date.toLocaleDateString("es-ES", { day: "numeric", month: "short", year });
+}
+
 /** "2026-12-31" -> "31 de diciembre". */
 export function formatDay(iso: string | null): string {
   if (!iso) return "fecha desconocida";
@@ -75,6 +85,15 @@ export function formatTimeControl(tc: string | null): string {
   const baseLabel = base >= 60 ? `${+(base / 60).toFixed(1)}` : `${base}s`;
   if (increment) return `${baseLabel}+${increment}`;
   return base >= 60 ? `${baseLabel} min` : baseLabel;
+}
+
+/** Speed of a PGN TimeControl, as `time_class` in src/teachess/patterns/facts.py; null if unknown. */
+export function timeClassOf(tc: string | null): TimeClass | null {
+  if (tc?.includes("/")) return "daily";
+  const [, base, increment = "0"] = tc?.match(/^(\d+)(?:\+(\d+))?$/) ?? [];
+  if (!base) return null;
+  const estimate = Number(base) + 40 * Number(increment);
+  return estimate < 180 ? "bullet" : estimate < 600 ? "blitz" : "rapid";
 }
 
 export function formatAcpl(acpl: number | null | undefined): string {

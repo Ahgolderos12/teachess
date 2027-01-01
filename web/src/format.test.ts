@@ -16,6 +16,8 @@ import {
   syncProgressKey,
   uciSquares,
   pieceAt,
+  formatShortDate,
+  timeClassOf,
 } from "./format";
 import type { Job, SyncResult, SyncStatus } from "./types";
 
@@ -189,4 +191,16 @@ describe("pieceAt", () => {
     const fen = "4k3/1p3ppp/p7/1N6/8/8/PP3PPP/4K3 b - - 1 1";
     expect(["b5", "b7", "h7", "a8", "c5"].map((s) => pieceAt(fen, s))).toEqual(["N", "p", "p", null, null]);
   });
+});
+
+it("tells the speed of a time control", () => {
+  const speeds = ["60", "180+2", "600", "300+10", "1/86400", "-", null].map(timeClassOf);
+  expect(speeds).toEqual(["bullet", "blitz", "rapid", "rapid", "daily", null, null]);
+});
+
+it("writes short dates, with the year only when it is not obvious", () => {
+  const now = new Date(2027, 0, 20);
+  expect(formatShortDate("2027-01-03", now)).toBe("3 ene");
+  expect(formatShortDate("2026-12-24", now)).toBe("24 dic");
+  expect(formatShortDate("2026-01-24", now)).toBe("24 ene 2026");
 });
