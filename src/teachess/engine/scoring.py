@@ -48,8 +48,12 @@ _GAME_BASE = -53.0
 # it is worth, and what the result adds, come from the four figures of two of the user's game
 # reviews (January 2027): winners got far more than losers with a similar accuracy. Chess.com's
 # figure is not in its API, so there is little to fit it with.
+# Below the expected accuracy each point costs more and more: with the straight line alone, a win
+# with 7 blunders at 47 % was still worth the player's own rating. That curve comes from that one
+# game, which another analyser (Chessigma) puts at 250.
 _EXPECTED_ACCURACY = 64.0
 _RATING_PER_POINT = 15.0
+_RATING_BELOW = 1.05
 _RATING_BY_SCORE = {1.0: 425.0, 0.5: 225.0, 0.0: 25.0}
 GAME_RATING_MIN_MOVES = 10
 
@@ -137,7 +141,9 @@ def game_rating(
     if game_accuracy is None or rating is None or score is None or moves < GAME_RATING_MIN_MOVES:
         return None
     expected = _EXPECTED_ACCURACY + rating / 100
-    value = rating + _RATING_PER_POINT * (game_accuracy - expected) + _RATING_BY_SCORE[score]
+    above = game_accuracy - expected
+    value = rating + _RATING_PER_POINT * above + _RATING_BY_SCORE[score]
+    value -= _RATING_BELOW * min(0.0, above) ** 2
     return max(100, min(3200, 50 * round(value / 50)))
 
 
