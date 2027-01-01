@@ -129,7 +129,9 @@ def _moment(f: GameFacts) -> datetime | None:
 def _session(games: list[GameFacts]) -> dict[str, Any]:
     changes = []
     for time_class in {f.time_class for f in games}:
-        rated = [f for f in games if f.time_class == time_class and f.stored.game.rated is not False]
+        rated = [
+            f for f in games if f.time_class == time_class and f.stored.game.rated is not False
+        ]
         if rated:
             before, after = rated[0].user_elo_before, rating_after(rated[-1])
             if before is not None and after is not None:
