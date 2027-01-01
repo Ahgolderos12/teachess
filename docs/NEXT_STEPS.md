@@ -16,6 +16,7 @@
 - [x] Rediseño, sin repetidas y con los nombres en español. Decisiones en `CLAUDE.md`.
 - [ ] Que el usuario lo vea con sus partidas.
 - [ ] Árbol de aperturas (qué juega en cada posición y cuánto gana): maqueta primero; se programa cuando la elija.
+
 ## Fallos vistos con las partidas del usuario (2027-01-01)
 
 - [x] Un solo «Ahgolderos», patrones con las partidas recientes, cifras de Progreso con su rango y nada tapado en el móvil ni en ventanas medianas. Decisiones en `CLAUDE.md`.
