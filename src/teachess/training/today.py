@@ -15,7 +15,7 @@ from teachess.engine.explain import explain_analysis
 from teachess.engine.level import Level, mistake_level
 from teachess.engine.models import MoveAnalysis
 from teachess.engine.scoring import SERIOUS_WIN, win_percent
-from teachess.patterns.diagnosis import DEFAULT_WINDOW, phase_error_rates, weak_phase
+from teachess.patterns.diagnosis import phase_error_rates, recent_games, weak_phase
 from teachess.patterns.facts import GameFacts, UserMove
 from teachess.report.builder import best_line_san, move_label
 from teachess.training.review import Attempt, group_attempts, next_review
@@ -40,7 +40,7 @@ def today(
 ) -> dict[str, Any]:
     """`facts` newest first. The same day always proposes the same exercises first."""
     all_analysed = [f for f in facts if f.analysed]
-    analysed = all_analysed[:DEFAULT_WINDOW]
+    analysed = recent_games(all_analysed)
     finding = weak_phase(analysed)
     phase = finding.metrics["phase"] if finding else None
     return {
@@ -72,13 +72,14 @@ def exercises(
     history = group_attempts(attempts)
     due: list[tuple[date, GameFacts, UserMove]] = []
     candidates: list[tuple[GameFacts, UserMove]] = []
-    for index, f in enumerate(games):
+    recent = {f.game_id for f in recent_games(games)}
+    for f in games:
         for um in f.user_moves:
             if not _is_exercise(um.move):
                 continue
             tried = history.get((f.game_id, um.move.ply))
             if tried is None:
-                if index < DEFAULT_WINDOW:
+                if f.game_id in recent:
                     candidates.append((f, um))
                 continue
             review = next_review(tried)

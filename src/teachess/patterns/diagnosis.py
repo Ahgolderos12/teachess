@@ -8,6 +8,7 @@ it; it never draws statistical conclusions on its own.
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from statistics import mean
 from typing import Any
 
@@ -15,7 +16,10 @@ from teachess.engine.models import Phase
 from teachess.patterns.facts import DECISIVE_WIN, GameFacts, UserMove
 from teachess.report.builder import format_eval, move_label
 
-DEFAULT_WINDOW = 20
+# The games that tell how the player plays now (see `recent_games`).
+RECENT_GAMES = 20
+RECENT_DAYS = 7
+MAX_RECENT_GAMES = 100
 MIN_GAMES = 2  # a pattern needs at least this many games behind it
 
 EARLY_MOVE = 15  # a game decided by move 15 points at the opening
@@ -49,20 +53,36 @@ class Finding:
         }
 
 
-def diagnose(facts: list[GameFacts], window: int = DEFAULT_WINDOW) -> dict[str, Any]:
-    """Diagnosis over the latest `window` analysed games (facts must be newest first)."""
+def recent_games(facts: list[GameFacts]) -> list[GameFacts]:
+    """The analysed games every pattern looks at, newest first like `facts`.
+
+    The latest 20 or, for someone who plays more than that in a week, the whole last week
+    they played. Twenty games are one evening for some players and say little about them.
+    """
+    analysed = [f for f in facts if f.analysed]
+    latest = (analysed[0].stored.sort_date if analysed else "")[:10]
+    if not latest:
+        return analysed[:RECENT_GAMES]
+    since = (date.fromisoformat(latest) - timedelta(days=RECENT_DAYS - 1)).isoformat()
+    week = sum(f.stored.sort_date[:10] >= since for f in analysed)
+    return analysed[: min(max(RECENT_GAMES, week), MAX_RECENT_GAMES)]
+
+
+def diagnose(facts: list[GameFacts], window: int | None = None) -> dict[str, Any]:
+    """Diagnosis over the recent games, or the latest `window` (facts must be newest first)."""
     finished = [f for f in facts if f.outcome is not None]
-    recent = [f for f in finished if f.analysed][:window]
+    recent = (
+        recent_games(finished) if window is None else [f for f in finished if f.analysed][:window]
+    )
     detectors: list[Callable[[list[GameFacts]], Finding | None]] = [
         early_losses,
         time_trouble,
         hasty_errors,
         failed_conversions,
         weak_phase,
+        weak_openings,
     ]
     findings = [finding for detect in detectors if (finding := detect(recent))]
-    if (openings := weak_openings(finished)) is not None:
-        findings.append(openings)
     findings.sort(key=lambda f: (f.points_lost, len(f.games)), reverse=True)
     pending = sum(1 for f in facts if not f.analysed)
     notes = []
@@ -81,6 +101,7 @@ def diagnose(facts: list[GameFacts], window: int = DEFAULT_WINDOW) -> dict[str, 
         "games_analysed": len(facts) - pending,
         "window": _window_info(recent),
         "overview": overview(recent),
+        "by_phase": phase_error_rates(recent),
         "findings": [f.to_dict() for f in findings],
         "notes": notes,
     }
@@ -291,8 +312,8 @@ def weak_phase(games: list[GameFacts]) -> Finding | None:
         title=f"Más errores en {name}",
         summary=(
             f"En {name} cometes {_num(measured[worst]['serious_per_100'])} errores graves cada "
-            f"100 jugadas, frente a {_num(baseline)} en el resto de fases; {len(decided)} partidas "
-            "se decidieron ahí."
+            f"100 jugadas, frente a {_num(baseline)} en el resto de fases. De las últimas "
+            f"{len(games)} partidas, {len(decided)} se decidieron ahí."
         ),
         lesson=PHASE_LESSONS[worst],
         points_lost=_points(decided),
@@ -303,10 +324,7 @@ def weak_phase(games: list[GameFacts]) -> Finding | None:
 
 
 def weak_openings(games: list[GameFacts]) -> Finding | None:
-    """Openings (by family and colour) played at least 3 times with a poor score.
-
-    Needs only the PGN headers, so it uses every finished game, analysed or not.
-    """
+    """Openings (by family and colour) played at least 3 times with a poor score."""
     groups: dict[tuple[str, str], list[GameFacts]] = {}
     for f in games:
         if f.opening_family:
@@ -332,7 +350,8 @@ def weak_openings(games: list[GameFacts]) -> Finding | None:
         kind="weak_openings",
         title="Aperturas con mal resultado",
         summary=(
-            f"{len(weak)} aperturas jugadas al menos 3 veces con un 35 % de puntos o menos: "
+            f"En las últimas {len(games)} partidas consigues pocos puntos con "
+            f"{'una apertura' if len(weak) == 1 else f'{len(weak)} aperturas'} que repites: "
             + ", ".join(
                 f"{o['opening']} con {COLOR_NAMES[o['color']]} ({o['score_pct']} %)"
                 for o in weak[:3]

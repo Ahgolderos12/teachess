@@ -72,6 +72,7 @@ def insert_game(conn: sqlite3.Connection, game: ImportedGame) -> bool:
     A game imported by hand and then downloaded from its platform is one game: the stored row
     becomes the platform's, keeping its analysis.
     """
+    game = replace(game, username=_spelling(conn, game.username, _own_side(game)))
     twin = _find_twin(conn, game)
     if twin is not None:
         if game.platform != "pgn":
@@ -106,6 +107,19 @@ def insert_game(conn: sqlite3.Connection, game: ImportedGame) -> bool:
                 (game.rated, game.platform, game.external_id),
             )
     return new
+
+
+def _own_side(game: ImportedGame) -> str:
+    return game.white if game.user_color == "white" else game.black
+
+
+def _spelling(conn: sqlite3.Connection, username: str, written: str) -> str:
+    """How to write a player's name, so that upper and lower case never make two players:
+    as in their stored games or, in the first one, as the platform writes it."""
+    row = conn.execute("SELECT username FROM games WHERE username = ? LIMIT 1", (username,))
+    if stored := row.fetchone():
+        return str(stored["username"])
+    return written if written.casefold() == username.casefold() else username
 
 
 def _find_twin(conn: sqlite3.Connection, game: ImportedGame) -> StoredGame | None:
@@ -150,6 +164,7 @@ def _adopt(conn: sqlite3.Connection, twin: StoredGame, game: ImportedGame) -> No
 
 def set_player(conn: sqlite3.Connection, game_id: int, username: str, color: Color) -> None:
     """Say which side the player had. Their exercises were the rival's moves: forget them."""
+    username = _spelling(conn, username, username)
     with conn:
         conn.execute(
             "UPDATE games SET username = ?, user_color = ? WHERE id = ?",

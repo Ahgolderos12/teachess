@@ -55,7 +55,6 @@ export function findingText(summary: string): string {
     .replaceAll(" %", "\u00a0%");
 }
 
-const MOST = 20;
 const FEWEST = 10; // fewer games on each side say nothing
 
 export interface Change {
@@ -63,10 +62,13 @@ export interface Change {
   before: number;
 }
 
-/** The latest games next to the ones just before them; null without enough games. */
-export function recentChange(timeline: PlayerStats["timeline"]) {
+/**
+ * The recent games, the same ones the patterns look at, next to as many just before them;
+ * null without enough games.
+ */
+export function recentChange({ timeline, recent_games }: Pick<PlayerStats, "timeline" | "recent_games">) {
   const analysed = timeline.filter((g) => g.accuracy !== null);
-  const games = Math.min(MOST, Math.floor(analysed.length / 2));
+  const games = Math.min(recent_games, Math.floor(analysed.length / 2));
   if (games < FEWEST) return null;
   const now = analysed.slice(-games);
   const before = analysed.slice(-2 * games, -games);

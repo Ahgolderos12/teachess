@@ -17,7 +17,7 @@ export interface Figure {
 
 /** How well the player plays lately: accuracy and serious errors. */
 export function playFigures(stats: PlayerStats): Figure[] {
-  const recent = recentChange(stats.timeline);
+  const recent = recentChange(stats);
   const window = recent && `últimas ${recent.games} partidas`;
   return [
     {
