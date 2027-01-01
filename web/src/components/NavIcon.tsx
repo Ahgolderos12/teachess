@@ -5,6 +5,7 @@ const PATHS = {
   progress: "M4 20h16M5 15l4.5-5 3.5 3L19.5 5M15 5h4.5v4.5",
   account: "M12 4a4 4 0 1 0 .01 0zM4.5 20c.8-4 3.8-6 7.5-6s6.7 2 7.5 6",
   settings: "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 1 0 .01 0zM8 14.5a2.5 2.5 0 1 0 .01 0z",
+  feedback: "M4 5h16v11.5h-8.5L7 20v-3.5H4zM8 9h8M8 12.5h5",
   collapse: "M4 4.5h16v15H4zM9.5 4.5v15M16 9l-3 3 3 3",
   expand: "M4 4.5h16v15H4zM9.5 4.5v15M13 9l3 3-3 3",
 };

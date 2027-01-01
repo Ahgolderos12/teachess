@@ -187,6 +187,48 @@ code,
   background: rgba(255, 255, 255, 0.1);
 }
 
+.rail-feedback ~ .rail-toggle {
+  margin-top: -24px; /* the two go together */
+}
+
+.feedback {
+  width: min(100% - 32px, 480px);
+  padding: 0; /* a click outside the body closes it */
+  border: 0;
+  border-radius: 12px;
+  color: var(--text);
+}
+
+.feedback::backdrop {
+  background: rgba(15, 47, 40, 0.55);
+}
+
+.feedback-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+}
+
+.feedback-body > * {
+  margin: 0;
+}
+
+.feedback-body > p:empty {
+  display: none;
+}
+
+.feedback textarea {
+  font-family: inherit;
+  font-size: 1rem; /* smaller, and an iPhone zooms in */
+}
+
+.feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* On a phone the menu is the bar at the bottom: nothing to minimise. */
 @media (min-width: 901px) {
   .rail-collapsed {
@@ -3324,7 +3366,21 @@ textarea {
     height: 20px;
   }
 
-  .rail-toggle {
+  .rail-toggle:not(.rail-feedback) {
+    display: none;
+  }
+
+  /* Only its icon, at the end of the header. */
+  .rail-feedback {
+    order: 1;
+    flex: none;
+    width: 44px;
+    margin: 0 -10px 0 -12px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .rail-feedback .nav-text {
     display: none;
   }
 
@@ -3333,12 +3389,21 @@ textarea {
     flex: none;
     justify-content: center;
     width: 44px;
-    margin: 0 -10px 0 0;
+    order: 2;
+    margin: 0 -10px 0 -12px;
     padding: 0;
   }
 
   .settings-link .nav-text {
     display: none;
+  }
+
+  /* Between the logo and the buttons there is little room. */
+  .sync > span {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   .sync {
@@ -3414,6 +3479,8 @@ textarea {
   .sync {
     margin: 0;
     padding: 0;
+    gap: 0;
+    font-size: 0.8rem;
   }
 
   .grid-2 {
