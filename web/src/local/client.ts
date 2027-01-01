@@ -1,4 +1,5 @@
 /** The page's side of the Teachess that runs in the browser (`npm run build:browser`). */
+import { SHARED } from "./shared";
 import type { Answer, Ask, Stage } from "./protocol";
 
 export const IN_BROWSER = import.meta.env.MODE === "browser";
@@ -30,7 +31,10 @@ function setOpening(next: Opening) {
 
 function start(): Worker {
   if (worker) return worker;
-  worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.ts", import.meta.url), {
+    type: "module",
+    name: SHARED ? "guest" : "",
+  });
   worker.onerror = (event) => setOpening({ failed: event.message || "El navegador no lo admite." });
   worker.onmessage = ({ data }: MessageEvent<Answer>) => {
     if (data.type === "stage") setOpening({ stage: data.stage });

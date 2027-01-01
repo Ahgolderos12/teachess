@@ -114,6 +114,23 @@ def build_runtime(runtime: Path) -> str:
     return digest.hexdigest()[:12]
 
 
+def write_shared_page() -> None:
+    """The address of the shared games: the same page, but it says what it is in a chat."""
+    about = (
+        '<meta property="og:title" content="Partida de ajedrez analizada" />'
+        '<meta property="og:description" content="Ábrela en Teachess: cada jugada, '
+        'por qué falla y cuál era la mejor." />'
+        '<meta property="og:site_name" content="Teachess" />'
+        '<meta property="og:image" '
+        'content="https://ahgolderos12.github.io/teachess/icon-512.png" />'
+    )
+    page = (OUT / "index.html").read_text(encoding="utf-8")
+    (OUT / "partida").mkdir()
+    (OUT / "partida" / "index.html").write_text(
+        page.replace("</head>", f"{about}</head>"), encoding="utf-8"
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="/", help="Ruta de la web, como /teachess/")
@@ -131,6 +148,7 @@ def main() -> None:
     )
     shutil.copytree(runtime, OUT / "runtime" / version)
     shutil.copy(OUT / "index.html", OUT / "404.html")  # so that every address opens the app
+    write_shared_page()
     shutil.copy(ROOT / "LICENSE", OUT / "LICENSE.txt")
     (OUT / "LICENCIAS.txt").write_text(NOTICE, encoding="utf-8")
     total = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
