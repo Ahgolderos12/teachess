@@ -297,7 +297,37 @@ export interface PlayerOpening extends ResultRecord {
   accuracy: number | null;
   decided_early: number; // not won because of a mistake before move 16
   line: OpeningMove[];
-  recent: { game_id: number; opponent: string; outcome: "win" | "draw" | "loss"; played_at: string | null }[];
+  recent: GameLink[];
+}
+
+export interface GameLink {
+  game_id: number;
+  opponent: string;
+  outcome: "win" | "draw" | "loss";
+  played_at: string | null;
+}
+
+type Tally = Pick<ResultRecord, "games" | "wins" | "draws" | "losses">;
+
+export interface TreeMove extends Tally {
+  san: string;
+  uci: string;
+  to: number; // the position it reaches
+}
+
+/** A position the player has reached at least twice with one colour (patterns/opening_tree.py). */
+export interface TreePosition extends Tally {
+  fen: string;
+  opening: string | null; // the opening it gives its name to
+  moves: TreeMove[]; // most played first
+  once: number; // games that left it with a move played a single time
+  recent: number[]; // ids of the latest games
+}
+
+export interface OpeningTree {
+  time_classes: string[]; // of every game, whatever the filter
+  positions: TreePosition[]; // the first one is the start; none without games
+  games: Record<string, GameLink>; // those in `recent`
 }
 
 export interface OpeningList {

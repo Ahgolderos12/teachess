@@ -17,6 +17,7 @@ import type {
   MoveEvaluation,
   MoveQuestions,
   OpeningList,
+  OpeningTree,
   Platform,
   PlayerMemory,
   PlayerStats,
@@ -136,6 +137,10 @@ export const api = {
   openShared: (data: string) => post<{ game_id: number }>("/api/shared", { data }),
   lesson: (user: string) => request<LatestLesson>(`/api/users/${encodeURIComponent(user)}/lesson`),
   gameInsights: (id: number) => request<GameInsights>(`/api/games/${id}/insights`),
+  openingTree: (user: string, color: Color, query = "") =>
+    request<OpeningTree>(
+      `/api/users/${encodeURIComponent(user)}/openings/tree/${color}${query ? `?${query}` : ""}`,
+    ),
   openings: (user: string, query = "") =>
     request<OpeningList>(`/api/users/${encodeURIComponent(user)}/openings${query ? `?${query}` : ""}`),
   gameExercises: (id: number) => request<GameExercises>(`/api/games/${id}/exercises`),

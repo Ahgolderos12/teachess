@@ -312,6 +312,9 @@ def test_game_insights_and_openings(client: TestClient) -> None:
     other = "daily" if speed != "daily" else "bullet"
     assert ok(client.get(f"/api/users/alice/openings?time_class={other}"))["openings"] == []
     assert client.get("/api/users/nadie/openings").status_code == 404
+    trees = [ok(client.get(f"/api/users/alice/openings/tree/{c}")) for c in ("white", "black")]
+    assert sum(tree["positions"][0]["games"] for tree in trees if tree["positions"]) >= 1
+    assert client.get("/api/users/alice/openings/tree/green").status_code == 422
 
 
 def test_user_report(client: TestClient) -> None:
