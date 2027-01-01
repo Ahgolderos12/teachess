@@ -42,6 +42,7 @@ from teachess.patterns.diagnosis import diagnose
 from teachess.patterns.facts import build_game_facts, load_facts
 from teachess.patterns.filters import GameFilter, filter_options
 from teachess.patterns.insights import game_insights
+from teachess.patterns.opening_tree import opening_tree
 from teachess.patterns.openings import player_openings
 from teachess.patterns.stats import GameBadges, player_stats
 from teachess.patterns.story import MIN_GAMES_FOR_AVERAGE, game_story
@@ -182,6 +183,19 @@ class CoachBackend:
             "user": user,
             "time_classes": filter_options(facts)["time_classes"],
             "openings": player_openings((games or GameFilter()).apply(facts)),
+        }
+
+    def opening_tree(
+        self, username: str | None, color: str, games: GameFilter | None = None
+    ) -> dict[str, Any]:
+        """What is played in each position of the chosen games with one colour."""
+        user = self.resolve_user(username)
+        with self.connection() as conn:
+            facts = load_facts(conn, user)
+        return {
+            "user": user,
+            "time_classes": filter_options(facts)["time_classes"],
+            **opening_tree((games or GameFilter()).apply(facts), color),
         }
 
     def answer_exercise(self, game_id: int, ply: int, move: str | None) -> dict[str, Any]:

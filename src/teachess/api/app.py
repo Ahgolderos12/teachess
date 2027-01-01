@@ -525,6 +525,15 @@ def create_app(config: ApiConfig) -> FastAPI:
         except ToolInputError as exc:
             raise HTTPException(404, str(exc)) from None
 
+    @app.get("/api/users/{username}/openings/tree/{color}")
+    def user_opening_tree(
+        username: str, color: Literal["white", "black"], games: Annotated[StatsFilter, Query()]
+    ) -> dict[str, Any]:
+        try:
+            return backend.opening_tree(username, color, GameFilter(**games.model_dump()))
+        except ToolInputError as exc:
+            raise HTTPException(404, str(exc)) from None
+
     @app.get("/api/users/{username}/report")
     def user_report(username: str) -> dict[str, Any]:
         with backend.connection() as conn:

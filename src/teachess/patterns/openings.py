@@ -100,6 +100,18 @@ def opening_record(facts: Iterable[GameFacts], family: str | None, color: str) -
     )
 
 
+def game_links(games: Iterable[GameFacts]) -> list[dict[str, Any]]:
+    return [
+        {
+            "game_id": f.game_id,
+            "opponent": f.opponent,
+            "outcome": f.outcome,
+            "played_at": f.stored.game.played_at,
+        }
+        for f in games
+    ]
+
+
 def player_openings(facts: list[GameFacts]) -> list[dict[str, Any]]:
     """Every opening and colour the player has finished a game with, most played first."""
     groups: dict[tuple[str, str], list[GameFacts]] = {}
@@ -121,15 +133,7 @@ def player_openings(facts: list[GameFacts]) -> list[dict[str, Any]]:
                     if f.analysed
                 ),
                 "line": line_json(_usual_line(games, family)),
-                "recent": [
-                    {
-                        "game_id": f.game_id,
-                        "opponent": f.opponent,
-                        "outcome": f.outcome,
-                        "played_at": f.stored.game.played_at,
-                    }
-                    for f in games[:RECENT_GAMES]
-                ],
+                "recent": game_links(games[:RECENT_GAMES]),
             }
         )
     return sorted(rows, key=lambda row: row["games"], reverse=True)

@@ -107,7 +107,7 @@ export function formatPct(value: number): string {
 }
 
 /** Share of games won, not of points: a draw is not half a win here. */
-export function winPct({ wins, games }: ResultRecord): number {
+export function winPct({ wins, games }: Pick<ResultRecord, "wins" | "games">): number {
   return games ? Math.round((100 * wins) / games) : 0;
 }
 

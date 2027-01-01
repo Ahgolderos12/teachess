@@ -9,6 +9,7 @@ from teachess.db.repository import StoredGame
 from teachess.engine.models import MoveAnalysis
 from teachess.patterns.facts import GameFacts, build_game_facts
 from teachess.patterns.insights import game_insights
+from teachess.patterns.opening_tree import opening_tree
 from teachess.patterns.openings import first_moves, opening_line, player_openings
 from tests.fakes import SCHOLAR_PGN
 from tests.test_story import MOVES, imported
@@ -114,3 +115,25 @@ def test_openings_are_grouped_by_colour() -> None:
     ]
     assert rows[0]["losses"] == 2 and rows[1]["wins"] == 1
     assert len(rows[0]["recent"]) == 2 and rows[0]["line"][-1]["san"] == "d6"
+
+
+def test_the_tree_counts_each_position_once_whatever_the_order_of_the_moves() -> None:
+    games = [
+        facts(color="white", pgn="1. e4 e6 2. d4 d5 3. Nc3 *"),
+        facts(color="white", pgn="1. d4 e6 2. e4 d5 3. e5 *"),
+        facts(color="white", pgn="1. e4 e5 *"),
+        facts(color="black", pgn="1. e4 e5 *"),
+    ]
+    tree = opening_tree(games, "white")
+    start = tree["positions"][0]
+    assert (start["games"], start["once"]) == (3, 1)
+    assert [(m["san"], m["games"]) for m in start["moves"]] == [("e4", 2)]
+    [french] = [p for p in tree["positions"] if p["fen"].startswith("rnbqkbnr/pppp1ppp/4p3/8/3PP3")]
+    assert french["games"] == 2 and french["opening"] == "French Defense"
+    [move] = french["moves"]
+    after = tree["positions"][move["to"]]
+    assert move["san"] == "d5" and after["once"] == 2 and after["moves"] == []
+
+
+def test_the_tree_of_a_player_without_games_is_empty() -> None:
+    assert opening_tree([], "white") == {"positions": [], "games": {}}

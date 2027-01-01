@@ -16,6 +16,7 @@ import type {
   MoveEvaluation,
   MoveQuestions,
   OpeningList,
+  OpeningTree,
   Platform,
   PlayerMemory,
   PlayerStats,
@@ -129,6 +130,10 @@ export const api = {
   setPlayer: (id: number, color: Color) => put<unknown>(`/api/games/${id}/player`, { color }),
   deleteGame: (id: number) => request<unknown>(`/api/games/${id}`, { method: "DELETE" }),
   gameInsights: (id: number) => request<GameInsights>(`/api/games/${id}/insights`),
+  openingTree: (user: string, color: Color, query = "") =>
+    request<OpeningTree>(
+      `/api/users/${encodeURIComponent(user)}/openings/tree/${color}${query ? `?${query}` : ""}`,
+    ),
   openings: (user: string, query = "") =>
     request<OpeningList>(`/api/users/${encodeURIComponent(user)}/openings${query ? `?${query}` : ""}`),
   gameExercises: (id: number) => request<GameExercises>(`/api/games/${id}/exercises`),

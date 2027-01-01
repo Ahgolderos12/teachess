@@ -6,8 +6,10 @@ import { Alert, Loading } from "../components/common";
 import { MiniBoard } from "../components/MiniBoard";
 import { Moves } from "../components/Moves";
 import { OpeningReplay } from "../components/OpeningChip";
+import { OpeningTreeView } from "../components/OpeningTreeView";
+import { RecentGames } from "../components/RecentGames";
 import { RecordBar } from "../components/RecordBar";
-import { COLOR_LABELS, formatDate, formatNumber, lineText, openingName, TIME_CLASS_LABELS, winPct } from "../format";
+import { COLOR_LABELS, formatNumber, lineText, openingName, TIME_CLASS_LABELS, winPct } from "../format";
 import { useAsync } from "../hooks";
 import {
   addRecords,
@@ -27,8 +29,6 @@ import { useSyncFinished } from "../sync";
 import type { Color, PlayerOpening, ResultRecord } from "../types";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-const OUTCOMES = { win: "Victoria", draw: "Tablas", loss: "Derrota" };
-const LETTERS = { win: "V", draw: "T", loss: "D" };
 const SIDES: Record<Color, string> = { white: "Con blancas", black: "Con negras" };
 const PERIODS = { "": "Siempre", "12": "Último año", "3": "Últimos 3 meses" };
 
@@ -37,6 +37,8 @@ const pick = <K extends string>(options: Record<K, unknown>, value: string | nul
 const rowId = (o: PlayerOpening) => `${o.opening}-${o.color}`;
 const gamesPath = (o: PlayerOpening) =>
   `/games?${new URLSearchParams({ q: `${openingName(o.opening)} ${COLOR_LABELS[o.color].toLowerCase()}` })}`;
+const treePath = (o: PlayerOpening) =>
+  `/openings?${new URLSearchParams({ view: "tree", side: o.color, line: o.line.map((m) => m.san).join(" ") })}`;
 const gamesText = (games: number) => `${games} ${games === 1 ? "partida" : "partidas"}`;
 
 /** Every opening the player has used: how it starts and how it goes for them. */
@@ -64,6 +66,7 @@ function PlayerOpenings({ user }: { user: string }) {
   const side = pick(SIDES, params.get("side") ?? params.get("color"), "white");
   const period = pick(PERIODS, params.get("period"), "");
   const speed = params.get("time_class") ?? "";
+  const asTree = params.get("view") === "tree";
   const sort = pick(OPENING_SORTS, params.get("sort"), "games");
   const set = (key: string, value: string) =>
     setParams(
@@ -71,6 +74,16 @@ function PlayerOpenings({ user }: { user: string }) {
         const next = new URLSearchParams(current);
         if (value) next.set(key, value);
         else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+  const pickSide = (color: Color) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set("side", color);
+        next.delete("line"); // each colour has its own tree
         return next;
       },
       { replace: true },
@@ -91,12 +104,30 @@ function PlayerOpenings({ user }: { user: string }) {
   const all = list.data.openings;
   const speeds = list.data.time_classes;
   const shown = searchOpenings(all, search);
+  const sides = (
+    <div className={asTree ? "opening-periods" : "opening-periods opening-side-picker"} role="group" aria-label="Con qué color">
+      {(Object.keys(SIDES) as Color[]).map((color) => (
+        <button key={color} type="button" aria-pressed={color === side} onClick={() => pickSide(color)}>
+          <span className={`side side-${color}`} aria-hidden="true" />
+          {SIDES[color]}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <section className="openings">
-      <header className="page-header">
+      <header className="page-header opening-header">
         <h1>Aperturas</h1>
+        <div className="opening-periods" role="group" aria-label="Cómo verlas">
+          <button type="button" aria-pressed={!asTree} onClick={() => set("view", "")}>
+            Lista
+          </button>
+          <button type="button" aria-pressed={asTree} onClick={() => set("view", "tree")}>
+            Árbol
+          </button>
+        </div>
       </header>
-      <Highlights openings={all} />
+      {!asTree && <Highlights openings={all} />}
       <div className="list-tools opening-tools">
         <div className="opening-periods" role="group" aria-label="De qué partidas">
           {(["", "12", "3"] as const).map((key) => (
@@ -115,37 +146,35 @@ function PlayerOpenings({ user }: { user: string }) {
             ))}
           </select>
         )}
-        <select
-          value={sort}
-          onChange={(e) => set("sort", e.target.value === "games" ? "" : e.target.value)}
-          aria-label="Ordenar"
-        >
-          {(Object.entries(OPENING_SORTS) as [OpeningSort, string][]).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar apertura"
-          aria-label="Buscar apertura"
-        />
+        {!asTree && (
+          <>
+            <select
+              value={sort}
+              onChange={(e) => set("sort", e.target.value === "games" ? "" : e.target.value)}
+              aria-label="Ordenar"
+            >
+              {(Object.entries(OPENING_SORTS) as [OpeningSort, string][]).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar apertura"
+              aria-label="Buscar apertura"
+            />
+          </>
+        )}
       </div>
-      <div className="opening-periods opening-side-picker" role="group" aria-label="Con qué color">
-        {(Object.keys(SIDES) as Color[]).map((color) => (
-          <button key={color} type="button" aria-pressed={color === side} onClick={() => set("side", color)}>
-            <span className={`side side-${color}`} aria-hidden="true" />
-            {SIDES[color]}
-          </button>
-        ))}
-      </div>
-      {shown.length === 0 && (
+      {!asTree && sides}
+      {asTree && <OpeningTreeView key={`${side}?${query}`} user={user} color={side} query={query} sides={sides} />}
+      {!asTree && shown.length === 0 && (
         <p className="muted">{search ? "Ninguna apertura tuya se llama así." : "No hay partidas con estos filtros."}</p>
       )}
-      {shown.length > 0 && (
+      {!asTree && shown.length > 0 && (
         <div className="opening-sides">
           {(Object.keys(SIDES) as Color[]).map((color) => (
             <Side
@@ -342,25 +371,16 @@ function OpeningDetail({ opening: o }: { opening: PlayerOpening }) {
               `${gamesText(o.decided_early)} ${o.decided_early === 1 ? "se torció" : "se torcieron"} por un error tuyo antes de la jugada 16.`}
           </p>
         )}
+        {o.line.length > 0 && (
+          <Link to={treePath(o)} className="opening-all-games">
+            Qué juegas desde aquí
+          </Link>
+        )}
         <Link to={gamesPath(o)} className="opening-all-games">
           Ver {o.games === 1 ? "la partida" : `las ${o.games} partidas`}
         </Link>
       </div>
-      <ul className="opening-games" aria-label="Últimas partidas, de la más antigua a la más reciente">
-        <li className="muted small" aria-hidden="true">
-          Últimas
-        </li>
-        {[...o.recent].reverse().map((g) => {
-          const title = `${OUTCOMES[g.outcome]} contra ${g.opponent}, ${formatDate(g.played_at)}`;
-          return (
-            <li key={g.game_id}>
-              <Link to={`/games/${g.game_id}`} className={`last-${g.outcome}`} title={title} aria-label={title}>
-                {LETTERS[g.outcome]}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <RecentGames games={o.recent} />
     </div>
   );
 }

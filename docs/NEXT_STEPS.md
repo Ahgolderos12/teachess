@@ -15,7 +15,8 @@
 
 - [x] Rediseño, sin repetidas y con los nombres en español. Decisiones en `CLAUDE.md`.
 - [ ] Que el usuario lo vea con sus partidas.
-- [ ] Árbol de aperturas (qué juega en cada posición y cuánto gana): maqueta primero; se programa cuando la elija.
+- [x] Árbol de aperturas, «Paso a paso» y «Mapa» con un tablero en cada casilla.
+- [ ] Que el usuario diga si el mapa se entiende sin saber notación.
 
 ## Fallos vistos con las partidas del usuario (2027-01-01)
 
