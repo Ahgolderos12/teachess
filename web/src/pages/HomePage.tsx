@@ -7,11 +7,13 @@ import { DayTally } from "../components/DayTally";
 import { FigureList, playFigures } from "../components/Figures";
 import { RatingChange } from "../components/GameCard";
 import { GameFacts } from "../components/GameFacts";
+import { GoalCard } from "../components/GoalCard";
 import { MiniBoard } from "../components/MiniBoard";
 import { openingPath } from "../components/OpeningChip";
 import { ProfileBand } from "../components/ProfileBand";
 import { RecordBar } from "../components/RecordBar";
 import { TeacherIcon } from "../components/TeacherIcon";
+import { WeekCard } from "../components/WeekCard";
 import { Welcome } from "../components/Welcome";
 import { COLOR_LABELS, formatNumber, openingName, PHASE_LABELS, winPct } from "../format";
 import { latestGames, mainOpenings } from "../profile";
@@ -70,6 +72,10 @@ function Home({ user }: { user: string }) {
       </div>
       {s ? (
         <>
+          <div className="home-aims">
+            <WeekCard stats={s} />
+            <GoalCard user={user} stats={s} games={own} />
+          </div>
           <Figures stats={s} />
           <div className="home-more">
             <ActivityMap stats={s} />

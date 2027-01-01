@@ -170,6 +170,12 @@ class PreferencesRequest(BaseModel):
     daily_exercises: Literal[5, 10, 15, 20] | None = None
 
 
+class GoalRequest(BaseModel):
+    time_class: Literal["bullet", "blitz", "rapid", "daily"]
+    rating: int = Field(ge=100, le=4000)
+    start: int = Field(ge=0, le=4000)  # the player's rating now
+
+
 class ThoughtRequest(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_THOUGHT)
 
@@ -475,7 +481,7 @@ def create_app(config: ApiConfig) -> FastAPI:
         except ValueError:
             raise HTTPException(422, f"El PGN de la partida {game_id} no se puede leer.") from None
         waiting = False
-        if config.stockfish_configured:
+        if config.stockfish_configured and not config.guest:
             refiner.prefer(game_id)
             waiting = any(
                 work[0] == game_id and not refiner.failed(work) for work in background_work()
@@ -588,7 +594,7 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     @app.get("/api/users/{username}/diagnosis")
     def user_diagnosis(
-        username: str, window: Annotated[int, Query(ge=5, le=100)] = 20
+        username: str, window: Annotated[int | None, Query(ge=5, le=100)] = None
     ) -> dict[str, Any]:
         try:
             return backend.diagnosis(username, window)
@@ -608,6 +614,25 @@ def create_app(config: ApiConfig) -> FastAPI:
             return backend.today(username)
         except ToolInputError as exc:
             raise HTTPException(404, str(exc)) from None
+
+    @app.get("/api/users/{username}/goal")
+    def goal(username: str) -> dict[str, Any]:
+        with backend.connection() as conn:
+            return {"goal": repo.get_goal(conn, username)}
+
+    @app.put("/api/users/{username}/goal")
+    def set_goal(username: str, body: GoalRequest) -> dict[str, Any]:
+        if body.rating <= body.start:
+            raise HTTPException(400, "La meta tiene que ser mayor que tu ELO de ahora.")
+        with backend.connection() as conn:
+            repo.set_goal(conn, username, body.time_class, body.rating, body.start)
+            return {"goal": repo.get_goal(conn, username)}
+
+    @app.delete("/api/users/{username}/goal")
+    def delete_goal(username: str) -> dict[str, Any]:
+        with backend.connection() as conn:
+            repo.delete_goal(conn, username)
+        return {"goal": None}
 
     @app.post("/api/exercises/answers")
     def answer_exercise(answer: ExerciseAnswer) -> dict[str, Any]:

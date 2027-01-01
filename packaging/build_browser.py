@@ -121,7 +121,8 @@ def write_shared_page() -> None:
         '<meta property="og:description" content="Ábrela en Teachess: cada jugada, '
         'por qué falla y cuál era la mejor." />'
         '<meta property="og:site_name" content="Teachess" />'
-        '<meta property="og:image" content="https://ahgolderos12.github.io/teachess/icon-512.png" />'
+        '<meta property="og:image" '
+        'content="https://ahgolderos12.github.io/teachess/icon-512.png" />'
     )
     page = (OUT / "index.html").read_text(encoding="utf-8")
     (OUT / "partida").mkdir()

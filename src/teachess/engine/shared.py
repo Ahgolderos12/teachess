@@ -12,7 +12,7 @@ import binascii
 import io
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Literal
 
 import chess
 import chess.pgn
@@ -26,7 +26,7 @@ from teachess.ingest.models import Color, ImportedGame, Platform
 VERSION = "1"
 MAX_LENGTH = 20_000  # of the text: several times the longest real game
 MAX_PLIES = 1000
-LONG_LINE = 16  # plies kept where a move fails: what its explanation reads
+LONG_LINE = 32  # plies kept where a move fails: its explanation reads the whole line
 SHORT_LINE = 5  # and elsewhere: what the screen shows
 
 _RESULTS = ("*", "1-0", "0-1", "1/2-1/2")
@@ -78,6 +78,10 @@ class _Reader:
         self._rest, value = divmod(self._rest, limit)
         return value
 
+    def at_end(self) -> bool:
+        """Whether exactly what was written has been read, neither less nor more."""
+        return self._rest == 1
+
     def text(self) -> str:
         data = bytes(self.get(256) for _ in range(self.get(_MAX_TEXT + 1)))
         text = data.decode(errors="ignore")
@@ -125,6 +129,7 @@ def pack_game(game: ImportedGame, moves: Sequence[MoveAnalysis], depth: int) -> 
     if not board.is_game_over():
         _put_eval(out, board, moves[-1].eval_after, long=previous_fails)
 
+    out.put(1, 2)  # the end: see `_Reader.at_end`
     data = out.data()
     checked = binascii.crc_hqx(data, 0).to_bytes(2, "little") + data
     return base64.urlsafe_b64encode(checked).decode().rstrip("=") + VERSION
@@ -202,6 +207,8 @@ def _unpack(source: _Reader) -> tuple[ImportedGame, list[MoveAnalysis], int]:
         evals.append(PositionEval(*terminal_score(board), best_move=None, pv=(), depth=0))
     else:
         evals.append(_get_eval(source, board, depth))
+    if not source.at_end():  # written in another format: what was read is not the game
+        raise SharedGameError("formato")
 
     names = (white, black) if color == "white" else (black, white)
     game = ImportedGame(

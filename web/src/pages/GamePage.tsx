@@ -10,7 +10,7 @@ import { BoardViews } from "../components/BoardViews";
 import { SHARED } from "../local/shared";
 import { Alert, JobProgress, Loading } from "../components/common";
 import { GameDepth } from "../components/GameDepth";
-import { GameHeader, turningLabel } from "../components/GameHeader";
+import { GameHeader, turningLabel, PracticeLink } from "../components/GameHeader";
 import { AccuracyDuel, BadgeCounts, GameRatings } from "../components/gameSummary";
 import { MoveStrip } from "../components/MoveStrip";
 import { Moves } from "../components/Moves";
@@ -352,6 +352,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
               onExit={() => goTo(current)}
             />
           )}
+          <PracticeLink game={game} className="practice-below" />
         </div>
 
         {analyzed && (

@@ -46,8 +46,8 @@ export function GameHeader({
       <GameHeaderFacts game={game} />
       {!SHARED && <FavoriteButton game={game} />}
       {game.url && (
-        <a className="outside-link" href={game.url} target="_blank" rel="noreferrer">
-          {PLATFORM_LABELS[game.platform]}
+        <a className="outside-link" title={`Verla en ${PLATFORM_LABELS[game.platform]}`} href={game.url} target="_blank" rel="noreferrer">
+          <span className="outside-link-name">{PLATFORM_LABELS[game.platform]}</span>
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M6 3H3v10h10v-3M9 2h5v5M14 2L7.5 8.5" />
           </svg>
@@ -56,7 +56,7 @@ export function GameHeader({
       )}
       {!SHARED && game.analyzed_depth !== null && <ShareButton game={game} />}
       {/* It shares the line, so the board does not move when it goes away. */}
-      {game.refining && game.analyzed_depth !== null && (
+      {!SHARED && game.refining && game.analyzed_depth !== null && (
         <span
           className="muted small refining"
           role="status"
@@ -65,13 +65,20 @@ export function GameHeader({
           <span className="spinner spinner-small" aria-hidden="true" /> Afinando el análisis…
         </span>
       )}
-      {game.exercises > 0 && !SHARED && (
-        <Link to={`/games/${game.id}/practice`} state={state} className="button practice-link">
-          Practicar {game.exercises} {game.exercises === 1 ? "error" : "errores"}
-        </Link>
-      )}
+      <PracticeLink game={game} className="practice-link" />
       {children}
     </header>
+  );
+}
+
+/** In the header or, on a phone, below the board (`practice-below`): only one of them shows. */
+export function PracticeLink({ game, className }: { game: GameDetail; className: string }) {
+  const { state } = useLocation();
+  if (!game.exercises || SHARED) return null;
+  return (
+    <Link to={`/games/${game.id}/practice`} state={state} className={`button ${className}`}>
+      Practicar {game.exercises} {game.exercises === 1 ? "error" : "errores"}
+    </Link>
   );
 }
 

@@ -11,6 +11,7 @@ import type {
   GameList,
   LatestLesson,
   GeneralQuestion,
+  Goal,
   ImportResult,
   Job,
   MoveEvaluation,
@@ -116,6 +117,11 @@ export const api = {
   deleteAccount: (username: string) =>
     request<unknown>(`/api/auth/accounts/${encodeURIComponent(username)}`, { method: "DELETE" }),
   status: () => request<Status>("/api/status"),
+  goal: (user: string) => request<{ goal: Goal | null }>(`/api/users/${encodeURIComponent(user)}/goal`),
+  setGoal: (user: string, goal: Omit<Goal, "set_at">) =>
+    put<{ goal: Goal }>(`/api/users/${encodeURIComponent(user)}/goal`, goal),
+  deleteGoal: (user: string) =>
+    request<unknown>(`/api/users/${encodeURIComponent(user)}/goal`, { method: "DELETE" }),
   setPreferences: (changed: Partial<Preferences>) => put<Preferences>("/api/preferences", changed),
   games: (user?: string) =>
     request<GameList>(user ? `/api/games?user=${encodeURIComponent(user)}` : "/api/games"),
@@ -135,8 +141,8 @@ export const api = {
   gameExercises: (id: number) => request<GameExercises>(`/api/games/${id}/exercises`),
   stats: (user: string, query = "") =>
     request<PlayerStats>(`/api/users/${encodeURIComponent(user)}/stats${query ? `?${query}` : ""}`),
-  diagnosis: (user: string, window = 20) =>
-    request<Diagnosis>(`/api/users/${encodeURIComponent(user)}/diagnosis?window=${window}`),
+  diagnosis: (user: string) =>
+    request<Diagnosis>(`/api/users/${encodeURIComponent(user)}/diagnosis`),
   today: (user: string) => request<Today>(`/api/users/${encodeURIComponent(user)}/today`),
   memory: (user: string) => request<PlayerMemory>(`/api/users/${encodeURIComponent(user)}/memory`),
   saveThought: (gameId: number, ply: number, text: string) =>

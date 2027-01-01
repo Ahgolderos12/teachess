@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useId } from "react";
+import { type CSSProperties, type ReactNode, useId, useState } from "react";
 
 import { BEST_ARROW, type BoardArrow, MOTIF_COLORS, type MotifIcon } from "../marks";
 import { type ArrowDesign, CLASSIC, options, type Part, resetTheme, setTheme, useTheme, useThemeChanged } from "../theme";
@@ -18,6 +18,7 @@ const SEAL: MotifIcon = { motif: "pin", square: "b5", targets: ["e8"] };
 /** Colours of the page, board, pieces and arrows, with a board that shows them at once. */
 export function ThemeSettings() {
   const changed = useThemeChanged();
+  const [undo, setUndo] = useState<(() => void) | null>(null);
   return (
     <div className="card theme-settings">
       <div className="theme-sample">
@@ -30,10 +31,19 @@ export function ThemeSettings() {
         <p className="muted small">
           Así se verán todos los tableros. Lo que elijas se guarda solo en este dispositivo.
         </p>
-        {changed && (
-          <button type="button" className="button button-secondary button-small" onClick={resetTheme}>
-            Volver al aspecto de Teachess
+        {changed ? (
+          <button type="button" className="button button-secondary" onClick={() => setUndo(() => resetTheme())}>
+            Volver al aspecto original
           </button>
+        ) : undo ? (
+          <p role="status">
+            Aspecto original recuperado.{" "}
+            <button type="button" className="link-button" onClick={undo}>
+              Deshacer
+            </button>
+          </p>
+        ) : (
+          <p className="muted small">Este es el aspecto original de Teachess.</p>
         )}
       </div>
       <div className="theme-choices">

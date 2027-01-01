@@ -1,5 +1,7 @@
 import type { BookExit, Classification, Color, ErrorClass, Phase, Platform, ResultRecord, SyncStatus, UserResult, TimeClass } from "./types";
 
+export { openingName } from "./openingNames";
+
 export const ERROR_CLASSES: ErrorClass[] = ["blunder", "mistake", "inaccuracy"];
 export const PHASES: Phase[] = ["opening", "middlegame", "endgame"];
 
@@ -173,40 +175,6 @@ export function movingAverage(values: (number | null)[], size: number): (number 
 /** An explanation cut to one short line: the closing detail in brackets is left out. */
 export function shortExplanation(text: string): string {
   return text.replace(/ \([^()]*\)(?=\.$)/, "");
-}
-
-const OPENING_NAMES: [prefix: string, name: string][] = [
-  ["Caro Kann", "Caro-Kann"],
-  ["Queens Gambit", "Gambito de dama"],
-  ["Kings Gambit", "Gambito de rey"],
-  ["Pirc", "Pirc"],
-  ["Nimzowitsch", "Defensa Nimzowitsch"],
-  ["Nimzo Indian", "Nimzoindia"],
-  ["Queens Pawn", "Peón de dama"],
-  ["Kings Pawn", "Peón de rey"],
-  ["Kings Fianchetto", "Fianchetto de rey"],
-  ["Kings Indian", "India de rey"],
-  ["Birds", "Apertura Bird"],
-  ["French", "Francesa"],
-  ["Italian", "Italiana"],
-  ["Sicilian", "Siciliana"],
-  ["Scandinavian", "Escandinava"],
-  ["Ruy Lopez", "Española"],
-  ["London", "Sistema Londres"],
-  ["English", "Inglesa"],
-  ["Scotch", "Escocesa"],
-  ["Vienna", "Vienesa"],
-  ["Slav", "Eslava"],
-  ["Dutch", "Holandesa"],
-  ["Philidor", "Philidor"],
-  ["Petrovs", "Petrov"],
-];
-
-/** Spanish name of the common openings; others keep the name in the PGN. */
-export function openingName(name: string | null): string {
-  if (!name) return "Apertura desconocida";
-  const plain = name.replace(/['’]/g, "").replace(/-/g, " ");
-  return OPENING_NAMES.find(([prefix]) => plain.startsWith(prefix))?.[1] ?? name;
 }
 
 /** Marker in the move list: "Con 6... h6 te sales del libro". */

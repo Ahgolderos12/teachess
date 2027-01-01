@@ -60,6 +60,7 @@ def connect(path: Path | str) -> sqlite3.Connection:
 
 _PREFERENCES = "preferences"  # in ui_state
 _FAVORITES_KEY = "favorite_games"  # in ui_state too
+_GOAL_FIELDS = ("time_class", "rating", "start", "set_at")
 
 _GAME_FIELDS = (
     "platform, external_id, username, user_color, white, black, result, "
@@ -73,6 +74,7 @@ def insert_game(conn: sqlite3.Connection, game: ImportedGame) -> bool:
     A game imported by hand and then downloaded from its platform is one game: the stored row
     becomes the platform's, keeping its analysis.
     """
+    game = replace(game, username=_spelling(conn, game.username, _own_side(game)))
     twin = _find_twin(conn, game)
     if twin is not None:
         if game.platform != "pgn":
@@ -107,6 +109,19 @@ def insert_game(conn: sqlite3.Connection, game: ImportedGame) -> bool:
                 (game.rated, game.platform, game.external_id),
             )
     return new
+
+
+def _own_side(game: ImportedGame) -> str:
+    return game.white if game.user_color == "white" else game.black
+
+
+def _spelling(conn: sqlite3.Connection, username: str, written: str) -> str:
+    """How to write a player's name, so that upper and lower case never make two players:
+    as in their stored games or, in the first one, as the platform writes it."""
+    row = conn.execute("SELECT username FROM games WHERE username = ? LIMIT 1", (username,))
+    if stored := row.fetchone():
+        return str(stored["username"])
+    return written if written.casefold() == username.casefold() else username
 
 
 def _find_twin(conn: sqlite3.Connection, game: ImportedGame) -> StoredGame | None:
@@ -151,6 +166,7 @@ def _adopt(conn: sqlite3.Connection, twin: StoredGame, game: ImportedGame) -> No
 
 def set_player(conn: sqlite3.Connection, game_id: int, username: str, color: Color) -> None:
     """Say which side the player had. Their exercises were the rival's moves: forget them."""
+    username = _spelling(conn, username, username)
     with conn:
         conn.execute(
             "UPDATE games SET username = ?, user_color = ? WHERE id = ?",
@@ -206,6 +222,29 @@ def set_favorite(conn: sqlite3.Connection, game_id: int, favorite: bool) -> None
     games = get_favorites(conn)
     (games.add if favorite else games.discard)(game_id)
     set_ui_state(conn, _FAVORITES_KEY, {"games": sorted(games)})
+
+
+def get_goal(conn: sqlite3.Connection, username: str) -> dict[str, Any] | None:
+    """The rating the player wants to reach, and where they were when they chose it."""
+    stored = get_ui_state(conn, _goal_key(username))
+    return {name: stored[name] for name in _GOAL_FIELDS} if stored else None
+
+
+def set_goal(
+    conn: sqlite3.Connection, username: str, time_class: str, rating: int, start: int
+) -> None:
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    goal = dict(zip(_GOAL_FIELDS, (time_class, rating, start, now), strict=True))
+    set_ui_state(conn, _goal_key(username), goal)
+
+
+def delete_goal(conn: sqlite3.Connection, username: str) -> None:
+    with conn:
+        conn.execute("DELETE FROM ui_state WHERE key = ?", (_goal_key(username),))
+
+
+def _goal_key(username: str) -> str:
+    return f"goal:{username.casefold()}"
 
 
 def list_counted_games(

@@ -18,12 +18,14 @@ from teachess.patterns.diagnosis import (
     TIME_TROUBLE_FRACTION,
     error_rates_by_clock,
     phase_error_rates,
+    recent_games,
     record,
     seconds_by_phase,
     sustained_advantage,
 )
 from teachess.patterns.facts import DECISIVE_WIN, GameFacts, UserMove
 from teachess.patterns.filters import day_block, local_time
+from teachess.patterns.trends import compare_periods, sessions
 
 LOSING_WIN = 100.0 - DECISIVE_WIN  # 20 %: a clearly lost position
 ERROR_CLASSES: tuple[Classification, ...] = ("inaccuracy", "mistake", "blunder")
@@ -56,6 +58,7 @@ def player_stats(facts: list[GameFacts], badges: GameBadges | None = None) -> di
         "games_total": len(facts),
         "games_analysed": sum(f.analysed for f in facts),
         "games_pending": sum(not f.analysed for f in facts),
+        "recent_games": len(recent_games(finished)),  # those the patterns look at
         "summary": _summary(finished, analysed),
         "results": {
             "by_color": {
@@ -92,6 +95,8 @@ def player_stats(facts: list[GameFacts], badges: GameBadges | None = None) -> di
         "monthly": _monthly(finished, badges or {}),
         "timeline": [_timeline_point(f) for f in reversed(finished)],
         "worst_games": _worst_games(analysed),
+        "periods": compare_periods(finished),
+        "sessions": sessions(finished),
     }
 
 

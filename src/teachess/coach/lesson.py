@@ -15,9 +15,9 @@ from teachess.engine.models import MoveAnalysis
 from teachess.engine.scoring import ACCEPTABLE_WIN, SERIOUS_WIN
 from teachess.memory.mistakes import kind_of, player_mistakes
 from teachess.patterns.diagnosis import (
-    DEFAULT_WINDOW,
     HASTY_MIN_CLOCK_FRACTION,
     quick_seconds,
+    recent_games,
     sustained_advantage,
 )
 from teachess.patterns.facts import GameFacts, UserMove
@@ -177,7 +177,7 @@ def _lesson(
 
 def _others(facts: GameFacts, games: Sequence[GameFacts]) -> list[GameFacts]:
     """The latest games, without this one."""
-    return [g for g in games if g.analysed and g.game_id != facts.game_id][:DEFAULT_WINDOW]
+    return [g for g in recent_games(list(games)) if g.game_id != facts.game_id]
 
 
 def _habit(what: str, times: int, games: int) -> str | None:

@@ -11,6 +11,22 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Aperturas (2027-01-01)
+
+- [x] Rediseño, sin repetidas y con los nombres en español. Decisiones en `CLAUDE.md`.
+- [ ] Que el usuario lo vea con sus partidas.
+- [ ] Árbol de aperturas (qué juega en cada posición y cuánto gana): maqueta primero; se programa cuando la elija.
+
+## Fallos vistos con las partidas del usuario (2027-01-01)
+
+- [x] Un solo «Ahgolderos», patrones con las partidas recientes, cifras de Progreso con su rango y nada tapado en el móvil ni en ventanas medianas. Decisiones en `CLAUDE.md`.
+- [ ] Que el usuario lo vea en su móvil.
+
+## Metas, comparación y Ajustes (2027-01-01)
+
+- [x] «Tu semana» y «Tu meta» en Inicio, últimos 3 meses y sesiones en Progreso, Ajustes a dos columnas. Decisiones en `CLAUDE.md`. Versión web 18.
+- [ ] Que el usuario lo vea con sus partidas.
+
 ## Personalizar el aspecto (2027-01-01)
 
 - [x] Fondo, tablero, piezas, diseño y color de las flechas a elegir en Ajustes, y fondo de entrada que no es blanco. Decisiones en `CLAUDE.md`.

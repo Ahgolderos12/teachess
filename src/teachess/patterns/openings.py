@@ -1,45 +1,94 @@
 """The player's openings: how each one starts on the board and how it goes for them."""
 
-import io
-from collections.abc import Iterable
+import re
+from collections import Counter
+from collections.abc import Iterable, Iterator
 from functools import lru_cache
-from typing import Any
+from typing import Any, NamedTuple
 
-import chess.pgn
+import chess
 
 from teachess.engine.book import in_book, named_opening
 from teachess.patterns.diagnosis import EARLY_MOVE, record
 from teachess.patterns.facts import GameFacts
+from teachess.patterns.opening_names import opening_family
 from teachess.patterns.stats import game_accuracy
 
 RECENT_GAMES = 5
+_HEADERS = re.compile(r"(?:\s*\[[^\n]*(?:\n|$))*")
+_TOKEN = re.compile(r"\{[^}]*\}|;[^\n]*|[()]|[^\s{}();]+")
+_MOVE = re.compile(r"(?:\d+\.+)?([KQRBNa-hO0][^\s.]*)$")
 
 
-@lru_cache(maxsize=1024)  # the page asks again on every visit and with every filter
-def opening_line(pgn: str, family: str | None) -> list[dict[str, str]]:
+class Step(NamedTuple):
+    """A move of an opening and the position it reaches."""
+
+    san: str
+    uci: str
+    fen: str
+    known: bool  # the position is in the book
+    family: str | None  # the opening the position gives its name to, if any
+
+
+def first_moves(pgn: str) -> Iterator[str]:
+    """Main-line moves as written, one by one: reading only the opening of a PGN is much
+    faster than parsing it all, and Aperturas needs that of every game."""
+    depth = 0
+    for token in _TOKEN.finditer(pgn, headers.end() if (headers := _HEADERS.match(pgn)) else 0):
+        text = token[0]
+        if text in "()":
+            depth += 1 if text == "(" else -1
+        elif depth == 0 and text[0] not in "{;" and (move := _MOVE.match(text)):
+            yield move[1]
+
+
+@lru_cache(maxsize=32768)  # games share their first moves: each position is worked out once
+def step(fen: str, san: str) -> Step | None:
+    """Plays a move; None if it is not legal there."""
+    board = chess.Board(fen)
+    try:
+        move = board.parse_san(san)
+    except ValueError:
+        return None
+    clean = board.san(move)
+    board.push(move)
+    opening = named_opening(board)
+    family = opening_family(opening.name) if opening else None
+    return Step(clean, move.uci(), board.fen(), in_book(board), family)
+
+
+def opening_line(pgn: str, family: str | None) -> tuple[Step, ...]:
     """First moves of a game, up to the position that gives its opening family the name.
 
     Falls back on the last named position of the book; empty if the game never was in it.
     """
-    game = chess.pgn.read_game(io.StringIO(pgn))
-    if game is None:
-        return []
-    wanted = _plain(family or "")
-    board = game.board()
-    line: list[dict[str, str]] = []
+    if "[FEN " in pgn:  # it did not start from the usual position
+        return ()
+    wanted = opening_family(family)
+    fen = chess.STARTING_FEN
+    line: list[Step] = []
     named = 0  # moves up to the last position with a name
-    for move in game.mainline_moves():
-        san = board.san(move)
-        board.push(move)
-        if not in_book(board):
+    for san in first_moves(pgn):
+        move = step(fen, san)
+        if move is None or not move.known:
             break
-        line.append({"san": san, "uci": move.uci(), "fen": board.fen()})
-        opening = named_opening(board)
-        if opening is not None:
+        line.append(move)
+        fen = move.fen
+        if move.family is not None:
             named = len(line)
-            if wanted and _plain(opening.name).startswith(wanted):
+            if wanted and move.family == wanted:
                 break
-    return line[:named]
+    return tuple(line[:named])
+
+
+def line_json(line: Iterable[Step]) -> list[dict[str, str]]:
+    return [{"san": m.san, "uci": m.uci, "fen": m.fen} for m in line]
+
+
+def _usual_line(games: list[GameFacts], family: str) -> tuple[Step, ...]:
+    """The way the opening is reached most often; the latest one on a tie."""
+    lines = Counter(opening_line(f.stored.game.pgn, family) for f in games)
+    return lines.most_common(1)[0][0]
 
 
 def opening_record(facts: Iterable[GameFacts], family: str | None, color: str) -> dict[str, Any]:
@@ -71,7 +120,7 @@ def player_openings(facts: list[GameFacts]) -> list[dict[str, Any]]:
                     for f in games
                     if f.analysed
                 ),
-                "line": opening_line(games[0].stored.game.pgn, family),
+                "line": line_json(_usual_line(games, family)),
                 "recent": [
                     {
                         "game_id": f.game_id,
@@ -84,7 +133,3 @@ def player_openings(facts: list[GameFacts]) -> list[dict[str, Any]]:
             }
         )
     return sorted(rows, key=lambda row: row["games"], reverse=True)
-
-
-def _plain(name: str) -> str:
-    return name.replace("'", "").replace("’", "").replace("-", " ").lower().strip()

@@ -47,12 +47,14 @@ export function ShareButton({ game }: { game: GameDetail }) {
         className="outside-link share-button"
         onClick={share}
         disabled={!url}
+        data-copied={notice === "copied" || undefined}
+        aria-label={notice === "copied" ? "Enlace copiado" : "Compartir"}
         title="Cualquiera con el enlace ve la partida y su análisis, sin instalar nada"
       >
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M8 10V1.5M4.8 4.5L8 1.5l3.2 3M4.5 7H3v7.5h10V7h-1.5" />
         </svg>
-        <span role="status">{notice === "copied" ? "Enlace copiado" : "Compartir"}</span>
+        <span>{notice === "copied" ? "Enlace copiado" : "Compartir"}</span>
       </button>
       {notice === "byHand" && url && (
         <label className="share-link">
