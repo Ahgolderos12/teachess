@@ -86,6 +86,14 @@ def test_a_complete_history_has_no_gaps() -> None:
 
 
 def test_casual_games_move_no_rating() -> None:
-    casual = stored(2, 2, 1010)
+    casual = stored(2, 2, 1000)
     casual = replace(casual, game=replace(casual.game, rated=False))
     assert rating_changes([stored(1, 3, 1008), casual, stored(3, 1, 1000)]) == {1: 8}
+
+
+def test_a_casual_game_says_the_rating_before_the_next_one() -> None:
+    # Points that no stored game explains appeared between the first game and the casual one.
+    casual = stored(2, 2, 1070)
+    casual = replace(casual, game=replace(casual.game, rated=False))
+    games = [stored(1, 3, 1057, "0-1"), casual, stored(3, 1, 1056)]
+    assert rating_changes(games) == {1: -13}
