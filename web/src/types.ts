@@ -459,8 +459,6 @@ export interface ResultRecord {
 export interface KeyedRecord extends ResultRecord {
   key: string;
   value?: number; // filter value (weekday, day_block)
-  min_gap?: number | null;
-  max_gap?: number | null;
 }
 
 export interface PhaseRate {
@@ -509,15 +507,7 @@ export interface PlayerStats {
       longest_loss: number;
     };
   };
-  results: {
-    by_color: Record<Color, ResultRecord>;
-    by_time_class: KeyedRecord[];
-    by_time_control: KeyedRecord[];
-    by_rating_diff: KeyedRecord[];
-    by_weekday: KeyedRecord[];
-    by_time_of_day: KeyedRecord[];
-  };
-  terminations: Record<Outcome, Record<string, number>>;
+  results: { by_time_of_day: KeyedRecord[] };
   errors: {
     moves: number;
     counts: ErrorCounts;
@@ -525,23 +515,9 @@ export interface PlayerStats {
     by_phase: Record<Phase, PhaseRate>;
     games_without_serious_errors: number;
   };
-  openings: {
-    opening: string;
-    color: Color;
-    games: number;
-    wins: number;
-    draws: number;
-    losses: number;
-    points: number;
-    score_pct: number | null;
-    accuracy: number | null;
-    acpl: number | null;
-    decided_early: number;
-    last_game_id: number;
-  }[];
+  openings: (ResultRecord & { opening: string; color: Color })[];
   time: {
     avg_seconds_by_phase: Record<Phase, number | null>;
-    think_time: { key: string; moves: number; serious_errors: number; serious_pct: number | null }[];
     low_clock_moves_pct: number | null;
     serious_per_100_low_clock: number | null;
     serious_per_100_otherwise: number | null;
@@ -565,7 +541,6 @@ export interface PlayerStats {
     saved: number;
     save_pct: number | null;
   };
-  duration: Record<Outcome, number | null>;
   monthly: (ResultRecord & {
     month: string;
     accuracy: number | null;
@@ -593,18 +568,15 @@ export interface PlayerStats {
   }[];
   skills: SkillRatings[];
   periods: Periods;
-  sessions: Sessions;
-  worst_games: {
-    game_id: number;
-    played_at: string | null;
-    opponent: string;
-    user_color: Color;
-    outcome: Outcome;
-    opening: string | null;
-    counts: ErrorCounts;
-    accuracy: number | null;
-    acpl: number | null;
-  }[];
+  form: {
+    games: number; // the latest ones: a hundred at most
+    by_time_of_day: KeyedRecord[];
+    by_color: Record<Color, ResultRecord>;
+    by_session_place: KeyedRecord[]; // first game of a session, second, third, and the rest
+    by_rating_diff: KeyedRecord[];
+    terminations: Record<Outcome, Record<string, number>>;
+  };
+  diagnosis: Omit<Diagnosis, "user">;
 }
 
 export type SkillKey = "openings" | "blunders" | "tactics" | "conversion" | "clock";
@@ -655,23 +627,6 @@ export interface Periods {
   previous_since: string;
   previous_until: string;
   adjacent: boolean; // false: nothing was played right before, so it is an older period
-}
-
-/** Games played one after another, in the last twelve months. */
-export interface Sessions {
-  months: number;
-  count: number;
-  avg_games: number | null;
-  longest: number;
-  by_position: KeyedRecord[]; // first game, second…
-  after_win: ResultRecord; // the game that follows a win, in the same session
-  after_loss: ResultRecord;
-  latest: {
-    started_at: string;
-    games: { game_id: number; outcome: Outcome; opponent: string }[];
-    rating_change: number | null;
-    accuracy: number | null;
-  }[];
 }
 
 /** A game that shows a pattern; the position is there when a single move does. */

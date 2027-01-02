@@ -14,7 +14,8 @@
 ## Progreso: dos cifras mal (2027-01-02)
 
 - [x] La duración de las partidas: en las antiguas de Chess.com (1316 de 1492 del usuario) la posición final de su PGN dice que es la jugada 1, 2 o 3. El número sale ahora de las jugadas. Las diarias de 1, 3 y 7 días ya se distinguen. Versión web 45.
-- [ ] Simplificar Progreso: maqueta enviada, el usuario decide qué se queda. No quitar nada hasta entonces.
+- [x] Simplificar Progreso como en la maqueta que eligió (decisiones en `CLAUDE.md`). Versión web 47.
+- [ ] Su opinión con sus partidas.
 
 ## Aperturas: tablero gigante (2027-01-02)
 
