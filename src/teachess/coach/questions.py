@@ -150,6 +150,7 @@ def _why(move: MoveAnalysis, game: GameFacts | None) -> str:
     level = mistake_level(move, explanation, game.user_elo) if game else None
     note = {
         "visible": " Con tu nivel, esta podías verla.",
+        "reach": " Está un poco por encima de tu nivel: difícil, pero a tu alcance.",
         "hard": " Es difícil de ver con tu nivel, así que no te preocupes demasiado.",
         None: "",
     }[level]

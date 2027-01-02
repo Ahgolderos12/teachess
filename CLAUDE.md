@@ -115,7 +115,7 @@ Decisiones del Teacher (plan en `docs/TEACHER_PLAN.md`):
 
 Decisiones de «Errores a tu nivel» (`engine/level.py`, aprobado por el usuario el 2026-12-30):
 - Cada fallo del jugador recibe el ELO desde el que se espera verlo: según las jugadas que tarda el motivo (1 → 400, 2 → 900, 3 → 1200, 4 → 1600, 5 → 2000, más → 2400), ±150 si la mejor jugada era natural (captura, jaque o coronación) o tranquila. Sin cuenta de jugadas: consejos posicionales 1300, tablas por jaque continuo 1800, sin motivo concreto 1900.
-- «Esta podías verla» si ese ELO no pasa del tuyo +100; «Difícil para tu nivel» si pasa del tuyo +500; entre medias, sin etiqueta. Usa el ELO del jugador en esa partida (cabecera del PGN); sin ELO no hay etiqueta. Los fallos del rival también la llevan, con su ELO y en tercera persona («Esta podía verla», «Difícil para su nivel»; pedido por el usuario el 2026-12-30).
+- «Esta podías verla» si ese ELO no pasa del tuyo +100; «Difícil para tu nivel» si pasa del tuyo +500; entre medias, «Difícil, pero a tu alcance» (2027-01-02: antes no salía nada y el usuario preguntó por qué). Así todo fallo lleva su comentario. Usa el ELO del jugador en esa partida (cabecera del PGN); sin ELO no hay etiqueta. Los fallos del rival también la llevan, con su ELO y en tercera persona («Esta podía verla», «Difícil para su nivel»; pedido por el usuario el 2026-12-30).
 - Los números son una regla práctica, no una medida: se ajustan en las constantes de `engine/level.py` con lo que diga el usuario. No se guardan en la base, así que cambiarlos no obliga a reanalizar.
 - Hoy: primero los repasos que tocan y después los nuevos, por nivel (podías verla, intermedio, difícil) y, dentro de cada nivel, la fase débil. Las estadísticas no usan el nivel.
 

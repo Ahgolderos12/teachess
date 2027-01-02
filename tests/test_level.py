@@ -46,7 +46,7 @@ def test_a_slow_punishment_with_a_quiet_best_move_is_hard() -> None:
 
 def test_the_same_mistake_depends_on_the_rating() -> None:
     levels = [mistake_level(mistake(), why(3), elo) for elo in (600, 1000, 1300)]
-    assert levels == ["hard", None, "visible"]
+    assert levels == ["hard", "reach", "visible"]
 
 
 def test_a_natural_best_move_makes_it_easier_to_see() -> None:
@@ -64,7 +64,7 @@ def test_the_longer_it_takes_the_harder_it_is() -> None:
 
 @pytest.mark.parametrize(
     ("reason", "level"),
-    [("positional", "hard"), ("allows_draw", "hard"), ("should_castle", None)],
+    [("positional", "hard"), ("allows_draw", "hard"), ("should_castle", "reach")],
 )
 def test_reasons_without_a_countdown(reason: Reason, level: str | None) -> None:
     assert mistake_level(mistake(), why(None, reason), 1000) == level
