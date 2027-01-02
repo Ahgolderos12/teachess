@@ -1,5 +1,6 @@
 import { Chess } from "chess.js";
 
+import { type Action, onOwnSounds, ownSounds, readOwnSounds } from "./ownSounds";
 import captureUrl from "./sounds/capture.mp3?url";
 import castleUrl from "./sounds/castle.mp3?url";
 import checkUrl from "./sounds/check.mp3?url";
@@ -9,7 +10,7 @@ import promoteUrl from "./sounds/promote.mp3?url";
 import { renderChime } from "./synth";
 
 /** Recordings of wood and bells, free to use: see `sounds/CREDITS.md`. */
-const RECORDINGS = {
+const RECORDINGS: Record<Action, string> = {
   move: moveUrl,
   capture: captureUrl,
   castle: castleUrl,
@@ -17,8 +18,7 @@ const RECORDINGS = {
   promote: promoteUrl,
   end: endUrl,
 };
-type Recording = keyof typeof RECORDINGS;
-export type Sound = Recording | "brilliant";
+export type Sound = Action | "brilliant";
 
 const MUTED_KEY = "teachess.muted"; // remembered by the browser
 const KNOCKS = new Set<Sound>(["move", "capture", "castle"]);
@@ -69,19 +69,24 @@ export function onMutedChange(listener: () => void) {
 
 let context: AudioContext | null = null;
 let chime: GainNode | null = null; // the last brilliant one, cut short by the next move
-const files = new Map<Recording, Promise<ArrayBuffer>>();
+const files = new Map<Action, Promise<ArrayBuffer>>();
 const buffers = new Map<Sound, AudioBuffer>();
 
-const download = (sound: Recording) =>
+const download = (sound: Action) =>
   fetch(RECORDINGS[sound]).then((answer) => {
     if (!answer.ok) throw new Error(`${sound}: ${answer.status}`);
     return answer.arrayBuffer();
   });
 
+onOwnSounds((changed) => {
+  for (const sound of changed) buffers.delete(sound);
+});
+
 /** Downloads the recordings, so that the first move is heard on time. */
 export function prepareSounds() {
   if (muted || typeof AudioContext === "undefined") return;
-  for (const sound of Object.keys(RECORDINGS) as Recording[]) {
+  void readOwnSounds();
+  for (const sound of Object.keys(RECORDINGS) as Action[]) {
     if (files.has(sound)) continue;
     const file = download(sound);
     file.catch(() => files.delete(sound)); // tried again with the next board
@@ -95,11 +100,40 @@ export function leadingSilence(samples: Float32Array, rate: number): number {
   return Math.max(0, first) / rate;
 }
 
-async function load(audio: AudioContext, sound: Recording) {
-  const file = await (files.get(sound) ?? download(sound));
-  const buffer = await audio.decodeAudioData(file.slice(0)); // decoding empties what it is given
-  buffers.set(sound, buffer);
+async function load(audio: AudioContext, sound: Action) {
+  await readOwnSounds();
+  const own = ownSounds().get(sound);
+  // Decoding empties what it is given: always a copy.
+  let buffer = own && (await audio.decodeAudioData(own.data.slice(0)).catch(() => undefined));
+  buffer ??= await audio.decodeAudioData((await (files.get(sound) ?? download(sound))).slice(0));
+  // The player may have changed it meanwhile.
+  if (ownSounds().get(sound) === own) buffers.set(sound, buffer);
   return buffer;
+}
+
+/** Whether a file of the player can be used: null if so. */
+export async function checkSound(data: ArrayBuffer): Promise<"unreadable" | "long" | null> {
+  try {
+    const { duration } = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(data.slice(0));
+    return duration > 10 ? "long" : null;
+  } catch {
+    return "unreadable";
+  }
+}
+
+/** Plays a sound because the player asks to hear it, also with the board silenced. */
+export function tryOut(sound: Action) {
+  const audio = wake();
+  const ready = buffers.get(sound);
+  if (ready) start(audio, sound, ready, audio.currentTime);
+  else load(audio, sound).then((buffer) => start(audio, sound, buffer, audio.currentTime), () => undefined);
+}
+
+function wake(): AudioContext {
+  context ??= new AudioContext();
+  // "suspended", or "interrupted" on an iPhone after a call or another app.
+  if (context.state !== "running") void context.resume();
+  return context;
 }
 
 function chimeBuffer(audio: AudioContext) {
@@ -115,12 +149,9 @@ export function play(sound: Sound, delay = 0) {
   if (muted || typeof AudioContext === "undefined") return;
   // Browsers only allow sound after a click or a key: before it, the board stays silent.
   if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
-  context ??= new AudioContext();
-  // "suspended", or "interrupted" on an iPhone after a call or another app.
-  if (context.state !== "running") void context.resume();
-  chime?.gain.setTargetAtTime(0, context.currentTime, 0.05);
+  const audio = wake();
+  chime?.gain.setTargetAtTime(0, audio.currentTime, 0.05);
   chime = null;
-  const audio = context;
   const at = audio.currentTime + delay;
   const ready = buffers.get(sound) ?? (sound === "brilliant" ? chimeBuffer(audio) : null);
   if (ready) start(audio, sound, ready, at);
@@ -142,8 +173,8 @@ export function play(sound: Sound, delay = 0) {
 function start(audio: AudioContext, sound: Sound, buffer: AudioBuffer, at: number) {
   const source = audio.createBufferSource();
   source.buffer = buffer;
-  // No two knocks are the same on a real board. Notes stay in tune.
-  if (KNOCKS.has(sound)) source.playbackRate.value = 0.97 + Math.random() * 0.06;
+  // No two knocks are the same on a real board. Notes, and the player's files, stay as they are.
+  if (KNOCKS.has(sound) && !(ownSounds() as ReadonlyMap<Sound, unknown>).has(sound)) source.playbackRate.value = 0.97 + Math.random() * 0.06;
   const gain = audio.createGain();
   source.connect(gain).connect(audio.destination);
   source.start(Math.max(at, audio.currentTime), leadingSilence(buffer.getChannelData(0), buffer.sampleRate));

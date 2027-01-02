@@ -24,7 +24,8 @@
 
 - [x] Sonidos nuevos de las jugadas y destello con campanillas en las brillantes. Decisiones en `CLAUDE.md`. Versión web 25.
 - [x] Le gusta el de las brillantes. Los demás son ahora grabaciones de licencia libre. Versión web 32.
-- [ ] Que el usuario diga si le gustan las grabaciones.
+- [x] Cargar sonidos propios en Ajustes, solo en ese navegador. Versión web 33.
+- [ ] Que el usuario cargue los suyos y diga si le vale así.
 
 ## Pegar una partida recién jugada (2027-01-02)
 
