@@ -5,15 +5,18 @@ import { Chessboard, ChessboardProvider, defaultArrowOptions, defaultPieces } fr
 import { badgePosition } from "../badges";
 import { sideToMove } from "../format";
 import type { BoardArrow, MotifIcon } from "../marks";
-import { play, soundOf } from "../sound";
+import { getPref } from "../prefs";
+import { isStepBack, play, soundOf } from "../sound";
 import { CLASSIC, useTheme } from "../theme";
 import type { Badge } from "../types";
 import { BoardArrows, MotifSeal, OwnArrows } from "./BoardArrows";
+import { BrilliantBurst } from "./BrilliantBurst";
 import { MoveBadge } from "./MoveBadge";
 
 type BoardOptions = NonNullable<ComponentProps<typeof Chessboard>["options"]>;
 
 const BADGE_SIZE = 6; // % of the board
+const LANDING = 0.15; // seconds the piece takes to arrive
 const YELLOW = "#fccb43";
 
 const SELECTED: CSSProperties = { boxShadow: `inset 0 0 0 4px ${YELLOW}` };
@@ -144,12 +147,20 @@ export function Board({
   onMove?: (from: string, to: string) => boolean;
 }) {
   const fen = options.position;
-  const heard = useRef(fen);
+  const brilliant = badge?.badge === "brilliant" ? badge.square : null;
+  const heard = useRef({ fen, brilliant });
+  const [burst, setBurst] = useState<{ fen: string } | null>(null);
   useEffect(() => {
-    const sound = soundOf(heard.current, fen);
-    heard.current = fen;
+    const before = heard.current;
+    heard.current = { fen, brilliant };
+    const sound = soundOf(before.fen, fen);
     if (sound) play(sound);
-  }, [fen]);
+    if (before.fen === fen && before.brilliant === brilliant) return;
+    // Reaching a brilliant move, or Stockfish just calling it so; not going back over it.
+    const celebrated = brilliant !== null && !isStepBack(before.fen, fen) && getPref("celebrate");
+    setBurst(celebrated ? { fen } : null);
+    if (celebrated) play("brilliant", sound ? LANDING : 0);
+  }, [fen, brilliant]);
   // A new position or drawing starts afresh, without the piece picked before.
   const scene = `${fen} ${JSON.stringify(options.arrows ?? [])}`;
   const [picked, setPicked] = useState<{ square: string; scene: string } | null>(null);
@@ -199,9 +210,10 @@ export function Board({
       {icons.map((icon) => (
         <MotifSeal key={`${icon.motif}${icon.square}`} icon={icon} orientation={orientation} />
       ))}
+      {brilliant && burst?.fen === fen && <BrilliantBurst square={brilliant} orientation={orientation} />}
       {badge && position && (
         <div
-          className="board-badge"
+          className={brilliant && burst?.fen === fen ? "board-badge board-badge-pop" : "board-badge"}
           style={{ left: `${position.left}%`, top: `${position.top}%`, width: `${BADGE_SIZE}%` }}
         >
           {badge.badge ? <MoveBadge badge={badge.badge} /> : <span className="badge-wait" />}
