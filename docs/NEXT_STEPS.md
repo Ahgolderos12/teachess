@@ -37,6 +37,7 @@
 - [x] Le gusta el de las brillantes. Los demás son ahora grabaciones de licencia libre. Versión web 32.
 - [x] Cargar sonidos propios en Ajustes, solo en ese navegador. Versión web 34.
 - [x] Golpes de madera grave, elegidos por el usuario entre dos muestras. Versión web 36.
+- [x] Tras oírlos puestos, prefirió los secos. Versión web 42.
 - [ ] Que el usuario cargue los suyos y diga si le vale así.
 
 ## Pegar una partida recién jugada (2027-01-02)
