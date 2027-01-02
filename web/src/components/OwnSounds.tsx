@@ -1,3 +1,4 @@
+import { StepIcon } from "./StepIcon";
 import { type ChangeEvent, useEffect, useState, useSyncExternalStore } from "react";
 
 import {
@@ -93,7 +94,7 @@ export function OwnSounds() {
               title="Escuchar"
               onClick={() => tryOut(action)}
             >
-              ▶
+              <StepIcon to="next" />
             </button>
             <span className="own-sounds-name">
               <strong>{LABELS[action]}</strong>

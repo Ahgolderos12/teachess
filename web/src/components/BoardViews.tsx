@@ -5,6 +5,7 @@ import type { Shown, ShownLine, View } from "../marks";
 import { isMuted, onMutedChange, setMuted } from "../sound";
 import { MoveBadge } from "./MoveBadge";
 import { Moves } from "./Moves";
+import { StepIcon } from "./StepIcon";
 
 /** The moves of an explanation: the board follows them one by one or jumps to any of them. */
 export function LineSteps({ line, onStep }: { line: ShownLine; onStep: (at: number) => void }) {
@@ -17,7 +18,7 @@ export function LineSteps({ line, onStep }: { line: ShownLine; onStep: (at: numb
         disabled={line.at === 0}
         aria-label="Paso anterior de la secuencia"
       >
-        ◀
+        <StepIcon to="previous" />
       </button>
       <span className="line-moves">
         {lineSteps(line.startFen, line.sans).map((text, i) => (
@@ -39,7 +40,7 @@ export function LineSteps({ line, onStep }: { line: ShownLine; onStep: (at: numb
         disabled={line.at === line.sans.length}
         aria-label="Paso siguiente de la secuencia"
       >
-        ▶
+        <StepIcon to="next" />
       </button>
     </div>
   );
@@ -88,25 +89,27 @@ export function BoardViews({
   onChange: (view: View) => void;
   onStep: (at: number) => void; // moves of the explanation to show
   bestTitle?: string;
-  compact?: boolean; // in the bar of a phone: sound goes to its menu and «Mejor» is only its badge
+  compact?: boolean; // in the bar of a phone: only «Mejor»; errors draw themselves and sound is in its menu
 }) {
   const toggle = (view: View) => () => onChange(shown?.view === view ? "game" : view);
   return (
     <>
-      <button
-        type="button"
-        className="button button-small button-secondary view-button"
-        aria-pressed={shown?.view === "why"}
-        disabled={!shown?.canWhy}
-        onClick={toggle("why")}
-        title={
-          shown?.canWhy
-            ? "Enseña en el tablero, paso a paso, por qué falla la jugada"
-            : "Esta jugada no tiene un fallo que explicar"
-        }
-      >
-        ¿Por qué?
-      </button>
+      {!compact && (
+        <button
+          type="button"
+          className="button button-small button-secondary view-button"
+          aria-pressed={shown?.view === "why"}
+          disabled={!shown?.canWhy}
+          onClick={toggle("why")}
+          title={
+            shown?.canWhy
+              ? "Enseña en el tablero, paso a paso, por qué falla la jugada"
+              : "Esta jugada no tiene un fallo que explicar"
+          }
+        >
+          ¿Por qué?
+        </button>
+      )}
       <button
         type="button"
         className="button button-small button-secondary view-button"
@@ -122,7 +125,7 @@ export function BoardViews({
         }
       >
         <MoveBadge badge="best" size={18} />
-        <span className={compact ? "sr-only" : undefined}>Mejor</span>
+        <span>Mejor</span>
       </button>
       {!compact && <SoundButton />}
       {shown?.line && !compact && <LineSteps line={shown.line} onStep={onStep} />}

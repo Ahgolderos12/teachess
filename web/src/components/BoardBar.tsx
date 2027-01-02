@@ -2,9 +2,8 @@ import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react
 import { Link } from "react-router-dom";
 
 import type { Shown, View } from "../marks";
-import { useTeacher } from "../teacher";
 import { BoardViews, useSoundAction } from "./BoardViews";
-import { CrownIcon } from "./TeacherIcon";
+import { StepIcon } from "./StepIcon";
 
 const PHONE = "(max-width: 640px)";
 
@@ -12,6 +11,7 @@ const PHONE = "(max-width: 640px)";
 export type BoardAction = { label: string; title?: string; icon: ReactNode } & (
   | { to: string }
   | { onClick: () => void; pressed?: boolean }
+  | { href: string } // another site: only in the menu of a phone
 );
 
 interface Props {
@@ -37,16 +37,15 @@ interface Props {
 export function BoardBar({ start, back, forward, end, atStart, atEnd, position, actions, views }: Props) {
   const phone = usePhone();
   const sound = useSoundAction();
-  const teacher = useTeacher();
-  const arrow = (label: string, sign: string, onClick: () => void, disabled: boolean) => (
+  const arrow = (label: string, to: Parameters<typeof StepIcon>[0]["to"], onClick: () => void, disabled: boolean) => (
     <button type="button" className="icon-button step-button" onClick={onClick} disabled={disabled} aria-label={label}>
-      {sign}
+      <StepIcon to={to} />
     </button>
   );
-  const first = arrow("Inicio", "⏮", start, atStart);
-  const previous = arrow("Jugada anterior", "◀", back, atStart);
-  const next = arrow("Jugada siguiente", "▶", forward, atEnd);
-  const last = arrow("Final", "⏭", end, atEnd);
+  const first = arrow("Inicio", "first", start, atStart);
+  const previous = arrow("Jugada anterior", "previous", back, atStart);
+  const next = arrow("Jugada siguiente", "next", forward, atEnd);
+  const last = arrow("Final", "last", end, atEnd);
 
   if (phone) {
     return (
@@ -55,16 +54,6 @@ export function BoardBar({ start, back, forward, end, atStart, atEnd, position, 
         {previous}
         <div className="board-bar-middle">
           {views && <BoardViews {...views} compact />}
-          {/* The menu is away: the Teacher's button comes along. */}
-          <button
-            type="button"
-            className="board-bar-teacher"
-            aria-label="Abrir el Teacher"
-            aria-pressed={teacher.panelOpen}
-            onClick={teacher.panelOpen ? teacher.close : teacher.open}
-          >
-            <CrownIcon />
-          </button>
           <MoreActions actions={[...actions, sound]} />
         </div>
         {next}
@@ -80,7 +69,7 @@ export function BoardBar({ start, back, forward, end, atStart, atEnd, position, 
       {next}
       {last}
       {actions.map((action) =>
-        "to" in action ? (
+        "href" in action ? null : "to" in action ? (
           <Link
             key={action.label}
             className="icon-button"
@@ -147,14 +136,19 @@ function MoreActions({ actions }: { actions: BoardAction[] }) {
         <ul className="board-menu">
           {actions.map((action) => (
             <li key={action.label}>
-              {"to" in action ? (
+              {"href" in action ? (
+                <a href={action.href} target="_blank" rel="noreferrer">
+                  <span className="board-menu-icon">{action.icon}</span>
+                  {action.label}
+                </a>
+              ) : "to" in action ? (
                 <Link to={action.to}>
-                  {action.icon}
+                  <span className="board-menu-icon">{action.icon}</span>
                   {action.label}
                 </Link>
               ) : (
                 <button type="button" aria-pressed={action.pressed} onClick={action.onClick}>
-                  {action.icon}
+                  <span className="board-menu-icon">{action.icon}</span>
                   {action.label}
                 </button>
               )}

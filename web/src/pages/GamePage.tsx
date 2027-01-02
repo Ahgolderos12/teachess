@@ -9,6 +9,9 @@ import { EvalBar, LAST_MOVE, MoveList, WinChart } from "../components/analysis";
 import { Board } from "../components/Board";
 import { ArrowIcon, BoardBar, usePhone } from "../components/BoardBar";
 import { LineSteps } from "../components/BoardViews";
+import { Star } from "../components/FavoriteButton";
+import { setFavorite, useFavorites } from "../favorites";
+import { PLATFORM_LABELS } from "../format";
 import { SHARED } from "../local/shared";
 import { Alert, JobProgress, Loading } from "../components/common";
 import { GameDepth } from "../components/GameDepth";
@@ -149,6 +152,7 @@ function GameView({
   const [jobError, setJobError] = useState<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const phone = usePhone();
+  const favorite = useFavorites()(game);
   const insights = useAsync<GameInsights | null>(
     () => (analyzed ? api.gameInsights(game.id) : Promise.resolve(null)),
     [game],
@@ -371,6 +375,20 @@ function GameView({
                       icon: <NavIcon name="board" />,
                     },
                   ]),
+              // The header of a phone has no room for these two.
+              ...(phone && !SHARED
+                ? [
+                    {
+                      label: favorite ? "Quitar de favoritas" : "Guardar en favoritas",
+                      pressed: favorite,
+                      onClick: () => setFavorite(game.id, !favorite),
+                      icon: <Star />,
+                    },
+                  ]
+                : []),
+              ...(phone && game.url
+                ? [{ label: `Verla en ${PLATFORM_LABELS[game.platform === "pgn" ? "chesscom" : game.platform]}`, href: game.url, icon: <ExternalIcon /> }]
+                : []),
               ...(analyzed || exploring
                 ? [
                     {
@@ -567,3 +585,9 @@ function VariationBar({
     </div>
   );
 }
+
+const ExternalIcon = () => (
+  <svg className="arrow-icon" viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M7 3H3v10h10V9M9 3h4v4M13 3L7.5 8.5" />
+  </svg>
+);
