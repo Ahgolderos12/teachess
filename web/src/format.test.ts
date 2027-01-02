@@ -65,7 +65,8 @@ describe("format", () => {
     expect(formatTimeControl("180")).toBe("3 min");
     expect(formatTimeControl("90+30")).toBe("1.5+30");
     expect(formatTimeControl("30")).toBe("30s");
-    expect(formatTimeControl("1/86400")).toBe("Diaria");
+    expect(formatTimeControl("1/86400")).toBe("Diaria 1 día");
+    expect(formatTimeControl("1/259200")).toBe("Diaria 3 días");
     expect(formatTimeControl(null)).toBe("—");
     expect(formatTimeControl("-")).toBe("—");
   });

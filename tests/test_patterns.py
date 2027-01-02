@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 import chess
+import chess.pgn
 import pytest
 
 from teachess.db.repository import StoredGame
@@ -21,6 +22,7 @@ from teachess.patterns.diagnosis import (
 )
 from teachess.patterns.facts import (
     GameFacts,
+    _final_board,
     build_game_facts,
     opening_family,
     outcome_for,
@@ -342,3 +344,20 @@ def test_an_opening_left_long_ago_is_not_what_costs_most() -> None:
     old = [build(i, opening="Modern-Defense", played_at="2025-01-01") for i in range(21, 31)]
     new = [build(i, result="1-0", played_at="2026-11-01") for i in range(1, 21)]
     assert "weak_openings" not in {f["kind"] for f in diagnose([*new, *old])["findings"]}
+
+
+@pytest.mark.parametrize(
+    ("position", "moves", "full_moves"),
+    [
+        ("8/8/8/8/4b3/5k1p/7K/8 b - - 0 1", "57. Kh2 {[%clk 0:00:58.3]} 0-1", 57),
+        ("8/8/8/8/4b3/5k1p/7K/8 w - - 0 1", "57. Kh2 {[%clk 0:01:02]} 57... Kf3 0-1", 57),
+        ("8/8/8/8/4b3/5k1p/7K/8 b - - 0 57", "0-1", 57),  # no moves to read it from
+    ],
+)
+def test_length_of_a_game_whose_last_position_says_it_is_move_one(
+    position: str, moves: str, full_moves: int
+) -> None:
+    pgn = f'[CurrentPosition "{position}"]\n[ECOUrl "Opening-2.Nf3"]\n\n{moves}\n'
+    headers = chess.pgn.Headers({"CurrentPosition": position})
+    board = _final_board(pgn, headers)
+    assert board.fullmove_number - (board.turn == chess.WHITE) == full_moves

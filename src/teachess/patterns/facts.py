@@ -268,10 +268,18 @@ def moves_of(
     return _user_moves(moves, rival, facts.base_seconds, facts.increment)
 
 
+_MOVE_NUMBER = re.compile(r"(?<![\d.:])(\d+)\.+\s?[KQRBNOa-h]")
+
+
 def _final_board(pgn: str, headers: chess.pgn.Headers) -> chess.Board:
     """Chess.com writes the last position in the headers: far quicker than playing the moves."""
     try:
-        return chess.Board(headers["CurrentPosition"])
+        board = chess.Board(headers["CurrentPosition"])
+        # In most of the older games that position says it is move 1, 2 or 3.
+        numbers = _MOVE_NUMBER.findall(pgn[pgn.rfind("]\n") + 1 :][-400:])
+        if numbers:
+            board.fullmove_number = int(numbers[-1]) + (board.turn == chess.WHITE)
+        return board
     except (KeyError, ValueError):
         pgn_game = chess.pgn.read_game(io.StringIO(pgn))
         return pgn_game.end().board() if pgn_game is not None else chess.Board()
