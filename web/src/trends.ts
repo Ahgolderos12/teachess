@@ -1,5 +1,5 @@
-import { PHASE_LABELS, PHASES, TIME_CLASS_LABELS } from "./format";
-import type { Period, Periods, Phase } from "./types";
+import { formatNumber, winPct } from "./format";
+import type { Period, Periods } from "./types";
 
 const FEWEST = 10; // analysed games in each period; fewer say nothing
 const FEWEST_CASES = 5; // winning or lost games behind a percentage
@@ -20,10 +20,8 @@ export interface Comparison extends Metric {
   verdict: "better" | "worse" | "same";
 }
 
-const PHASE_NAMES: Record<Phase, string> = { opening: "la apertura", middlegame: "el medio juego", endgame: "el final" };
-
 const METRICS: Metric[] = [
-  { label: "Puntos que consigues", name: "resultados", value: (p) => p.record.score_pct, digits: 0, unit: " %", noise: 4 },
+  { label: "Partidas ganadas", name: "resultados", value: (p) => winPct(p.record), digits: 0, unit: " %", noise: 4 },
   { label: "Precisión", name: "precisión", value: (p) => p.accuracy, digits: 1, noise: 1 },
   {
     label: "Errores graves por partida",
@@ -33,16 +31,6 @@ const METRICS: Metric[] = [
     noise: 0.2,
     lessIsBetter: true,
   },
-  ...PHASES.map(
-    (phase): Metric => ({
-      label: `Errores cada 100 jugadas: ${PHASE_LABELS[phase].toLowerCase()}`,
-      name: PHASE_NAMES[phase],
-      value: (p) => p.serious_by_phase[phase],
-      digits: 1,
-      noise: 1,
-      lessIsBetter: true,
-    }),
-  ),
   {
     label: "Ventajas que acabas ganando",
     name: "rematar ventajas",
@@ -63,16 +51,9 @@ const METRICS: Metric[] = [
 ];
 
 /** What changed between both periods; null without enough analysed games in each. */
-export function comparePeriods({ recent, previous, time_class }: Periods): Comparison[] | null {
+export function comparePeriods({ recent, previous }: Periods): Comparison[] | null {
   if (recent.analysed < FEWEST || previous.analysed < FEWEST) return null;
-  const rating: Metric = {
-    label: `ELO en ${(TIME_CLASS_LABELS[time_class ?? ""] ?? "").toLowerCase()}`,
-    name: "ELO",
-    value: (p) => p.rating,
-    digits: 0,
-    noise: 10,
-  };
-  return [rating, ...METRICS].flatMap((metric) => {
+  return METRICS.flatMap((metric) => {
     const now = metric.value(recent);
     const before = metric.value(previous);
     if (now === null || before === null) return [];
@@ -85,13 +66,40 @@ export function comparePeriods({ recent, previous, time_class }: Periods): Compa
 
 const LIST = new Intl.ListFormat("es", { type: "conjunction" });
 
-/** "Mejoras en ELO y precisión. Empeoras en el final." */
-export function periodVerdict(rows: Comparison[]): string {
+/** "Sí: mejoras en precisión y errores graves. Tu ELO ha subido de 1040 a 1102." */
+export function periodVerdict(rows: Comparison[], { recent, previous }: Periods): string {
   const names = (verdict: Comparison["verdict"]) => rows.filter((r) => r.verdict === verdict).map((r) => r.name);
-  const better = names("better");
-  const worse = names("worse");
-  if (!better.length && !worse.length) return "Juegas prácticamente igual que antes.";
-  return [better.length && `Mejoras en ${LIST.format(better)}.`, worse.length && `Empeoras en ${LIST.format(worse)}.`]
-    .filter(Boolean)
-    .join(" ");
+  const better = LIST.format(names("better"));
+  const worse = LIST.format(names("worse"));
+  const play =
+    better && worse
+      ? `En parte: mejoras en ${better}, pero empeoras en ${worse}.`
+      : better
+        ? `Sí: mejoras en ${better}.`
+        : worse
+          ? `Ahora mismo no: empeoras en ${worse}.`
+          : "Juegas prácticamente igual que antes.";
+  return [play, ratingVerdict(recent.rating, previous.rating, Boolean(better) && !worse)].filter(Boolean).join(" ");
+}
+
+const RATING_NOISE = 10;
+
+function ratingVerdict(now: number | null, before: number | null, better: boolean): string {
+  if (now === null || before === null) return "";
+  const change = now - before;
+  if (Math.abs(change) >= RATING_NOISE) return `Tu ELO ha ${change > 0 ? "subido" : "bajado"} de ${before} a ${now}.`;
+  return better ? `El ELO aún no lo nota: ${now} ahora, ${before} entonces.` : `Tu ELO sigue igual: ${now}.`;
+}
+
+const games = (count: number) => `${formatNumber(count, 0)} ${count === 1 ? "partida" : "partidas"}`;
+const month = (day: string, year: boolean) =>
+  new Date(`${day}T12:00:00`).toLocaleDateString("es-ES", { month: "long", ...(year && { year: "numeric" }) });
+
+/** Which games each column counts. */
+export function periodsCaption(periods: Periods): string {
+  const { recent, previous, adjacent, previous_since: since, previous_until: until } = periods;
+  const now = `${games(recent.record.games)}, frente a`;
+  if (adjacent) return `${now} ${games(previous.record.games)} de los 3 meses anteriores.`;
+  const sameYear = since.slice(0, 4) === until.slice(0, 4);
+  return `${now} ${games(previous.record.games)} de ${month(since, !sameYear)} a ${month(until, true)}, la última época en que jugabas.`;
 }

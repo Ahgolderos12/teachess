@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect } from "react";
 
-import { CLASS_PLURALS, ERROR_CLASSES, RESULT_LABELS } from "../format";
+import { RESULT_LABELS } from "../format";
 import { useJob } from "../hooks";
-import type { ErrorCounts, Job, UserResult } from "../types";
+import type { Job, UserResult } from "../types";
 
 export function Alert({
   kind = "info",
@@ -23,22 +23,6 @@ export function Loading({ label = "Cargando…" }: { label?: string }) {
     <p className="loading" aria-live="polite">
       <span className="spinner" aria-hidden="true" /> {label}
     </p>
-  );
-}
-
-export function ErrorCountBadges({ counts }: { counts: ErrorCounts }) {
-  return (
-    <span className="count-badges">
-      {ERROR_CLASSES.map((cls) => (
-        <span
-          key={cls}
-          className={`count count-${cls} ${counts[cls] ? "" : "count-zero"}`}
-          title={`${CLASS_PLURALS[cls]}: ${counts[cls]}`}
-        >
-          {counts[cls]}
-        </span>
-      ))}
-    </span>
   );
 }
 

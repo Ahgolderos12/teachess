@@ -5,6 +5,15 @@ import { cached, fetchCached, keepOnly } from "./cache";
 import { useAsync } from "./hooks";
 import { useStatus } from "./status";
 import { useSyncFinished } from "./sync";
+import type { PlayerStats } from "./types";
+
+/** Progreso opens with the time class most played. */
+export async function mainStats(user: string) {
+  const key = sectionKey("stats", user);
+  const all = cached<PlayerStats>(key) ?? (await fetchCached(key, () => api.stats(user, "")));
+  const main = all.summary.ratings[0]?.time_class;
+  return main ? api.stats(user, `time_class=${main}`) : all;
+}
 
 /** What each section opens with. They are asked for in advance, so entering one is instant. */
 const SECTIONS = {
@@ -12,6 +21,7 @@ const SECTIONS = {
   today: (user: string) => () => api.today(user),
   openings: (user: string) => () => api.openings(user),
   stats: (user: string) => () => api.stats(user, ""),
+  progress: (user: string) => () => mainStats(user),
   diagnosis: (user: string) => () => api.diagnosis(user),
   lesson: (user: string) => () => api.lesson(user),
   goal: (user: string) => () => api.goal(user),

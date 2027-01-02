@@ -1,10 +1,9 @@
-"""The latest months against the ones before, and the sessions of games."""
+"""The latest months against the ones before, and the place of each game in its session."""
 
-from dataclasses import replace
 from datetime import date
 
 from teachess.patterns.facts import GameFacts
-from teachess.patterns.trends import compare_periods, months_before, sessions
+from teachess.patterns.trends import compare_periods, months_before, session_places
 from tests.test_patterns import build
 
 TODAY = date(2027, 1, 1)
@@ -73,20 +72,6 @@ def test_a_session_ends_after_an_hour_without_games() -> None:
         game(5, "2026-12-30T22:40:00+00:00", LOSS),
         game(6, "2026-12-30"),  # without the time there is no telling
         game(7, "2026-12-30T22:41:00+00:00", time_control="1/86400"),  # daily
-        game(8, "2025-12-30T22:40:00+00:00"),  # too old
     )
-    found = sessions(games, TODAY)
-    assert found["count"] == 2 and found["longest"] == 3 and found["avg_games"] == 2.5
-    assert [[g["game_id"] for g in s["games"]] for s in found["latest"]] == [[4, 5], [1, 2, 3]]
-    assert [row["games"] for row in found["by_position"]] == [2, 2, 1, 0, 0]
-    assert found["after_loss"]["games"] == 2 and found["after_loss"]["score_pct"] == 50.0
-    assert found["after_win"]["games"] == 1 and found["after_win"]["score_pct"] == 0.0
-
-
-def test_the_rating_of_a_session_goes_from_before_it_to_its_end() -> None:
-    first = replace(game(1, "2026-12-30T20:00:00+00:00"), user_elo=1008, user_elo_before=1000)
-    second = replace(game(2, "2026-12-30T20:20:00+00:00"), user_elo=1015, user_elo_before=1008)
-    [session] = sessions(newest_first(first, second), TODAY)["latest"]
-    assert session["rating_change"] == 15
-    unknown = replace(first, user_elo=None, user_elo_before=None)
-    assert sessions([unknown], TODAY)["latest"][0]["rating_change"] is None
+    assert [row["games"] for row in session_places(games)] == [2, 2, 1, 0]
+    assert [row["score_pct"] for row in session_places(games)] == [50, 0, 100, None]

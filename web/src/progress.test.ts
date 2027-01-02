@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { findingExamples, findingText, recentChange } from "./progress";
-import type { Evidence, Finding, PlayerStats } from "./types";
+import { findingExamples, findingText } from "./progress";
+import type { Evidence, Finding } from "./types";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const evidence = (game_id: number, more: Partial<Evidence> = {}): Evidence => ({
@@ -48,23 +48,4 @@ it("names openings in Spanish", () => {
   );
   const plain = "En el medio juego cometes 4,2 errores (con blancas 3).";
   expect(findingText(plain)).toBe(plain);
-});
-
-describe("recentChange", () => {
-  const games = (count: number) =>
-    Array.from({ length: count }, (_, i) => ({ accuracy: i, blunders: i < count / 2 ? 2 : 1 })) as unknown as PlayerStats["timeline"];
-
-  it("compares the latest games with the ones before", () => {
-    expect(recentChange({ timeline: games(20), recent_games: 20 })).toEqual({
-      games: 10,
-      accuracy: { now: 14.5, before: 4.5 },
-      errors: { now: 1, before: 2 },
-    });
-    expect(recentChange({ timeline: games(100), recent_games: 20 })!.games).toBe(20);
-    expect(recentChange({ timeline: games(100), recent_games: 35 })!.games).toBe(35);
-  });
-
-  it("says nothing with few games", () => {
-    expect(recentChange({ timeline: games(19), recent_games: 19 })).toBeNull();
-  });
 });
