@@ -11,6 +11,11 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Sonidos y jugadas brillantes (2027-01-02)
+
+- [x] Sonidos nuevos de las jugadas y destello con campanillas en las brillantes. Decisiones en `CLAUDE.md`. Versión web 25.
+- [ ] Que el usuario diga si le gusta cómo suena.
+
 ## Previsualización de Partidas (2027-01-02)
 
 - [x] El tablero de cada partida (en Partidas y en Inicio) es el final, con la insignia de la última jugada más pequeña. Versión web 23.
