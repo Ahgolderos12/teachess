@@ -9,7 +9,7 @@ import moveUrl from "./sounds/move.mp3?url";
 import promoteUrl from "./sounds/promote.mp3?url";
 import { renderChime } from "./synth";
 
-/** Recordings of wood and bells, free to use: see `sounds/CREDITS.md`. */
+/** Recordings of dice and bells, free to use: see `sounds/CREDITS.md`. */
 const RECORDINGS: Record<Action, string> = {
   move: moveUrl,
   capture: captureUrl,
