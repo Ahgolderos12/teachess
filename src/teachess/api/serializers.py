@@ -9,10 +9,18 @@ import chess.pgn
 from teachess.db.repository import StoredGame
 from teachess.engine.badges import analysis_badge
 from teachess.engine.book import book_exit
+from teachess.engine.created import tactics_to_draw
 from teachess.engine.explain import explain_analysis
 from teachess.engine.level import mistake_level
 from teachess.engine.models import MoveAnalysis, PositionEval
-from teachess.engine.scoring import win_percent
+from teachess.engine.scoring import (
+    accuracy,
+    game_rating,
+    game_rating_losses,
+    move_accuracy,
+    played_loss,
+    win_percent,
+)
 from teachess.report.builder import (
     ERROR_CLASSES,
     PHASES,
@@ -21,6 +29,7 @@ from teachess.report.builder import (
     best_line_san,
     format_eval,
     move_label,
+    mover,
     opening_name,
     ratings,
 )
@@ -56,6 +65,7 @@ def game_row(stored: StoredGame, report: GameReport | None) -> dict[str, Any]:
         "result": game.result,
         "user_result": user_result(stored),
         "played_at": game.played_at,
+        "sort_date": stored.sort_date,
         "time_control": game.time_control,
         "url": game.url,
         "opening": opening_name(game.pgn),
@@ -98,6 +108,11 @@ def game_detail(
         fen_before = board.fen()
         turn = board.turn
         san = board.san(node.move)
+        analysed = by_ply.get(ply)
+        if analysed is not None and analysed.uci != node.move.uci():
+            analysed = None
+        good = analysed is not None and analysed.classification == "ok"
+        created = tactics_to_draw(board, node.move, good=good)
         board.push(node.move)
         entry: dict[str, Any] = {
             "ply": ply,
@@ -109,13 +124,15 @@ def game_detail(
             "fen_before": fen_before,
             "fen_after": board.fen(),
             "clock_seconds": node.clock(),
+            "created": created.to_dict() if created else None,
             "analysis": None,
         }
-        analysed = by_ply.get(ply)
-        if analysed is not None and analysed.uci == node.move.uci():
+        if analysed is not None:
             entry["label"] = move_label(analysed)
             entry["analysis"] = _move_analysis(
-                analysed, by_ply.get(ply - 1), row["user_elo"] if turn == user_turn else None
+                analysed,
+                by_ply.get(ply - 1),
+                row["user_elo"] if turn == user_turn else row["opponent_elo"],
             )
         else:
             entry["label"] = f"{entry['move_number']}{'.' if turn == chess.WHITE else '...'}"
@@ -124,10 +141,39 @@ def game_detail(
     first = by_ply.get(1)
     return {
         **row,
+        "game_ratings": _game_ratings(row, report),
         "start_fen": start_fen,
         "start_eval": _eval(first.eval_before) if first else None,
         "moves": moves,
         "book": _book(parsed, user_turn),
+    }
+
+
+def live_analysis(stored: StoredGame, moves: list[MoveAnalysis], after: int) -> dict[str, Any]:
+    """The moves already judged in a game being analysed, from the one that follows `after`."""
+    row = game_row(stored, None)
+    own = stored.game.user_color == "white"
+    fresh = []
+    for index, move in enumerate(moves[after:], start=after):
+        by_user = (mover(move) == chess.WHITE) == own
+        elo = row["user_elo"] if by_user else row["opponent_elo"]
+        previous = moves[index - 1] if index else None
+        fresh.append({"ply": move.ply, "analysis": _move_analysis(move, previous, elo)})
+    return {"start_eval": _eval(moves[0].eval_before) if moves else None, "moves": fresh}
+
+
+def _game_ratings(row: dict[str, Any], report: GameReport | None) -> dict[str, int | None] | None:
+    """What each side's play was worth in this game."""
+    if report is None:
+        return None
+    own, theirs = len(report.user_moves), len(report.opponent_moves)
+    score = {"win": 1.0, "draw": 0.5, "loss": 0.0}.get(row["user_result"])
+    rival_score = None if score is None else 1 - score
+    own_accuracy = accuracy(game_rating_losses(report.user_moves))
+    rival_accuracy = accuracy(game_rating_losses(report.opponent_moves))
+    return {
+        "own": game_rating(own_accuracy, row["user_elo"], own, score),
+        "rival": game_rating(rival_accuracy, row["opponent_elo"], theirs, rival_score),
     }
 
 
@@ -151,8 +197,9 @@ def _book(game: chess.pgn.Game, user_turn: chess.Color) -> dict[str, Any] | None
 def _move_analysis(
     m: MoveAnalysis, previous: MoveAnalysis | None, elo: int | None
 ) -> dict[str, Any]:
-    """`elo`: the player's rating; None for the rival's moves, whose mistakes get no level."""
+    """`elo`: the rating of who moved, so a mistake is judged by their own level."""
     explanation = explain_analysis(m)
+    badge = analysis_badge(m, previous)
     return {
         "eval_before": _eval(m.eval_before),
         "eval_after": _eval(m.eval_after),
@@ -160,11 +207,12 @@ def _move_analysis(
         "best_move_uci": m.eval_before.best_move,
         "engine_line": best_line_san(m, LINE_PLIES),
         "win_loss": round(m.win_loss, 1),
+        "accuracy": round(move_accuracy(played_loss(m)), 1),
         "cp_loss": m.cp_loss,
         "classification": m.classification,
-        "badge": analysis_badge(m, previous),
+        "badge": badge,
         "explanation": explanation.to_dict() if explanation else None,
-        "level": mistake_level(m, explanation, elo),
+        "level": None if badge == "tricky" else mistake_level(m, explanation, elo),
         "phase": m.phase,
     }
 

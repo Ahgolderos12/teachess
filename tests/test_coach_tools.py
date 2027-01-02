@@ -48,7 +48,7 @@ def test_critical_moments_filters_by_level(toolbox: CoachToolbox) -> None:
     assert nf6["classification"] == "blunder"
     assert nf6["played_by"] == "user"
     assert nf6["engine_line"] == "3...g6"
-    # The opponent's inaccuracy (2.Qh5) is not one of the user's critical moments.
+    # The opponent's mistake (2.Qh5) is not one of the user's critical moments.
     assert len(call(toolbox, "get_critical_moments", min_level="inaccuracy")["moments"]) == 1
 
 
@@ -57,7 +57,7 @@ def test_get_move_covers_both_sides(toolbox: CoachToolbox) -> None:
     assert (qh5["move"], qh5["played_by"], qh5["classification"]) == (
         "2.Qh5",
         "opponent",
-        "inaccuracy",
+        "mistake",
     )
     assert "no existe" in error(toolbox, "get_move", {"move_number": 9, "color": "black"})
     assert "4.Qxf7#" in error(toolbox, "get_move", {"move_number": 9, "color": "black"})

@@ -18,3 +18,5 @@ data/*
 !data/.gitkeep
 *.sqlite
 *.db
+/build/
+web/dist-browser/

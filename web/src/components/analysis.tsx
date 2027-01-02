@@ -1,23 +1,35 @@
-import { Fragment, type MouseEvent } from "react";
+import { type CSSProperties, Fragment, type MouseEvent } from "react";
 
-import { BADGE_ORDER, BADGES, countBadges } from "../badges";
+import { BADGES } from "../badges";
 import { bookExitLabel, evalBarShare, formatPct } from "../format";
 import type { BookExit, Color, Evaluation, GameMove } from "../types";
+import { type Cursor, inGame, type Variation } from "../variations";
 import { MoveBadge } from "./MoveBadge";
+import { Moves } from "./Moves";
 
-/** Vertical bar: White's share is the bottom part when the board shows White at the bottom. */
-export function EvalBar({ evaluation, orientation }: { evaluation: Evaluation | null; orientation: Color }) {
+export const LAST_MOVE: CSSProperties = { backgroundColor: "rgba(255, 210, 0, 0.38)" };
+
+/** White's share is the part on White's side of the board: the bottom, or the left when it lies flat. */
+export function EvalBar({
+  evaluation,
+  orientation,
+  waiting = false,
+}: {
+  evaluation: Evaluation | null;
+  orientation: Color;
+  waiting?: boolean; // Stockfish is still looking at this position
+}) {
   if (!evaluation) return <div className="eval-bar eval-bar-empty" aria-hidden="true" />;
   const white = evalBarShare(evaluation.white_win_pct);
   const whiteAtBottom = orientation === "white";
   return (
     <div
-      className={`eval-bar ${whiteAtBottom ? "" : "eval-bar-flipped"}`}
+      className={`eval-bar ${whiteAtBottom ? "" : "eval-bar-flipped"} ${waiting ? "eval-bar-waiting" : ""}`}
       role="img"
       aria-label={`Evaluación ${evaluation.text}, blancas ${formatPct(evaluation.white_win_pct)}`}
       title={`${evaluation.text} · blancas ${formatPct(evaluation.white_win_pct)}`}
     >
-      <div className="eval-bar-white" style={{ height: `${white}%` }} />
+      <div className="eval-bar-white" style={{ "--share": `${white}%` } as CSSProperties} />
       <span className="eval-bar-text">{evaluation.text}</span>
     </div>
   );
@@ -29,13 +41,17 @@ export function WinChart({
   moves,
   user,
   current,
+  turning,
   onSelect,
+  live = false,
 }: {
   start: Evaluation | null;
   moves: GameMove[];
   user: Color;
   current: number;
-  onSelect: (ply: number, mistake: boolean) => void;
+  turning: { ply: number; label: string } | null; // the move the game turned on
+  onSelect?: (ply: number, mistake: boolean) => void;
+  live?: boolean; // it is being drawn: its place is kept while it is empty
 }) {
   const own = (e: Evaluation) => (user === "white" ? e.white_win_pct : 100 - e.white_win_pct);
   const plies = Math.max(1, moves.length);
@@ -44,29 +60,45 @@ export function WinChart({
   for (const move of moves) {
     if (move.analysis) points.push({ ply: move.ply, pct: own(move.analysis.eval_after) });
   }
-  if (points.length < 2) return null;
+  if (points.length < 2 && !live) return null;
   const x = (ply: number) => (ply / plies) * 1000;
   const y = (pct: number) => 200 - pct * 2;
-  const line = `M${points.map((p) => `${x(p.ply).toFixed(1)} ${y(p.pct).toFixed(1)}`).join("L")}`;
-  const end = x(points[points.length - 1]!.ply).toFixed(1);
+  const last = points[points.length - 1];
+  const line = points.length < 2 ? "" : `M${points.map((p) => `${x(p.ply).toFixed(1)} ${y(p.pct).toFixed(1)}`).join("L")}`;
+  const end = last ? x(last.ply).toFixed(1) : "0";
 
   const pickPly = (event: MouseEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    onSelect(Math.round(((event.clientX - rect.left) / rect.width) * plies), false);
+    onSelect?.(Math.round(((event.clientX - rect.left) / rect.width) * plies), false);
   };
 
   return (
     <>
+      {turning && (
+        <div className="win-chart-turning">
+          <button
+            type="button"
+            className={x(turning.ply) > 500 ? "win-chart-turning-left" : ""}
+            style={{ left: `${x(turning.ply) / 10}%` }}
+            onClick={() => onSelect?.(turning.ply, true)}
+          >
+            {turning.label}
+          </button>
+        </div>
+      )}
       <div className="win-chart">
         <svg
           viewBox="0 0 1000 200"
           preserveAspectRatio="none"
-          onClick={pickPly}
+          onClick={onSelect && pickPly}
           role="img"
           aria-label="Tu probabilidad de ganar jugada a jugada"
         >
-          <path className="win-chart-area" d={`${line}L${end} 200L0 200z`} />
+          <path className="win-chart-area" d={line && `${line}L${end} 200L0 200z`} />
           <path className="win-chart-mid" d="M0 100H1000" vectorEffect="non-scaling-stroke" />
+          {turning && (
+            <path className="win-chart-turn" d={`M${x(turning.ply)} 0V200`} vectorEffect="non-scaling-stroke" />
+          )}
           <path className="win-chart-line" d={line} vectorEffect="non-scaling-stroke" />
           <path className="win-chart-cursor" d={`M${x(current)} 0V200`} vectorEffect="non-scaling-stroke" />
         </svg>
@@ -82,32 +114,44 @@ export function WinChart({
                 top: `${y(own(m.analysis!.eval_after)) / 2}%`,
                 background: BADGES[m.analysis!.badge].color,
               }}
-              onClick={() => onSelect(m.ply, true)}
+              disabled={!onSelect}
+              onClick={() => onSelect?.(m.ply, true)}
               title={`${m.label}${m.san}: ${BADGES[m.analysis!.badge].label}`}
               aria-label={`Ir a ${m.label}${m.san}`}
             />
           ))}
+        {live && last && (
+          <span
+            className="win-chart-head"
+            style={{ left: `${x(last.ply) / 10}%`, top: `${y(last.pct) / 2}%` }}
+            aria-hidden="true"
+          />
+        )}
       </div>
       <div className="win-chart-caption muted small">
         <span>Inicio</span>
-        <span>Tu probabilidad de ganar. Toca un punto para ir a ese momento.</span>
+        <span>Tu probabilidad de ganar</span>
         <span>Final</span>
       </div>
     </>
   );
 }
 
-/** Moves in pairs ("12. Nf3 Nc6"), each with its badge, and where the game leaves the book. */
+/** Moves in pairs ("12. Nf3 Nc6"), each with its badge, where the game leaves the book, and the variations tried. */
 export function MoveList({
   moves,
   book,
-  current,
+  variations = [],
+  cursor,
   onSelect,
+  onRemove,
 }: {
   moves: GameMove[];
   book: BookExit | null;
-  current: number;
-  onSelect: (ply: number) => void;
+  variations?: Variation[];
+  cursor: Cursor;
+  onSelect?: (cursor: Cursor) => void;
+  onRemove?: (variation: number) => void;
 }) {
   const rows: { number: number; white?: GameMove; black?: GameMove }[] = [];
   for (const move of moves) {
@@ -119,24 +163,32 @@ export function MoveList({
     row[move.color] = move;
   }
 
-  const cell = (move: GameMove | undefined) => {
-    if (!move) return <span className="move-cell move-empty" />;
+  const button = (move: GameMove, target: Cursor, numbered: boolean) => {
+    const here = target.variation === cursor.variation && target.ply === cursor.ply && target.at === cursor.at;
     const cls = move.analysis?.classification ?? "ok";
     return (
       <button
+        key={target.at}
         type="button"
-        className={`move-cell move-${cls} ${move.by_user ? "move-user" : ""} ${
-          move.ply === current ? "move-current" : ""
-        }`}
-        onClick={() => onSelect(move.ply)}
-        aria-current={move.ply === current ? "step" : undefined}
-        data-ply={move.ply}
+        className={`move-cell move-${cls} ${move.by_user ? "move-user" : ""} ${here ? "move-current" : ""}`}
+        disabled={!onSelect}
+        onClick={() => onSelect?.(target)}
+        aria-current={here ? "step" : undefined}
       >
-        {move.analysis && <MoveBadge badge={move.analysis.badge} />}
-        {move.san}
+        {move.analysis ? <MoveBadge badge={move.analysis.badge} /> : move.pending && <span className="badge-wait" />}
+        <Moves text={numbered ? `${move.label} ${move.san}` : move.san} color={move.color} />
       </button>
     );
   };
+  const cell = (move: GameMove | undefined) =>
+    move ? button(move, inGame(move.ply), false) : <span className="move-cell move-empty" />;
+
+  /** Under the move they replace; those from the final position, under the last one. */
+  const branches = (row: (typeof rows)[number]) =>
+    variations.filter((v) => {
+      const at = Math.min(v.from + 1, moves.length);
+      return row.white?.ply === at || row.black?.ply === at;
+    });
 
   return (
     <ol className="move-list">
@@ -149,44 +201,32 @@ export function MoveList({
               {cell(row.white)}
               {cell(row.black)}
             </li>
-            {book && exit && <li className="book-exit">{bookExitLabel(book, exit)}</li>}
+            {branches(row).map((v) => (
+              <li key={v.id} className="variation" aria-label={`Variante desde la jugada ${v.moves[0]!.label}`}>
+                {v.moves.map((move, i) =>
+                  button(
+                    move,
+                    { ply: v.from, variation: v.id, at: i + 1 },
+                    i === 0 || move.color === "white",
+                  ),
+                )}
+                {onRemove && (
+                  <button
+                    type="button"
+                    className="variation-remove"
+                    onClick={() => onRemove(v.id)}
+                    aria-label="Quitar esta variante"
+                    title="Quitar esta variante"
+                  >
+                    ×
+                  </button>
+                )}
+              </li>
+            ))}
+            {book && exit && <li className="book-exit"><Moves text={bookExitLabel(book, exit)} /></li>}
           </Fragment>
         );
       })}
     </ol>
-  );
-}
-
-/** How many badges of each kind you and your opponent got, with what each one means. */
-export function BadgeSummary({ moves, user }: { moves: GameMove[]; user: Color }) {
-  const mine = countBadges(moves, user);
-  const theirs = countBadges(moves, user === "white" ? "black" : "white");
-  return (
-    <table className="badge-summary">
-      <thead>
-        <tr>
-          <th>
-            <span className="sr-only">Insignia</span>
-          </th>
-          <th>Tú</th>
-          <th>Rival</th>
-        </tr>
-      </thead>
-      <tbody>
-        {BADGE_ORDER.map((badge) => (
-          <tr key={badge}>
-            <td>
-              <MoveBadge badge={badge} size={22} />
-              <span>
-                <strong>{BADGES[badge].label}</strong>
-                <span className="muted small">{BADGES[badge].meaning}</span>
-              </span>
-            </td>
-            <td>{mine[badge]}</td>
-            <td>{theirs[badge]}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   );
 }

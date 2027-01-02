@@ -19,6 +19,10 @@ class JobError(Exception):
     """Expected failure: the message is shown to the user as is."""
 
 
+class JobInterrupted(BaseException):
+    """The job stops here and runs again from the start (browser.py): it has not ended."""
+
+
 @dataclass
 class Job:
     id: str
@@ -29,6 +33,7 @@ class Job:
     message: str = ""
     result: dict[str, Any] | None = None
     error: str | None = None
+    game_id: int | None = None  # the one game it brought, known before it is analysed
     created_at: float = field(default_factory=time.time)
 
     def snapshot(self) -> dict[str, Any]:
@@ -48,13 +53,18 @@ class Progress:
             self._job.total = total
             self._job.message = message
 
+    def found(self, game_id: int) -> None:
+        with self._lock:
+            self._job.game_id = game_id
+
 
 JobFunction = Callable[[Progress], dict[str, Any]]
 
 
 class JobManager:
     def __init__(self, executor: Executor | None = None):
-        self._executor = executor or ThreadPoolExecutor(max_workers=2, thread_name_prefix="job")
+        # Two for what the player asks for, one for the refinement and one for the old games.
+        self._executor = executor or ThreadPoolExecutor(max_workers=4, thread_name_prefix="job")
         self._jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
 
@@ -71,8 +81,8 @@ class JobManager:
             job = self._jobs.get(job_id)
             return job.snapshot() if job else None
 
-    def shutdown(self) -> None:
-        self._executor.shutdown(wait=False, cancel_futures=True)
+    def shutdown(self, wait: bool = False) -> None:
+        self._executor.shutdown(wait=wait, cancel_futures=True)
 
     def _run(self, job: Job, fn: JobFunction) -> None:
         with self._lock:

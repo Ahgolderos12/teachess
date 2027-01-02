@@ -2,10 +2,17 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
-import { BarList, LabelBars, LineChart, ResultBar, ResultLegend, StatTile } from "../components/charts";
-import { Alert, ErrorCountBadges, Loading, ResultBadge } from "../components/common";
+import { BADGES } from "../badges";
+import { BadgedBoard } from "../components/BadgedBoard";
+import { BarList } from "../components/charts";
+import { Alert, Loading } from "../components/common";
 import { CompareView } from "../components/CompareView";
 import { FilterBar } from "../components/FilterBar";
+import { Improving } from "../components/Improving";
+import { MoveBadge } from "../components/MoveBadge";
+import { Moves } from "../components/Moves";
+import { SortableTable } from "../components/SortableTable";
+import { WhenPanel } from "../components/WhenPanel";
 import {
   COMPARE_PRESETS,
   describeFilter,
@@ -16,24 +23,13 @@ import {
   type StatsFilter,
   writeFilter,
 } from "../filters";
-import {
-  CLASS_PLURALS,
-  COLOR_LABELS,
-  ERROR_CLASSES,
-  formatDate,
-  formatNumber,
-  formatTimeControl,
-  movingAverage,
-  openingName,
-  PHASE_LABELS,
-  PHASES,
-  TERMINATION_LABELS,
-  TIME_CLASS_LABELS,
-} from "../format";
+import { formatNumber, PHASE_LABELS, PHASES, TERMINATION_LABELS, TIME_CLASS_LABELS } from "../format";
 import { useAsync } from "../hooks";
+import { type Example, findingCost, findingExamples, examplePath, findingText } from "../progress";
+import { mainStats, sectionKey } from "../sections";
 import { useStatus } from "../status";
 import { useSyncFinished } from "../sync";
-import type { Diagnosis, Outcome, PlayerStats, Today } from "../types";
+import type { Finding, NotableBadge, Outcome, PlayerStats } from "../types";
 
 /** Called by a chart row to filter the page by it (clicking the active row clears it). */
 type OnFilter = (patch: Partial<StatsFilter>) => void;
@@ -43,12 +39,6 @@ interface SectionProps {
   filter: StatsFilter;
   onFilter: OnFilter;
 }
-
-const OUTCOME_HEADINGS: Record<Outcome, string> = {
-  win: "Victorias",
-  draw: "Tablas",
-  loss: "Derrotas",
-};
 
 export function StatsPage() {
   const { user } = useParams();
@@ -103,6 +93,9 @@ function groupLabel(filter: StatsFilter): string {
   return chips.length ? chips.map((c) => c.label).join(", ") : "todas las partidas";
 }
 
+const SPEEDS = ["rapid", "blitz", "bullet", "daily"];
+const ALL = "all"; // in the address: every game, chosen on purpose
+
 function StatsBody({ user }: { user: string }) {
   const [params, setParams] = useSearchParams();
   const filter = readFilter(params);
@@ -110,24 +103,39 @@ function StatsBody({ user }: { user: string }) {
   const comparing = params.get("compare") === "1";
   const query = filterQuery(filter);
   const queryB = filterQuery(filterB);
-  const stats = useAsync(() => api.stats(user, query), [user, query]);
+  // Without a choice, the time class most played: years of games of every speed say little.
+  const main = !query && !comparing && !params.has(ALL);
+  const stats = useAsync(
+    () => (main ? mainStats(user) : api.stats(user, query)),
+    [],
+    main ? sectionKey("progress", user) : `stats:${user}${query && `?${query}`}`,
+  );
   const statsB = useAsync(
     () => (comparing ? api.stats(user, queryB) : Promise.resolve(null)),
     [user, queryB, comparing],
   );
-  const diagnosis = useAsync(() => api.diagnosis(user), [user]);
-  const today = useAsync(() => api.today(user), [user]); // same window as the diagnosis
-  const [tools, setTools] = useState(() => comparing || (!isEmptyFilter(filter) && !isPreset(filter)));
+  const onlySpeed = !comparing && filterQuery({ ...filter, time_class: undefined }) === "";
+  const [tools, setTools] = useState(() => comparing || !onlySpeed);
   useSyncFinished(() => {
     stats.reload();
     statsB.reload();
-    diagnosis.reload();
-    today.reload();
   });
 
-  const setFilter = (next: StatsFilter, prefix = "") =>
-    setParams(writeFilter(params, next, prefix), { replace: false });
-  const onFilter: OnFilter = (patch) => setFilter(patchFilter(filter, patch));
+  if (stats.error) return <Alert kind="error">{stats.error}</Alert>;
+  if (!stats.data) return <Loading />;
+  const s = stats.data;
+  const options = s.options;
+  const shown: StatsFilter = main ? { time_class: s.filter.time_class as string | undefined } : filter;
+
+  const setFilter = (next: StatsFilter, prefix = "") => {
+    const address = writeFilter(params, next, prefix);
+    if (!prefix) {
+      if (isEmptyFilter(next)) address.set(ALL, "1");
+      else address.delete(ALL);
+    }
+    setParams(address);
+  };
+  const onFilter: OnFilter = (patch) => setFilter(patchFilter(shown, patch));
   const setCompare = (on: boolean, a?: StatsFilter, b?: StatsFilter) => {
     let next = new URLSearchParams(params);
     if (on) {
@@ -141,48 +149,36 @@ function StatsBody({ user }: { user: string }) {
     setParams(next);
   };
 
-  if (stats.error) return <Alert kind="error">{stats.error}</Alert>;
-  if (!stats.data) return <Loading />;
-  const s = stats.data;
-  const options = s.options;
-  const empty = s.summary.record.games === 0;
-
-  const everything = isEmptyFilter(filter) && !comparing;
-
   return (
     <div className="progress-page">
-      {everything && diagnosis.data?.findings.length ? (
-        <Hero diagnosis={diagnosis.data} focus={today.data?.focus} />
-      ) : (
-        <h1>{everything ? "Tu progreso" : comparing ? "Comparar dos grupos" : `Tu progreso: ${groupLabel(filter)}`}</h1>
-      )}
-      <div className="choices" role="group" aria-label="Qué partidas contar">
-        {PRESETS.filter(([, preset]) => !preset.time_class || options.time_classes.includes(preset.time_class)).map(
-          ([label, preset]) => (
+      <header className="progress-head">
+        <h1>{comparing ? "Comparar dos grupos" : onlySpeed ? "Progreso" : `Progreso: ${groupLabel(filter)}`}</h1>
+        <div className="choices" role="group" aria-label="Ritmo">
+          {SPEEDS.filter((speed) => options.time_classes.includes(speed)).map((speed) => (
             <button
-              key={label}
+              key={speed}
               type="button"
               className="choice"
-              aria-pressed={!comparing && filterQuery(preset) === query}
-              onClick={() => setParams(writeFilter(new URLSearchParams(), preset))}
+              aria-pressed={onlySpeed && shown.time_class === speed}
+              onClick={() => setParams(writeFilter(new URLSearchParams(), { time_class: speed }))}
             >
-              {label}
+              {TIME_CLASS_LABELS[speed]}
             </button>
-          ),
-        )}
-        <button
-          type="button"
-          className="choice choice-plain"
-          aria-expanded={tools}
-          onClick={() => {
-            if (tools && comparing) setCompare(false);
-            setTools(!tools);
-          }}
-        >
-          {tools ? "Ocultar filtros" : "Más filtros y comparar"}
-        </button>
-        {stats.loading && <span className="spinner spinner-small" aria-label="Actualizando" />}
-      </div>
+          ))}
+          <button
+            type="button"
+            className="choice choice-plain"
+            aria-expanded={tools}
+            onClick={() => {
+              if (tools && comparing) setCompare(false);
+              setTools(!tools);
+            }}
+          >
+            {tools ? "Ocultar filtros" : "Filtrar y comparar"}
+          </button>
+          {stats.loading && <span className="spinner spinner-small" aria-label="Actualizando" />}
+        </div>
+      </header>
       {tools && (
         <div>
           <div className="compare-toolbar">
@@ -203,7 +199,7 @@ function StatsBody({ user }: { user: string }) {
           </div>
           <div className={comparing ? "grid-2" : ""}>
             <FilterBar
-              filter={filter}
+              filter={shown}
               options={options}
               onChange={(next) => setFilter(next)}
               title={comparing ? "Grupo A" : undefined}
@@ -225,575 +221,164 @@ function StatsBody({ user }: { user: string }) {
         <CompareView a={s} b={statsB.data} labelA={groupLabel(filter)} labelB={groupLabel(filterB)} />
       )}
       {comparing && statsB.error && <Alert kind="error">{statsB.error}</Alert>}
-      {comparing && <h2 className="section-title">Detalle del grupo A</h2>}
-      {empty ? (
+      {s.summary.record.games === 0 ? (
         <Alert kind="info">Ninguna partida cumple estos filtros.</Alert>
       ) : (
+        !comparing && (
+          <>
+            {s.games_pending > 0 && (
+              <Alert kind="info">
+                {s.games_pending === 1 ? "1 partida sin analizar" : `${s.games_pending} partidas sin analizar`}: sus
+                errores aún no cuentan.
+              </Alert>
+            )}
+            {/* Filters such as the colour leave gaps between the months; a time class does not. */}
+            <Improving key={`${user}?${filterQuery(shown)}`} stats={s} compare={onlySpeed} />
+            <Findings diagnosis={s.diagnosis} />
+            <WhenPanel form={s.form} speed={shown.time_class} />
+            <More stats={s} filter={shown} onFilter={onFilter} />
+          </>
+        )
+      )}
+    </div>
+  );
+}
+
+/** The patterns found, from the most to the least costly. */
+function Findings({ diagnosis }: { diagnosis: PlayerStats["diagnosis"] }) {
+  const { findings, window } = diagnosis;
+  const examples = findingExamples(findings);
+  if (!findings.length) return null;
+  return (
+    <section>
+      <header className="progress-section-head">
+        <div>
+          <h2>Qué te conviene entrenar</h2>
+          <p>Lo que más puntos te ha costado en tus últimas {window.games} partidas.</p>
+        </div>
+        <Link to="/today" className="button button-gold">
+          Practicar tus errores
+        </Link>
+      </header>
+      <div className="findings">
+        {findings.map((finding, i) => (
+          <FindingCard key={finding.kind} finding={finding} example={examples[i] ?? null} diagnosis={diagnosis} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const ABOUT_OPENINGS = ["early_losses", "weak_openings"];
+
+function FindingCard({
+  finding,
+  example,
+  diagnosis,
+}: {
+  finding: Finding;
+  example: Example | null;
+  diagnosis: PlayerStats["diagnosis"];
+}) {
+  return (
+    <article className="finding">
+      <div className={example ? "finding-top" : undefined}>
+        {example && (
+          <Link to={examplePath(example)} aria-label={`Ver la jugada contra ${example.opponent}`}>
+            <BadgedBoard fen={example.fen} orientation={example.color} move={example.uci} badge={example.badge} />
+          </Link>
+        )}
+        <div>
+          <p className="finding-cost">{findingCost(finding)}</p>
+          <h3>{finding.title}</h3>
+        </div>
+      </div>
+      <p>{findingText(finding.summary)}</p>
+      {finding.kind === "weak_phase" && <PhaseBars phases={diagnosis.by_phase} />}
+      {example && (
+        <p className="muted small">
+          <Moves text={example.move} /> contra {example.opponent}: del {example.before} al {example.after}&nbsp;%
+        </p>
+      )}
+      {ABOUT_OPENINGS.includes(finding.kind) && <Link to="/openings">Ver tus aperturas</Link>}
+    </article>
+  );
+}
+
+function PhaseBars({ phases }: { phases: PlayerStats["diagnosis"]["by_phase"] }) {
+  const rates = PHASES.map((phase) => phases[phase].serious_per_100 ?? 0);
+  const top = Math.max(...rates);
+  return (
+    <div className="phase-rates">
+      <span className="muted small">Errores graves cada 100 jugadas</span>
+      {PHASES.map((phase, i) => (
+        <div key={phase}>
+          <span>{PHASE_LABELS[phase]}</span>
+          <span className="rate-track">
+            <span
+              className={rates[i] === top ? "rate-worst" : undefined}
+              style={{ width: `${top ? (100 * rates[i]!) / top : 0}%` }}
+            />
+          </span>
+          <strong>{formatNumber(phases[phase].serious_per_100)}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** What is nice to know but does not say what to train: closed until asked for. */
+function More({ stats, filter, onFilter }: SectionProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="progress-more">
+      <button
+        type="button"
+        className="button button-secondary"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? "Ver menos" : "Ver más: cómo terminan e insignias"}
+      </button>
+      {open && (
         <>
-          {s.games_pending > 0 && (
-            <Alert kind="info">
-              {s.games_pending} partida(s) sin analizar: cuentan en resultados y aperturas, pero
-              no en errores, tiempo ni conversión.
-            </Alert>
-          )}
-          <Figures stats={s} />
-          <Evolution stats={s} />
-          <Highlights stats={s} onFilter={onFilter} />
-          <details className="all-data">
-            <summary>Ver todos los datos</summary>
-            <Summary stats={s} />
-            <Results stats={s} filter={filter} onFilter={onFilter} />
-            <Errors stats={s} />
-            <Time stats={s} />
-            <Openings stats={s} filter={filter} onFilter={onFilter} />
-            <Monthly stats={s} filter={filter} onFilter={onFilter} />
-            <GamesList stats={s} />
-            <WorstGames stats={s} />
-          </details>
+          <Terminations form={stats.form} />
+          <MonthlyBadges stats={stats} filter={filter} onFilter={onFilter} />
         </>
       )}
-    </div>
-  );
-}
-
-const PRESETS: [label: string, filter: StatsFilter][] = [
-  ["Todas", {}],
-  ["Últimas 20", { last: 20 }],
-  ["Rápidas", { time_class: "rapid" }],
-  ["Blitz", { time_class: "blitz" }],
-];
-
-function isPreset(filter: StatsFilter): boolean {
-  return PRESETS.some(([, preset]) => filterQuery(preset) === filterQuery(filter));
-}
-
-/** The pattern that costs the player most, next to their errors in each phase. */
-function Hero({ diagnosis, focus }: { diagnosis: Diagnosis; focus?: Today["focus"] }) {
-  const finding = diagnosis.findings[0]!;
-  return (
-    <section className="hero">
-      <div>
-        <h1>{finding.title}</h1>
-        <p>{finding.summary}</p>
-        <div className="exercise-actions">
-          <Link to="/" className="button">
-            Entrenar mis errores
-          </Link>
-        </div>
-      </div>
-      {focus && (
-        <div className="hero-panel">
-          <p>Errores serios cada 100 jugadas, últimas {focus.games} partidas</p>
-          <LabelBars
-            rows={PHASES.map((phase) => ({
-              key: PHASE_LABELS[phase],
-              value: focus.by_phase[phase].serious_per_100,
-              hot: phase === focus.phase,
-            }))}
-          />
-        </div>
-      )}
     </section>
   );
 }
 
-function Figures({ stats }: { stats: PlayerStats }) {
-  const { record, ratings } = stats.summary;
-  const { conversion } = stats;
-  const pct = (value: number | null) => (value === null ? "—" : `${formatNumber(value, 0)} %`);
-  const rating = ratings[0];
-  const figures: [value: string, label: string][] = [
-    [pct(record.score_pct), `de los puntos en ${record.games} ${record.games === 1 ? "partida" : "partidas"}`],
-  ];
-  if (rating) {
-    const name = (TIME_CLASS_LABELS[rating.time_class] ?? rating.time_class).toLowerCase();
-    figures.push([String(rating.latest), `ELO en ${name}, máximo ${rating.peak}`]);
-  }
-  figures.push([pct(conversion.conversion_pct), "de partidas ganadoras que ganas"]);
-  figures.push([pct(conversion.save_pct), "de partidas perdidas que salvas"]);
+const OUTCOME_HEADINGS: Record<Outcome, [one: string, many: string]> = {
+  win: ["victoria", "victorias"],
+  draw: ["tablas", "tablas"],
+  loss: ["derrota", "derrotas"],
+};
+
+function Terminations({ form }: { form: PlayerStats["form"] }) {
   return (
-    <div className="figures">
-      {figures.map(([value, label]) => (
-        <div key={label}>
-          <div className="figure-value">{value}</div>
-          <div className="muted">{label}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-const MIN_GAMES = 5; // fewer games say nothing about a habit
-const MIN_MOVES = 50;
-const TOP_OPENINGS = 5;
-
-/** Marks the lowest (or highest) row in red, only among rows with enough data. */
-function markWorst<T extends { key: string; value: number | null; enough: boolean }>(
-  rows: T[],
-  worst: "low" | "high",
-): (T & { hot: boolean })[] {
-  const values = rows.filter((r) => r.enough && r.value !== null).map((r) => r.value!);
-  const target = worst === "low" ? Math.min(...values) : Math.max(...values);
-  const differs = new Set(values).size > 1;
-  return rows.map((r) => ({ ...r, hot: differs && r.enough && r.value === target }));
-}
-
-function Highlights({ stats, onFilter }: { stats: PlayerStats; onFilter: OnFilter }) {
-  const pct = (value: number) => `${formatNumber(value)} %`;
-  const hours = stats.results.by_time_of_day
-    .filter((r) => r.games > 0)
-    .map((r) => ({
-      key: r.key,
-      value: r.score_pct,
-      enough: r.games >= MIN_GAMES,
-      onSelect: () => onFilter({ day_block: r.value }),
-    }));
-  const thinking = stats.time.think_time
-    .filter((r) => r.moves > 0)
-    .map((r) => ({ key: r.key, value: r.serious_pct, enough: r.moves >= MIN_MOVES }));
-  const openings = [...stats.openings]
-    .sort((a, b) => b.games - a.games)
-    .slice(0, TOP_OPENINGS)
-    .map((o) => ({
-      key: `${openingName(o.opening)}, ${COLOR_LABELS[o.color].toLowerCase()}`,
-      value: o.score_pct,
-      enough: o.games >= MIN_GAMES,
-      onSelect: () => onFilter({ opening: o.opening, color: o.color }),
-    }));
-  return (
-    <div className="columns-3">
-      <section className="ruled">
-        <h2>Según la hora</h2>
-        <p className="muted">Puntos que consigues</p>
-        <LabelBars rows={markWorst(hours, "low")} format={pct} max={100} />
-      </section>
-      {thinking.length > 0 && (
-        <section className="ruled">
-          <h2>Según lo que piensas</h2>
-          <p className="muted">Jugadas con error serio</p>
-          <LabelBars rows={markWorst(thinking, "high")} format={pct} />
-        </section>
-      )}
-      <section className="ruled">
-        <h2>Tus aperturas más jugadas</h2>
-        <p className="muted">Puntos que consigues</p>
-        <LabelBars rows={markWorst(openings, "low")} format={pct} max={100} />
-      </section>
-    </div>
-  );
-}
-
-function Summary({ stats }: { stats: PlayerStats }) {
-  const { summary } = stats;
-  const r = summary.record;
-  const streak = summary.streaks.current;
-  return (
-    <div className="stats">
-      <StatTile value={String(r.games)} label="partidas" />
-      <StatTile
-        value={`${r.score_pct ?? "—"} %`}
-        label={`de puntos · ${r.wins} V, ${r.draws} T, ${r.losses} D`}
-      />
-      <StatTile
-        value={formatNumber(summary.accuracy)}
-        label="precisión media"
-        hint="Media de la precisión por jugada en las partidas analizadas, con una escala ajustada a la de Chess.com"
-      />
-      <StatTile
-        value={formatNumber(summary.acpl, 0)}
-        label="ACPL (pérdida media)"
-        hint="Pérdida media por jugada en centipeones"
-      />
-      {summary.ratings.slice(0, 2).map((rating) => (
-        <StatTile
-          key={rating.time_class}
-          value={String(rating.latest)}
-          label={`ELO ${(TIME_CLASS_LABELS[rating.time_class] ?? rating.time_class).toLowerCase()} · ${rating.change >= 0 ? "+" : ""}${rating.change} · máx. ${rating.peak}`}
-          tone={rating.change > 0 ? "good" : rating.change < 0 ? "bad" : undefined}
-        />
-      ))}
-      {streak && (
-        <StatTile
-          value={String(streak.games)}
-          label={`${streak.outcome === "win" ? "victorias" : streak.outcome === "loss" ? "derrotas" : "tablas"} seguidas (racha actual) · récord ${summary.streaks.longest_win} V`}
-        />
-      )}
-    </div>
-  );
-}
-
-function Evolution({ stats }: { stats: PlayerStats }) {
-  const classes = stats.summary.ratings.map((r) => r.time_class);
-  const [timeClass, setTimeClass] = useState(classes[0]);
-  const rated = stats.timeline.filter((p) => p.time_class === timeClass && p.rating !== null);
-  const analysed = stats.timeline.filter((p) => p.accuracy !== null);
-  const accuracy = analysed.map((p) => p.accuracy);
-  return (
-    <div className="columns-2">
-      <section className="ruled">
-        <div className="card-header">
-          <h2>Evolución del ELO</h2>
-          {classes.length > 1 && (
-            <div className="tabs" role="tablist">
-              {classes.map((tc) => (
-                <button
-                  key={tc}
-                  type="button"
-                  role="tab"
-                  aria-selected={tc === timeClass}
-                  className={`tab ${tc === timeClass ? "tab-active" : ""}`}
-                  onClick={() => setTimeClass(tc)}
-                >
-                  {TIME_CLASS_LABELS[tc] ?? tc}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <LineChart
-          ariaLabel="ELO por partida"
-          format={(v) => formatNumber(v, 0)}
-          points={rated.map((p) => ({
-            label: formatDate(p.played_at),
-            value: p.rating,
-            detail: formatTimeControl(p.time_control),
-          }))}
-        />
-      </section>
-      <section className="ruled">
-        <h2>Precisión por partida</h2>
-        <LineChart
-          ariaLabel="Precisión por partida, con media móvil de 10 partidas"
-          points={analysed.map((p) => ({
-            label: formatDate(p.played_at),
-            value: p.accuracy,
-            detail: `${p.blunders ?? 0} errores graves`,
-          }))}
-          smooth={movingAverage(accuracy, 10)}
-        />
-        <p className="muted small">Línea fina: cada partida. Línea gruesa: media de las 10 últimas.</p>
-      </section>
-    </div>
-  );
-}
-
-/** Toggle: clicking the active value clears it. */
-function toggle<K extends keyof StatsFilter>(filter: StatsFilter, key: K, value: StatsFilter[K]) {
-  return { [key]: filter[key] === value ? undefined : value } as Partial<StatsFilter>;
-}
-
-function Results({ stats, filter, onFilter }: SectionProps) {
-  const { results, terminations, duration, conversion } = stats;
-  return (
-    <>
-      <div className="grid-2">
-        <section className="card">
-          <h2>Resultados</h2>
-          <h3>Por color</h3>
-          {(["white", "black"] as const).map((color) => (
-            <ResultBar
-              key={color}
-              label={COLOR_LABELS[color]}
-              record={results.by_color[color]}
-              active={filter.color === color}
-              onSelect={() => onFilter(toggle(filter, "color", color))}
-            />
-          ))}
-          <h3>Por ritmo</h3>
-          {results.by_time_class.map((row) => (
-            <ResultBar
-              key={row.key}
-              label={TIME_CLASS_LABELS[row.key] ?? row.key}
-              record={row}
-              active={filter.time_class === row.key}
-              onSelect={() => onFilter(toggle(filter, "time_class", row.key))}
-            />
-          ))}
-          <h3>Por control de tiempo</h3>
-          {results.by_time_control.map((row) => (
-            <ResultBar
-              key={row.key}
-              label={formatTimeControl(row.key)}
-              record={row}
-              active={filter.time_control === row.key}
-              onSelect={() => onFilter(toggle(filter, "time_control", row.key))}
-            />
-          ))}
-          <ResultLegend />
-        </section>
-        <section className="card">
-          <h2>Cuándo y contra quién</h2>
-          <h3>Según el ELO del rival (antes de la partida)</h3>
-          {results.by_rating_diff.map((row) => {
-            const min = row.min_gap ?? undefined;
-            const max = row.max_gap ?? undefined;
-            const active = filter.min_gap === min && filter.max_gap === max && !isEmptyFilter({ min_gap: min, max_gap: max });
-            return (
-              <ResultBar
-                key={row.key}
-                label={row.key}
-                record={row}
-                active={active}
-                onSelect={() =>
-                  onFilter(active ? { min_gap: undefined, max_gap: undefined } : { min_gap: min, max_gap: max })
-                }
+    <section>
+      <h2 className="progress-title">Cómo terminan tus últimas {form.games} partidas</h2>
+      <div className="terminations">
+        {(["win", "loss", "draw"] as const).map((outcome) => {
+          const rows = Object.entries(form.terminations[outcome]);
+          const total = rows.reduce((sum, [, games]) => sum + games, 0);
+          if (!total) return null;
+          return (
+            <div key={outcome}>
+              <h3>
+                {total} {OUTCOME_HEADINGS[outcome][total === 1 ? 0 : 1]}
+              </h3>
+              <BarList
+                className={`seg-${outcome}`}
+                format={(v) => formatNumber(v, 0)}
+                rows={rows.map(([key, value]) => ({ key: TERMINATION_LABELS[key] ?? key, value }))}
               />
-            );
-          })}
-          <p className="muted small">
-            ELO de ambos antes de la partida (Chess.com guarda el de después; se estima).
-          </p>
-          <h3>Por momento del día</h3>
-          {results.by_time_of_day.map((row) => (
-            <ResultBar
-              key={row.key}
-              label={row.key}
-              record={row}
-              active={filter.day_block === row.value}
-              onSelect={() => onFilter(toggle(filter, "day_block", row.value))}
-            />
-          ))}
-          <h3>Por día de la semana</h3>
-          {results.by_weekday.map((row) => (
-            <ResultBar
-              key={row.key}
-              label={row.key}
-              record={row}
-              active={filter.weekday === row.value}
-              onSelect={() => onFilter(toggle(filter, "weekday", row.value))}
-            />
-          ))}
-        </section>
+            </div>
+          );
+        })}
       </div>
-      <div className="grid-2">
-        <section className="card">
-          <h2>Cómo terminan tus partidas</h2>
-          {(["win", "loss", "draw"] as const).map((outcome) => {
-            const rows = Object.entries(terminations[outcome]);
-            if (!rows.length) return null;
-            return (
-              <div key={outcome}>
-                <h3>
-                  {OUTCOME_HEADINGS[outcome]}
-                  <span className="muted small">
-                    {" "}
-                    · {formatNumber(duration[outcome], 0)} jugadas de media
-                  </span>
-                </h3>
-                <BarList
-                  className={`seg-${outcome}`}
-                  format={(v) => formatNumber(v, 0)}
-                  rows={rows.map(([key, value]) => ({
-                    key: TERMINATION_LABELS[key] ?? key,
-                    value,
-                    active: filter.termination === key && filter.outcome === outcome,
-                    onSelect: () =>
-                      onFilter(
-                        filter.termination === key && filter.outcome === outcome
-                          ? { termination: undefined, outcome: undefined }
-                          : { termination: key, outcome },
-                      ),
-                  }))}
-                />
-              </div>
-            );
-          })}
-        </section>
-        <section className="card">
-          <h2>Ventajas y desventajas</h2>
-          <div className="stats stats-inline">
-            <StatTile
-              value={`${formatNumber(conversion.conversion_pct, 0)} %`}
-              label={`de partidas ganadoras convertidas (${conversion.converted} de ${conversion.winning_games})`}
-              hint="Partidas en las que llegaste a ≥ 80 % de probabilidad de ganar durante dos jugadas seguidas"
-            />
-            <StatTile
-              value={`${formatNumber(conversion.save_pct, 0)} %`}
-              label={`de partidas perdidas salvadas (${conversion.saved} de ${conversion.losing_games})`}
-              hint="Partidas en las que caíste a ≤ 20 % de probabilidad de ganar y no perdiste"
-            />
-          </div>
-          <h3>¿Cuándo se decide la partida?</h3>
-          <p className="muted small">
-            Jugada del error decisivo (tras él ya no se recupera) en {stats.decisive_errors.with_decisive_error}{" "}
-            de las {stats.decisive_errors.not_won} partidas no ganadas; de media en la jugada{" "}
-            {formatNumber(stats.decisive_errors.avg_move_number, 0)}, pensando{" "}
-            {formatNumber(stats.decisive_errors.avg_seconds_spent)} s.
-          </p>
-          <BarList
-            className="seg-loss"
-            format={(v) => formatNumber(v, 0)}
-            rows={stats.decisive_errors.by_move_number.map((row) => ({
-              key: `jugadas ${row.key}`,
-              value: row.games,
-            }))}
-          />
-        </section>
-      </div>
-    </>
-  );
-}
-
-function Errors({ stats }: { stats: PlayerStats }) {
-  const { errors } = stats;
-  if (!errors.moves) return null;
-  return (
-    <section className="card">
-      <h2>Errores</h2>
-      <div className="stats stats-inline">
-        {ERROR_CLASSES.map((cls) => (
-          <div key={cls} className={`stat card stat-${cls}`}>
-            <span className="stat-value">{errors.counts[cls]}</span>
-            <span className="stat-label">
-              {CLASS_PLURALS[cls].toLowerCase()} · {formatNumber(errors.per_game[cls], 2)} por
-              partida
-            </span>
-          </div>
-        ))}
-        <StatTile
-          value={String(errors.games_without_serious_errors)}
-          label="partidas sin errores ni errores graves"
-        />
-      </div>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Fase</th>
-              <th>Jugadas</th>
-              <th title="Errores y errores graves cada 100 jugadas">Errores serios / 100</th>
-              <th title="Caída media de probabilidad de victoria por jugada">Pérdida media</th>
-              <th>Errores</th>
-            </tr>
-          </thead>
-          <tbody>
-            {PHASES.map((phase) => {
-              const row = errors.by_phase[phase];
-              return (
-                <tr key={phase}>
-                  <td>{PHASE_LABELS[phase]}</td>
-                  <td>{row.moves}</td>
-                  <td>{formatNumber(row.serious_per_100)}</td>
-                  <td>{row.avg_win_loss_pct === null ? "—" : `${formatNumber(row.avg_win_loss_pct)} %`}</td>
-                  <td>{row.counts && <ErrorCountBadges counts={row.counts} />}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
-function Time({ stats }: { stats: PlayerStats }) {
-  const { time } = stats;
-  if (!time.think_time.some((b) => b.moves)) return null;
-  return (
-    <section className="card">
-      <h2>Gestión del tiempo</h2>
-      <div className="stats stats-inline">
-        {PHASES.map((phase) => (
-          <StatTile
-            key={phase}
-            value={`${formatNumber(time.avg_seconds_by_phase[phase])} s`}
-            label={`por jugada en ${PHASE_LABELS[phase].toLowerCase()}`}
-          />
-        ))}
-        <StatTile
-          value={`${formatNumber(time.low_clock_moves_pct)} %`}
-          label="de jugadas con menos del 10 % del tiempo"
-        />
-        <StatTile
-          value={String(time.losses_on_time)}
-          label={`derrotas por tiempo (${time.wins_on_time} victorias)`}
-        />
-        <StatTile
-          value={`${formatNumber(time.avg_clock_left_pct_end_of_losses, 0)} %`}
-          label="del tiempo te queda de media al perder"
-        />
-      </div>
-      <div className="grid-2">
-        <div>
-          <h3>Errores serios según lo que piensas cada jugada</h3>
-          <BarList
-            className="seg-mistake"
-            format={(v) => `${formatNumber(v)} %`}
-            rows={time.think_time.map((b) => ({
-              key: b.key,
-              value: b.serious_pct,
-              note: `${b.moves} jugadas`,
-            }))}
-          />
-        </div>
-        <div>
-          <h3>Errores serios cada 100 jugadas según el reloj</h3>
-          <BarList
-            className="seg-mistake"
-            rows={[
-              { key: "menos del 10 %", value: time.serious_per_100_low_clock },
-              { key: "resto", value: time.serious_per_100_otherwise },
-            ]}
-          />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Openings({ stats, filter, onFilter }: SectionProps) {
-  if (!stats.openings.length) return null;
-  return (
-    <section className="card">
-      <h2>Aperturas</h2>
-      <p className="muted small">Pulsa una apertura para ver todas tus estadísticas con ella.</p>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Apertura</th>
-              <th>Color</th>
-              <th>Resultados</th>
-              <th>Precisión</th>
-              <th title="Partidas perdidas o empatadas por un error antes de la jugada 16">
-                Decididas pronto
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats.openings.map((o) => (
-              <tr key={`${o.opening}-${o.color}`}>
-                <td>
-                  <button
-                    type="button"
-                    className={`link-button ${filter.opening === o.opening && filter.color === o.color ? "selected-text" : ""}`}
-                    title="Filtrar por esta apertura y color"
-                    onClick={() =>
-                      onFilter(
-                        filter.opening === o.opening && filter.color === o.color
-                          ? { opening: undefined, color: undefined }
-                          : { opening: o.opening, color: o.color },
-                      )
-                    }
-                  >
-                    {o.opening}
-                  </button>{" "}
-                  <Link to={`/games/${o.last_game_id}`} className="muted small" title="Última partida con esta apertura">
-                    última ↗
-                  </Link>
-                </td>
-                <td>{COLOR_LABELS[o.color]}</td>
-                <td className="cell-bar">
-                  <ResultBar label="" record={o} />
-                </td>
-                <td>{formatNumber(o.accuracy)}</td>
-                <td>{o.decided_early || ""}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ResultLegend />
     </section>
   );
 }
@@ -804,144 +389,80 @@ function monthEnd(month: string): string {
   return `${month}-${String(last).padStart(2, "0")}`;
 }
 
-function Monthly({ stats, filter, onFilter }: SectionProps) {
-  if (stats.monthly.length < 2) return null;
-  return (
-    <section className="card">
-      <h2>Mes a mes</h2>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Mes</th>
-              <th>Resultados</th>
-              <th>Precisión</th>
-              <th>ACPL</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...stats.monthly].reverse().map((m) => (
-              <tr
-                key={m.month}
-                className={`clickable ${filter.since === `${m.month}-01` && filter.until === monthEnd(m.month) ? "row-selected" : ""}`}
-                title="Filtrar por este mes"
-                onClick={() =>
-                  onFilter(
-                    filter.since === `${m.month}-01` && filter.until === monthEnd(m.month)
-                      ? { since: undefined, until: undefined }
-                      : { since: `${m.month}-01`, until: monthEnd(m.month) },
-                  )
-                }
-              >
-                <td>{new Date(`${m.month}-01T00:00:00`).toLocaleDateString("es-ES", { month: "long", year: "numeric" })}</td>
-                <td className="cell-bar">
-                  <ResultBar label="" record={m} />
-                </td>
-                <td>{formatNumber(m.accuracy)}</td>
-                <td>{formatNumber(m.acpl, 0)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
+const monthName = (month: string) =>
+  new Date(`${month}-01T00:00:00`).toLocaleDateString("es-ES", { month: "long", year: "numeric" });
+
+/** A row that filters the page by its month; clicking it again clears the filter. */
+function monthRow(month: string, filter: StatsFilter, onFilter: OnFilter) {
+  const range = { since: `${month}-01`, until: monthEnd(month) };
+  const chosen = filter.since === range.since && filter.until === range.until;
+  return {
+    className: `clickable ${chosen ? "row-selected" : ""}`,
+    title: "Filtrar por este mes",
+    onClick: () => onFilter(chosen ? { since: undefined, until: undefined } : range),
+  };
 }
 
-const GAMES_PAGE = 25;
+const MONTHLY_BADGES: NotableBadge[] = ["brilliant", "great", "miss", "mistake", "blunder"];
+const RECENT_MONTHS = 6;
+const perGame = (average: number) => formatNumber(average, average < 0.1 ? 2 : 1); // one in 30 games is not 0
 
-function GamesList({ stats }: { stats: PlayerStats }) {
+/** How many notable moves the player made each month. Months differ in games, so the average goes below. */
+function MonthlyBadges({ stats, filter, onFilter }: SectionProps) {
   const [all, setAll] = useState(false);
-  const games = [...stats.timeline].reverse();
-  const shown = all ? games : games.slice(0, GAMES_PAGE);
+  const months = stats.monthly.filter((m) => m.badge_games > 0).reverse();
+  if (!months.length) return null;
   return (
-    <section className="card">
-      <div className="card-header">
-        <h2>Partidas ({games.length})</h2>
+    <section>
+      <h2 className="progress-title">Tus insignias de cada mes</h2>
+      <ul className="badge-legend muted">
+        {MONTHLY_BADGES.map((badge) => (
+          <li key={badge} title={BADGES[badge].meaning}>
+            <MoveBadge badge={badge} /> {BADGES[badge].label}
+          </li>
+        ))}
+      </ul>
+      <div className="monthly-badges">
+        <SortableTable
+          rows={all ? months : months.slice(0, RECENT_MONTHS)}
+          rowKey={(m) => m.month}
+          rowProps={(m) => monthRow(m.month, filter, onFilter)}
+          columns={[
+            {
+              label: "Mes",
+              value: (m) => m.month,
+              cell: (m) => (
+                <>
+                  {monthName(m.month)}
+                  <small>
+                    {m.badge_games} {m.badge_games === 1 ? "partida" : "partidas"}
+                  </small>
+                </>
+              ),
+            },
+            ...MONTHLY_BADGES.map((badge) => ({
+              label: BADGES[badge].label,
+              icon: <MoveBadge badge={badge} size={22} />,
+              title: `${BADGES[badge].label}: se ordena por la media por partida`,
+              value: (m: PlayerStats["monthly"][number]) => m.badges[badge] / m.badge_games,
+              cell: (m: PlayerStats["monthly"][number]) => (
+                <>
+                  <strong>{m.badges[badge]}</strong>
+                  <small>{perGame(m.badges[badge] / m.badge_games)}</small>
+                </>
+              ),
+            })),
+          ]}
+        />
       </div>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Rival</th>
-              <th>Color</th>
-              <th>Apertura</th>
-              <th>Ritmo</th>
-              <th>Resultado</th>
-              <th title="ELO del rival menos el tuyo, antes de la partida">Δ ELO</th>
-              <th>Precisión</th>
-              <th title="Errores graves">??</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((g) => (
-              <tr key={g.game_id}>
-                <td>{formatDate(g.played_at)}</td>
-                <td>
-                  <Link to={`/games/${g.game_id}`}>{g.opponent}</Link>
-                </td>
-                <td>{COLOR_LABELS[g.user_color]}</td>
-                <td className="opening">{g.opening ?? "—"}</td>
-                <td>{formatTimeControl(g.time_control)}</td>
-                <td>
-                  <ResultBadge result={g.outcome} />{" "}
-                  <span className="muted small">{TERMINATION_LABELS[g.termination] ?? ""}</span>
-                </td>
-                <td>{g.rating_gap === null ? "—" : `${g.rating_gap > 0 ? "+" : ""}${g.rating_gap}`}</td>
-                <td>{formatNumber(g.accuracy)}</td>
-                <td>{g.blunders ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {games.length > GAMES_PAGE && (
-        <button type="button" className="link-button" onClick={() => setAll(!all)}>
-          {all ? "Ver menos" : `Ver las ${games.length}`}
+      <p className="muted small">
+        Arriba, cuántas hiciste en tus partidas analizadas; debajo, la media por partida.
+      </p>
+      {months.length > RECENT_MONTHS && (
+        <button type="button" className="button button-small button-secondary" onClick={() => setAll(!all)}>
+          {all ? "Ver solo los últimos meses" : `Ver los ${months.length} meses`}
         </button>
       )}
-    </section>
-  );
-}
-
-function WorstGames({ stats }: { stats: PlayerStats }) {
-  if (!stats.worst_games.length) return null;
-  return (
-    <section className="card">
-      <h2>Partidas con más errores</h2>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Rival</th>
-              <th>Apertura</th>
-              <th>Resultado</th>
-              <th>Errores</th>
-              <th>Precisión</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats.worst_games.map((g) => (
-              <tr key={g.game_id}>
-                <td>{formatDate(g.played_at)}</td>
-                <td>
-                  <Link to={`/games/${g.game_id}`}>{g.opponent}</Link>
-                </td>
-                <td className="opening">{g.opening ?? "—"}</td>
-                <td>
-                  <ResultBadge result={g.outcome} />
-                </td>
-                <td>
-                  <ErrorCountBadges counts={g.counts} />
-                </td>
-                <td>{formatNumber(g.accuracy)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </section>
   );
 }

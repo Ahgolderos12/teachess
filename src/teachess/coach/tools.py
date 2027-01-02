@@ -6,16 +6,27 @@ model as an error result so it can correct itself.
 """
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 import chess
 
 from teachess.engine.badges import move_badge
+from teachess.engine.created import tactics_to_draw
 from teachess.engine.explain import explain_analysis, explain_move
+from teachess.engine.lines import VALUES, piece_name
 from teachess.engine.models import Classification, Engine, MoveAnalysis
-from teachess.engine.scoring import classify, cp_loss, win_loss, win_percent
+from teachess.engine.position import position_problems
+from teachess.engine.scoring import (
+    ACCEPTABLE_WIN,
+    accuracy_loss,
+    classify,
+    cp_loss,
+    move_accuracy,
+    win_loss,
+    win_percent,
+)
 from teachess.report.builder import (
     GameReport,
     best_line_san,
@@ -27,6 +38,7 @@ from teachess.report.builder import (
 )
 
 MAX_LINE_PLIES = 5  # explanations use short lines, not long engine variations
+MAX_FACT_PLIES = 16  # further only to finish an exchange
 
 LEVELS: tuple[Classification, ...] = ("inaccuracy", "mistake", "blunder")
 _LEVEL_RANK: dict[str, int] = {level: rank for rank, level in enumerate(LEVELS)}
@@ -207,7 +219,13 @@ class GameTools:
             last = self._moves[-1] if self._moves else None
             limit = move_label(last) + last.san if last else "ninguna"
             raise ToolInputError(f"Esa jugada no existe en la partida (última: {limit}).")
-        return self._describe(found)
+        board = chess.Board(found.fen_before)
+        return {
+            **self._describe(found),
+            **move_facts(board, chess.Move.from_uci(found.uci)),
+            "played_line_facts": line_facts(board, (found.uci, *found.eval_after.pv)),
+            "best_line_facts": line_facts(board, found.eval_before.pv),
+        }
 
     def _describe(self, m: MoveAnalysis) -> dict[str, Any]:
         user_turn = chess.WHITE if self._report.stored.game.user_color == "white" else chess.BLACK
@@ -251,6 +269,8 @@ class EngineTools:
             "white_win_pct": round(win_percent(evaluation), 1),
             "best_move": board.san(best) if best and board.is_legal(best) else None,
             "engine_line": line_san(board.fen(), evaluation.pv, MAX_LINE_PLIES),
+            "line_facts": line_facts(board, evaluation.pv),
+            **position_facts(board),
             "depth": evaluation.depth,
         }
 
@@ -271,6 +291,9 @@ class EngineTools:
         after = self._engine.analyse(board, self._depth)
         drop = 0.0 if played_best else win_loss(before, after, mover_color)
         explanation = explain_move(board_before, move, before, after, drop)
+        created = (
+            tactics_to_draw(board_before, move, good=classify(drop) == "ok") if marks else None
+        )
         return {
             "move": san,
             "best_move": best_san,
@@ -280,10 +303,25 @@ class EngineTools:
             "win_loss_pct": round(drop, 1),
             "cp_loss": 0 if played_best else cp_loss(before, after, mover_color),
             "classification": classify(drop),
+            "acceptable": drop < ACCEPTABLE_WIN,
             "badge": move_badge(board_before, move, before, after, drop),
             "explanation": explanation.to_dict(marks=marks) if explanation else None,
+            **(
+                {
+                    "created": created.to_dict() if created else None,
+                    "accuracy": round(move_accuracy(accuracy_loss(before, drop, mover_color)), 1),
+                    "white_win_pct_before": round(win_percent(before), 1),
+                    "white_win_pct_after": round(win_percent(after), 1),
+                    "best_move_uci": before.best_move if best_san else None,
+                }
+                if marks
+                else {}
+            ),
             "fen_after": board.fen(),
             "best_reply_line": line_san(board.fen(), after.pv, MAX_LINE_PLIES),
+            "material_before": material(board_before),
+            **move_facts(board_before, move),
+            "line_facts": line_facts(board_before, (move.uci(), *after.pv)),
             "depth": after.depth,
         }
 
@@ -327,6 +365,104 @@ def board_diagram(board: chess.Board, orientation: chess.Color = chess.WHITE) ->
     return "\n".join(lines)
 
 
+def position_facts(board: chess.Board) -> dict[str, Any]:
+    """What a language model gets wrong when it reads a FEN by itself."""
+    return {
+        "legal_moves": [board.san(move) for move in board.legal_moves],
+        "material": material(board),
+    }
+
+
+def material(board: chess.Board) -> str:
+    white, black = (
+        sum(value * len(board.pieces(piece, color)) for piece, value in VALUES.items())
+        for color in chess.COLORS
+    )
+    if white == black:
+        return "igualado"
+    return f"{'blancas' if white > black else 'negras'} +{abs(white - black)}"
+
+
+def _exchange_goes_on(board: chess.Board, moves: Sequence[str]) -> bool:
+    """Whether one of the next moves captures: a check can come before taking back."""
+    ahead = board.copy(stack=False)
+    for uci in moves:
+        move = chess.Move.from_uci(uci)
+        if not ahead.is_legal(move):
+            return False
+        if ahead.is_capture(move):
+            return True
+        ahead.push(move)
+    return False
+
+
+def move_facts(board: chess.Board, move: chess.Move) -> dict[str, Any]:
+    """What a move changes on the board: the rival's checks and the mover's attacked pieces."""
+    after = board.copy(stack=False)
+    after.push(move)
+    before = board.copy(stack=False)
+    in_check = before.is_check()
+    before.push(chess.Move.null())  # what the rival could do if it were their turn
+    already = set() if in_check else _checks(before)
+    now = _checks(after)
+    return {
+        "rival_checks_already_possible": sorted(now & already),
+        "rival_checks_new": sorted(now - already),
+        "own_attacked_before": _attacked(board, board.turn),
+        "own_attacked_after": _attacked(after, board.turn),
+    }
+
+
+def _checks(board: chess.Board) -> set[str]:
+    checks = (move for move in board.legal_moves if board.gives_check(move))
+    return {board.san(move).rstrip("+#") for move in checks}
+
+
+def _attacked(board: chess.Board, color: chess.Color) -> list[dict[str, Any]]:
+    """Pieces of `color` under attack, with who attacks and who defends each one."""
+
+    def names(squares: chess.SquareSet) -> list[str]:
+        return [piece_name(piece, s) for s in squares if (piece := board.piece_type_at(s))]
+
+    return [
+        {
+            "piece": piece_name(piece.piece_type, square),
+            "attacked_by": names(board.attackers(not color, square)),
+            "defended_by": names(board.attackers(color, square)),
+        }
+        for square, piece in board.piece_map().items()
+        if piece.color == color
+        and piece.piece_type != chess.KING
+        and board.is_attacked_by(not color, square)
+    ]
+
+
+def line_facts(board: chess.Board, line: Sequence[str]) -> list[dict[str, Any]]:
+    """What each move of a line attacks and the balance after it, so nobody has to guess."""
+    end = board.copy(stack=False)
+    facts = []
+    for index, uci in enumerate(line[:MAX_FACT_PLIES]):
+        move = chess.Move.from_uci(uci)
+        if not end.is_legal(move):
+            break
+        # Never stop in the middle of an exchange: the balance would mislead.
+        if index > MAX_LINE_PLIES and not _exchange_goes_on(end, line[index : index + 2]):
+            break
+        san = end.variation_san([move])
+        end.push(move)
+        rivals = end.occupied_co[end.turn]
+        targets = chess.SquareSet(end.attacks_mask(move.to_square) & rivals)
+        attacked = [(end.piece_type_at(square), square) for square in targets]
+        facts.append(
+            {
+                "move": san,
+                "attacks": [piece_name(piece, square) for piece, square in attacked if piece],
+                "material": material(end),
+            }
+        )
+    return facts
+
+
 def _error(message: str) -> ToolResult:
     return ToolResult(json.dumps({"error": message}, ensure_ascii=False), is_error=True)
 
@@ -338,8 +474,8 @@ def _parse_fen(fen: str) -> chess.Board:
         board = chess.Board(fen.strip())
     except ValueError as exc:
         raise ToolInputError(f"FEN no válido: {exc}.") from None
-    if not board.is_valid():
-        raise ToolInputError(f"La posición no es legal ({board.status()!r}).")
+    if problems := position_problems(board):
+        raise ToolInputError(f"La posición no es legal. {' '.join(problems)}")
     return board
 
 

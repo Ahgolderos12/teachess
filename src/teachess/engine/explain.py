@@ -8,13 +8,16 @@ reason shows up the text says so instead of making one up. Nothing here calls th
 the reasons that involve no material. `Explanation.marks` says what to draw on the board.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 import chess
 
+from teachess.engine.created import CreatedMotif, created_tactic, tactics_to_draw
 from teachess.engine.lines import (
+    SHOWN_PLIES,
     VALUES,
+    ArrowRole,
     Capture,
     Line,
     Marks,
@@ -77,6 +80,18 @@ _ALLOWED: dict[Motif, Reason] = {
     "trapped": "allows_trap",
 }
 
+# Mates and perpetual checks are only clear at the end of the line.
+_WHOLE_LINE: frozenset[Reason] = frozenset(
+    {"allows_mate", "missed_mate", "allows_draw", "missed_draw"}
+)
+
+# Told even when no material falls soon. Pins are weighed with the other positional reasons.
+_ALLOWED_BLOW: dict[CreatedMotif, Reason] = {
+    "fork": "allows_fork",
+    "discovered": "allows_discovered",
+    "skewer": "allows_skewer",
+}
+
 MIN_LOSS = 1  # pawns
 HUMAN_MATE = 5  # longer forced mates are beyond what a person is expected to see
 
@@ -91,6 +106,8 @@ class Explanation:
     line: str  # SAN line that proves it ("" if there is none)
     moves: int | None  # moves until the point is reached (1: straight away)
     marks: Marks | None = None  # what to draw on the board
+    start: chess.Board | None = None  # board where the line below starts
+    steps: tuple[chess.Move, ...] = ()  # moves to play on the board, up to the point
 
     @property
     def reveals_best(self) -> bool:
@@ -107,7 +124,22 @@ class Explanation:
         }
         if marks:
             result["marks"] = self.marks.to_dict() if self.marks else None
+            result["sequence"] = self._sequence()
         return result
+
+    def _sequence(self) -> dict[str, Any] | None:
+        """The line move by move, with every board, to follow it to the end."""
+        if self.start is None or not self.steps:
+            return None
+        board = self.start.copy(stack=False)
+        steps = []
+        for move in self.steps:
+            san = board.san(move)
+            drawn = tactics_to_draw(board, move, good=True)
+            board.push(move)
+            created = drawn.to_dict() if drawn else None
+            steps.append({"san": san, "uci": move.uci(), "fen": board.fen(), "created": created})
+        return {"start_fen": self.start.fen(), "steps": steps}
 
 
 def explain_analysis(move: MoveAnalysis) -> Explanation | None:
@@ -132,7 +164,34 @@ def explain_move(
         return None
     refutation = follow(after(board, move), after_eval.pv)
     best = follow(board, before.pv)
+    explanation = _find_reason(board, move, before, after_eval, loss, refutation, best)
+    line = best if explanation.reveals_best else refutation
+    steps = line.moves[: _steps_to_point(explanation, line)]
+    return replace(explanation, start=line.start, steps=steps)
 
+
+def _steps_to_point(explanation: Explanation, line: Line) -> int:
+    """Moves of the line needed to see everything the text says."""
+    if explanation.reason in _WHOLE_LINE:
+        return len(line.moves)
+    # Up to the capture that settles the balance; without one, the short line of the text.
+    plies = SHOWN_PLIES if explanation.moves is None else line.reached + 1
+    marks = explanation.marks
+    if marks is not None and marks.position == "line":
+        boards = (p for p in range(len(line.moves) + 1) if line.board(p).fen() == marks.fen)
+        plies = max(plies, next(boards, 0))
+    return min(plies, len(line.moves))
+
+
+def _find_reason(
+    board: chess.Board,
+    move: chess.Move,
+    before: PositionEval,
+    after_eval: PositionEval,
+    loss: float,
+    refutation: Line,
+    best: Line,
+) -> Explanation:
     mate = _mate_for(after_eval, not board.turn)
     if mate is not None:
         return _allowed_mate(refutation, mate)
@@ -204,7 +263,7 @@ def _allowed_mate(line: Line, mate: int) -> Explanation:
         text = f"Permite un mate forzado, aunque largo ({mate} jugadas)."
     else:
         text = "Permite mate en una jugada." if mate == 1 else f"Permite mate en {mate} jugadas."
-    marks = _line_marks(line, "after", _king_square(line.start, line.start.turn))
+    marks = _line_marks(line, "after", _king_square(line.start, line.start.turn), "mate")
     return Explanation("allows_mate", text, line.shown(), mate, marks)
 
 
@@ -224,13 +283,16 @@ def _king_square(board: chess.Board, attacker: chess.Color) -> chess.Square | No
 
 
 def _line_marks(
-    line: Line, position: Literal["before", "after"], king: chess.Square | None = None
+    line: Line,
+    position: Literal["before", "after"],
+    king: chess.Square | None = None,
+    reply: ArrowRole = "reply",
 ) -> Marks | None:
     """First move of a line on its starting position."""
     if not line.moves:
         return None
     first = line.moves[0]
-    role: Literal["best", "reply"] = "best" if position == "before" else "reply"
+    role: ArrowRole = "best" if position == "before" else reply
     squares: tuple[tuple[chess.Square, SquareRole], ...]
     squares = () if king is None else ((king, "king"),)
     return Marks(position, line.start.fen(), ((first.from_square, first.to_square, role),), squares)
@@ -442,6 +504,14 @@ def _positional(context: Context, loss: float, lost: int) -> Explanation:
         if lost >= MIN_LOSS:
             text = _sentence(text.removeprefix("No pierde material, pero "))
         return Explanation(finding.reason, text, line, None, finding.marks)
+    if lost < MIN_LOSS and context.refutation.moves:
+        # No material falls soon, but the best reply is a blow of its own.
+        start, reply = context.refutation.start, context.refutation.moves[0]
+        blow = created_tactic(start, reply)
+        if blow is not None and blow.motif in _ALLOWED_BLOW:
+            text = f"Permite {start.san(reply)}. {blow.text}"
+            marks = _line_marks(context.refutation, "after")
+            return Explanation(_ALLOWED_BLOW[blow.motif], text, shown, None, marks)
     text = FALLBACK if lost < MIN_LOSS else FALLBACK_LOST_ANYWAY
     return Explanation("positional", text, shown, None, _line_marks(context.refutation, "after"))
 

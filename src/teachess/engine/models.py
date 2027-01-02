@@ -8,6 +8,10 @@ import chess
 # Score used for a position where checkmate is already on the board (no "mate in N" remains).
 CHECKMATE_CP = 100_000
 
+# Depth of the first pass, which makes a game readable in seconds. The full-depth analysis
+# (TEACHESS_DEPTH) replaces it afterwards in the background.
+QUICK_DEPTH = 12
+
 ENGINE_LINES = 2  # moves scored per position: the best one and its closest alternative
 
 # What a stored game analysis contains. Raise it when analyses made before are worth redoing:

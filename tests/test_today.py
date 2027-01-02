@@ -8,7 +8,7 @@ from teachess.engine.analysis import analyse_game
 from teachess.ingest.models import ImportedGame
 from teachess.patterns.facts import GameFacts, build_game_facts
 from teachess.training.review import Attempt
-from teachess.training.today import MAX_EXERCISES, exercises, game_exercises, today
+from teachess.training.today import DAILY_EXERCISES, exercises, game_exercises, today
 from tests.fakes import SCHOLAR_PGN, ScriptedEngine, read
 
 DAY = date(2026, 12, 29)
@@ -33,6 +33,12 @@ def scholar_facts(game_id: int = 1, color: str = "black", analysed: bool = True)
     return build_game_facts(stored, moves)
 
 
+def played_on(game_id: int, day: str) -> GameFacts:
+    facts = scholar_facts(game_id)
+    game = replace(facts.stored.game, played_at=f"{day}T10:00:00+00:00")
+    return replace(facts, stored=replace(facts.stored, game=game))
+
+
 def test_exercise_is_the_players_own_mistake() -> None:
     [exercise] = exercises([scholar_facts()], DAY, None)
     assert exercise["id"] == "1-6" and exercise["opponent"] == "Bob"
@@ -51,7 +57,7 @@ def test_rivals_errors_and_small_slips_are_not_exercises() -> None:
 def test_order_is_stable_within_a_day_and_changes_between_days() -> None:
     games = [scholar_facts(i) for i in range(1, 21)]
     first = [e["id"] for e in exercises(games, DAY, None)]
-    assert len(first) == MAX_EXERCISES
+    assert len(first) == DAILY_EXERCISES
     assert first == [e["id"] for e in exercises(list(reversed(games)), DAY, None)]
     assert first != [e["id"] for e in exercises(games, date(2026, 12, 30), None)]
 
@@ -86,7 +92,7 @@ def test_failed_exercises_come_back_first_and_solved_ones_do_not() -> None:
 
 
 def test_reviews_may_be_older_than_the_window_of_new_exercises() -> None:
-    games = [scholar_facts(i) for i in range(1, 31)]  # 30 is the oldest
+    games = [played_on(i, f"2026-{12 - i // 10:02}-10") for i in range(1, 31)]  # 30 is the oldest
     attempts = [Attempt(30, 6, DAY - timedelta(days=10), False)]
     found = exercises(games, DAY, None, attempts)
     assert found[0]["game_id"] == 30
@@ -95,12 +101,12 @@ def test_reviews_may_be_older_than_the_window_of_new_exercises() -> None:
 
 def test_daily_dose_ends_and_progress_is_reported() -> None:
     games = [scholar_facts(i) for i in range(1, 21)]
-    attempts = [Attempt(i, 6, DAY, i > 3) for i in range(1, MAX_EXERCISES + 1)]
+    attempts = [Attempt(i, 6, DAY, i > 3) for i in range(1, DAILY_EXERCISES + 1)]
     page = today(games, DAY, attempts)
     assert page["exercises"] == []
     assert page["progress"] == {
-        "done": MAX_EXERCISES,
-        "solved": MAX_EXERCISES - 3,
+        "done": DAILY_EXERCISES,
+        "solved": DAILY_EXERCISES - 3,
         "scheduled": 3,
         "next_review": "2026-12-31",
     }
@@ -111,11 +117,21 @@ def test_exercise_explains_the_mistake() -> None:
     assert exercise["explanation"]["text"] == "Permite mate en una jugada."
 
 
-def test_today_without_analysis_still_lists_recent_games() -> None:
+def test_week_and_streak_count_the_days_with_answers() -> None:
+    days = [timedelta(days=n) for n in (1, 2, 3, 5, 9)]
+    attempts = [Attempt(1, 6, DAY - back, back.days != 2) for back in days]
+    page = today([], DAY, attempts)
+    assert page["streak"] == 3  # not trained yet today: the streak is still alive
+    assert [d["done"] for d in page["week"]] == [0, 1, 0, 1, 1, 1, 0]
+    assert [d["solved"] for d in page["week"]] == [0, 1, 0, 1, 0, 1, 0]
+    assert today([], DAY, [*attempts, Attempt(2, 6, DAY, True)])["streak"] == 4
+    assert today([], DAY, attempts[1:])["streak"] == 0
+
+
+def test_today_without_analysis() -> None:
     page = today([scholar_facts(analysed=False)], DAY)
     assert page["exercises"] == [] and page["focus"]["phase"] is None
     assert page["focus"]["games"] == 0
-    assert page["recent"][0]["outcome"] == "loss" and page["recent"][0]["win_curve"] == []
 
 
 def test_a_game_can_be_practised_whole_even_if_already_answered() -> None:

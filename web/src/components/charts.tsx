@@ -2,9 +2,7 @@ import type React from "react";
 import { useState } from "react";
 
 import { formatNumber } from "../format";
-import type { ResultRecord } from "../types";
 
-/** Win / draw / loss as one thin stacked bar, with the score next to it. */
 /** Props that make a chart row a filter: click (or Enter) to filter by it. */
 export interface Selectable {
   onSelect?: () => void;
@@ -26,62 +24,6 @@ function selectableProps({ onSelect, active }: Selectable, base: string) {
       }
     },
   };
-}
-
-export function ResultBar({
-  record,
-  label,
-  ...selectable
-}: { record: ResultRecord; label: string } & Selectable) {
-  const { games, wins, draws, losses } = record;
-  const tip = `${label}: ${wins} V · ${draws} T · ${losses} D${selectable.onSelect ? " · clic para filtrar" : ""}`;
-  return (
-    <div {...selectableProps(selectable, "result-row")} title={tip}>
-      <span className="result-row-label">{label}</span>
-      <div className="result-bar" role="img" aria-label={tip}>
-        {games === 0 ? (
-          <span className="result-bar-empty" />
-        ) : (
-          (
-            [
-              ["win", wins],
-              ["draw", draws],
-              ["loss", losses],
-            ] as const
-          ).map(([kind, value]) =>
-            value ? (
-              <span
-                key={kind}
-                className={`result-seg seg-${kind}`}
-                style={{ flexGrow: value }}
-              />
-            ) : null,
-          )
-        )}
-      </div>
-      <span className="result-row-value">
-        {games ? `${record.score_pct} %` : "—"}
-        <span className="muted small"> · {games}</span>
-      </span>
-    </div>
-  );
-}
-
-export function ResultLegend() {
-  return (
-    <p className="legend muted small">
-      <span className="legend-item">
-        <span className="legend-swatch seg-win" /> Victorias
-      </span>
-      <span className="legend-item">
-        <span className="legend-swatch seg-draw" /> Tablas
-      </span>
-      <span className="legend-item">
-        <span className="legend-swatch seg-loss" /> Derrotas
-      </span>
-      <span className="legend-item">% de puntos · partidas</span>
-    </p>
-  );
 }
 
 /** Horizontal bars for one measure; the value is printed at the end of each bar. */
@@ -211,77 +153,6 @@ export function LineChart({
           </span>
         </div>
       )}
-    </div>
-  );
-}
-
-/** Big number with a caption: for single headline figures. */
-export function StatTile({
-  value,
-  label,
-  hint,
-  tone,
-}: {
-  value: string;
-  label: string;
-  hint?: string;
-  tone?: "good" | "bad";
-}) {
-  return (
-    <div className={`stat card ${tone ? `stat-tone-${tone}` : ""}`} title={hint}>
-      <span className="stat-value">{value}</span>
-      <span className="stat-label">{label}</span>
-    </div>
-  );
-}
-
-/** The player's win probability along the game; the middle line is 50 %. */
-export function Sparkline({ values }: { values: number[] }) {
-  if (values.length < 2) return <span className="sparkline muted small">sin analizar</span>;
-  const points = values.map(
-    (v, i) => `${((i / (values.length - 1)) * 200).toFixed(1)} ${(39 - (v / 100) * 38).toFixed(1)}`,
-  );
-  return (
-    <svg className="sparkline" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
-      <path className="sparkline-mid" d="M0 20H200" />
-      <path d={`M${points.join("L")}`} vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
-/** Labelled bars; `hot` marks the one to look at. */
-export function LabelBars({
-  rows,
-  format = (v) => formatNumber(v),
-  max,
-}: {
-  rows: { key: string; value: number | null; hot?: boolean; onSelect?: () => void }[];
-  format?: (value: number) => string;
-  max?: number;
-}) {
-  const top = max ?? Math.max(1, ...rows.map((r) => r.value ?? 0));
-  return (
-    <div className="label-bars">
-      {rows.map(({ key, value, hot, onSelect }) => (
-        <div key={key}>
-          <div className="phase-bar-label">
-            {onSelect ? (
-              <button type="button" className="link-button" title="Ver solo estas partidas" onClick={onSelect}>
-                {key}
-              </button>
-            ) : (
-              <span>{key}</span>
-            )}
-            <strong>{value === null ? "—" : format(value)}</strong>
-          </div>
-          <div className="phase-bar-track">
-            <div
-              className={`phase-bar-fill ${hot ? "phase-bar-hot" : ""}`}
-              style={{ width: `${((value ?? 0) / top) * 100}%` }}
-            />
-          </div>
-        </div>
-      ))}
     </div>
   );
 }

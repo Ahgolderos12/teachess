@@ -1,22 +1,22 @@
-import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
 import { Alert, Loading } from "../components/common";
 import { ExerciseCard } from "../components/ExerciseCard";
+import { LatestLessonCard } from "../components/Lesson";
+import { Moves } from "../components/Moves";
 import { TeacherIcon } from "../components/TeacherIcon";
+import { TeacherForm, TeacherMessages } from "../components/TeacherChat";
 import { Examples } from "../components/TeacherPanel";
 import { ThoughtForm } from "../components/ThoughtForm";
 import { useDailyExercises } from "../exercises";
 import { PHASE_LABELS } from "../format";
-import { type AsyncState, useAsync } from "../hooks";
+import { type AsyncState } from "../hooks";
+import { useSection } from "../sections";
 import { useStatus } from "../status";
+import { useTeacherChat } from "../teacherChat";
 import type { PlayerMemory, SaidThought, Supposition } from "../types";
-
-// The terminal (xterm.js) is heavy: load it only when the player opens that lesson.
-const ClaudeLesson = lazy(() =>
-  import("../components/ClaudeLesson").then((module) => ({ default: module.ClaudeLesson })),
-);
 
 export function TeacherPage() {
   const { status } = useStatus();
@@ -38,7 +38,8 @@ export function TeacherPage() {
 
 function Teacher({ user }: { user: string }) {
   const { today, exercise, position, answer, next } = useDailyExercises(user);
-  const memory = useAsync(() => api.memory(user), [user]);
+  const memory = useSection("memory", user);
+  const { enabled } = useTeacherChat();
   const { hash } = useLocation();
   const ready = memory.data !== null && today.data !== null;
   useEffect(() => {
@@ -47,7 +48,7 @@ function Teacher({ user }: { user: string }) {
 
   const phase = today.data?.focus.phase;
   return (
-    <div className="today">
+    <div className="today teacher-page">
       <header className="teacher-band teacher-band-small">
         <TeacherIcon />
         <div>
@@ -55,78 +56,97 @@ function Teacher({ user }: { user: string }) {
           <p>Yo pregunto primero, y Stockfish comprueba cada jugada.</p>
         </div>
       </header>
-      {today.error && <Alert kind="error">{today.error}</Alert>}
-      {!today.data ? (
-        !today.error && <Loading />
-      ) : exercise ? (
-        <ExerciseCard
-          key={exercise.id}
-          exercise={exercise}
-          position={position}
-          onAnswered={answer}
-          onThought={memory.reload}
-          onNext={next}
-        />
-      ) : (
-        <section>
-          <h2>No quedan ejercicios por hoy</h2>
-          <p>
-            Vuelve mañana, o practica una de <Link to="/games">tus partidas</Link>.
-          </p>
-        </section>
-      )}
+      <div className={enabled ? "class-layout" : undefined}>
+        <div className="class-board">
+          {today.error && <Alert kind="error">{today.error}</Alert>}
+          {!today.data ? (
+            !today.error && <Loading />
+          ) : exercise ? (
+            <ExerciseCard
+              key={exercise.id}
+              exercise={exercise}
+              position={position}
+              onAnswered={answer}
+              onThought={memory.reload}
+              onNext={next}
+            />
+          ) : (
+            <section>
+              <h2>No quedan ejercicios por hoy</h2>
+              <p>
+                Vuelve mañana, o practica una de <Link to="/games">tus partidas</Link>.
+              </p>
+            </section>
+          )}
+        </div>
+        <Talk />
+      </div>
+      <LatestLessonCard user={user} />
       <Memory user={user} memory={memory} />
-      <LiveLesson />
     </div>
   );
 }
 
-/** Said, measured and supposed, side by side: they are not equally certain. */
+/**
+ * What is remembered, in a few sentences, each with how sure it is: measured, supposed or told.
+ * Everything told can still be read, changed and deleted below them.
+ */
 function Memory({ user, memory }: { user: string; memory: AsyncState<PlayerMemory> }) {
   const { data, error, reload } = memory;
+  const often = data && mostSaid(data.said);
   return (
-    <section id="memoria" className="ruled ruled-strong">
-      <div>
-        <h2>Lo que recuerdo de ti</h2>
-        <p className="muted">Puedes cambiarlo o borrarlo cuando quieras.</p>
-      </div>
+    <section id="memoria" className="memory-section">
+      <h2>Lo que recuerdo de ti</h2>
       {error && <Alert kind="error">{error}</Alert>}
       {!data ? (
         !error && <Loading />
       ) : (
-        <div className="columns-3 memory">
-          <div>
-            <h3>Lo que me has dicho</h3>
-            {data.said.length === 0 && (
-              <p className="muted">Aún nada. Te preguntaré en cada ejercicio.</p>
-            )}
-            <SaidList said={data.said} onChange={reload} />
-          </div>
-          <div>
-            <h3>Lo que mide Stockfish</h3>
-            {data.measured.length === 0 && (
-              <p className="muted">Necesito más partidas analizadas para ver patrones.</p>
-            )}
-            {data.measured.map((m) => (
-              <div key={m.kind} className="memory-item">
+        <>
+          <ul className="memory-phrases">
+            {data.measured.slice(0, PHRASES).map((m) => (
+              <li key={m.kind}>
+                <span className="memory-tag memory-tag-measured">Medido</span>
                 <strong>{m.title}</strong>
-                <p>{m.text}</p>
-              </div>
+              </li>
             ))}
-          </div>
-          <div>
-            <h3>Lo que supongo yo</h3>
-            {data.supposed.length === 0 && (
-              <p className="muted">Todavía no tengo datos para suponer nada.</p>
-            )}
             {data.supposed.map((s) => (
-              <Supposed key={s.kind} user={user} supposition={s} onChange={reload} />
+              <li key={s.kind}>
+                <span className="memory-tag memory-tag-supposed">Supongo</span>
+                <Supposed user={user} supposition={s} onChange={reload} />
+              </li>
             ))}
-          </div>
-        </div>
+            {often && (
+              <li>
+                <span className="memory-tag memory-tag-said">Me dijiste</span>
+                <span>
+                  <strong>«{often.text}»</strong>, {often.times} veces.
+                </span>
+              </li>
+            )}
+          </ul>
+          {data.measured.length === 0 && data.supposed.length === 0 && data.said.length === 0 && (
+            <p className="muted">Aún nada: necesito más partidas analizadas.</p>
+          )}
+          {data.said.length > 0 && (
+            <details className="memory-told">
+              <summary>Ver y borrar lo que me has contado ({data.said.length})</summary>
+              <SaidList said={data.said} onChange={reload} />
+            </details>
+          )}
+        </>
       )}
     </section>
   );
+}
+
+const PHRASES = 3; // measured patterns: more than this is a report, and Progreso has it
+
+/** The thing told most often, once it has been told more than once. */
+function mostSaid(said: SaidThought[]): { text: string; times: number } | null {
+  const times = new Map<string, number>();
+  for (const { text } of said) times.set(text, (times.get(text) ?? 0) + 1);
+  const [top] = [...times].sort((a, b) => b[1] - a[1]);
+  return top && top[1] > 1 ? { text: top[0], times: top[1] } : null;
 }
 
 const SHOWN = 5;
@@ -178,7 +198,7 @@ function Said({ thought, onChange }: { thought: SaidThought; onChange: () => voi
           <p>«{text}»</p>
           <p className="small">
             <Link to={`/games/${game_id}?ply=${ply}`}>
-              {move} contra {opponent}
+              <Moves text={move} /> contra {opponent}
             </Link>
           </p>
           <div className="memory-actions">
@@ -256,29 +276,90 @@ function Supposed({
   );
 }
 
-/** Talking freely needs AI: the player's own Claude Code, opened only when asked for. */
-function LiveLesson() {
-  const [opened, setOpened] = useState(false);
+const STARTERS = [
+  "¿Qué es lo que más me hace perder partidas?",
+  "¿Qué debería trabajar esta semana?",
+  "Repasemos mi última partida.",
+];
+
+/** The conversation with the Teacher, next to today's class. */
+function Talk() {
+  const { enabled, available, ai, choices, choose, refresh, turns, send } = useTeacherChat();
+  const [params] = useSearchParams();
+  const [problem, setProblem] = useState<string | null>(null);
+  if (!enabled) return null; // it would run on somebody else's subscription
+  const fail = (err: unknown) => setProblem(err instanceof Error ? err.message : String(err));
   return (
-    <section id="clase" className="ruled ruled-strong">
-      <div>
-        <h2>Hablar con el Teacher</h2>
-        <p className="muted">
-          Una clase conversada, con Claude Code y tu suscripción: no gasta créditos de la API. También
-          lee lo que recuerdo de ti.
-        </p>
-      </div>
-      {opened ? (
-        <Suspense fallback={<Loading />}>
-          <ClaudeLesson />
-        </Suspense>
-      ) : (
-        <div>
-          <button type="button" className="button" onClick={() => setOpened(true)}>
-            Abrir la clase con Claude
-          </button>
+    <section id="clase" className="class-chat">
+      <header>
+        <h2>Habla conmigo</h2>
+        <p>Conozco tus partidas y lo que me has contado, y compruebo las jugadas con Stockfish.</p>
+      </header>
+      <div className="class-chat-body">
+      {choices.length > 1 && (
+        <div className="teacher-choice">
+          <span className="muted small">Responde</span>
+          <div className="tabs" role="group" aria-label="Qué IA responde">
+            {choices.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={option === ai ? "tab tab-active" : "tab"}
+                aria-pressed={option === ai}
+                onClick={() => {
+                  if (option === ai) return;
+                  setProblem(null);
+                  choose(option).catch(fail);
+                }}
+              >
+                {option === "claude" ? "Claude (tu plan)" : "IA gratuita"}
+              </button>
+            ))}
+          </div>
         </div>
       )}
+      {params.get("ia") === "error" && !available && (
+        <Alert kind="error">No se ha podido conectar la IA. Prueba otra vez.</Alert>
+      )}
+      <TeacherMessages />
+      {available && turns.length === 0 && (
+        <div className="teacher-starters">
+          <button
+            type="button"
+            className="button"
+            onClick={() => send("Empieza la clase.", { shown: "Empecemos la clase", alone: true })}
+          >
+            Empezar la clase
+          </button>
+          {STARTERS.map((text) => (
+            <button
+              key={text}
+              type="button"
+              className="thought-chip"
+              onClick={() => send(text, { alone: true })}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
+      </div>
+      <TeacherForm />
+      {available && ai === "openrouter" && (
+        <p className="muted small">
+          Responde una IA gratuita, que puede equivocarse: fíate de Stockfish.{" "}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() =>
+              api.disconnectTeacher().then(refresh).catch(fail)
+            }
+          >
+            Desconectar la IA
+          </button>
+        </p>
+      )}
+      {problem && <Alert kind="error">{problem}</Alert>}
     </section>
   );
 }

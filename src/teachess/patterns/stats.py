@@ -5,28 +5,35 @@ conversion figures come from the stored Stockfish analysis.
 """
 
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable, Mapping
 from statistics import mean
 from typing import Any
 
 from teachess.engine.models import Classification
-from teachess.engine.scoring import accuracy
+from teachess.patterns.cards import NOTABLE_BADGES
 from teachess.patterns.diagnosis import (
-    EARLY_MOVE,
     SERIOUS,
-    TIME_TROUBLE_FRACTION,
+    diagnose,
     error_rates_by_clock,
     phase_error_rates,
+    recent_games,
     record,
     seconds_by_phase,
+)
+from teachess.patterns.facts import (
+    DECISIVE_WIN,
+    TIME_CLASSES,
+    TIME_TROUBLE_FRACTION,
+    GameFacts,
+    UserMove,
     sustained_advantage,
 )
-from teachess.patterns.facts import DECISIVE_WIN, GameFacts, UserMove
 from teachess.patterns.filters import day_block, local_time
+from teachess.patterns.skills import skill_ratings
+from teachess.patterns.trends import compare_periods, session_places
 
 LOSING_WIN = 100.0 - DECISIVE_WIN  # 20 %: a clearly lost position
 ERROR_CLASSES: tuple[Classification, ...] = ("inaccuracy", "mistake", "blunder")
-WEEKDAYS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 DAY_BLOCKS = (
     (0, "madrugada (0-6 h)"),
     (6, "mañana (6-12 h)"),
@@ -34,16 +41,17 @@ DAY_BLOCKS = (
     (18, "noche (18-24 h)"),
 )  # fmt: skip  (start hours match filters.DAY_BLOCKS)
 # Rival's rating minus the player's, both before the game.
-RATING_BUCKETS = ((-10_000, "rival 100+ por debajo"), (-99, "rival 26-99 por debajo"),
-                  (-25, "rival parecido (±25)"), (26, "rival 26-99 por encima"),
-                  (100, "rival 100+ por encima"))  # fmt: skip
-TIME_CLASSES = ("bullet", "blitz", "rapid", "daily")
-THINK_BUCKETS = ((0, "< 2 s"), (2, "2-5 s"), (5, "5-15 s"), (15, "15-60 s"), (60, "> 60 s"))
+RATING_BUCKETS = ((-10_000, "weaker"), (-25, "similar"), (26, "stronger"))
 DECISIVE_BUCKETS = ((1, "1-10"), (11, "11-20"), (21, "21-30"), (31, "31-40"), (41, "41+"))
 MAX_OPENINGS = 25
+FORM_GAMES = 100  # older ones say little about how the player does today
 
 
-def player_stats(facts: list[GameFacts]) -> dict[str, Any]:
+# Notable badges of each game, by game id (see patterns/cards.py).
+GameBadges = Mapping[int, Mapping[str, int]]
+
+
+def player_stats(facts: list[GameFacts], badges: GameBadges | None = None) -> dict[str, Any]:
     """All statistics for one player's games (facts newest first)."""
     finished = [f for f in facts if f.outcome is not None]
     analysed = [f for f in finished if f.analysed]
@@ -51,48 +59,46 @@ def player_stats(facts: list[GameFacts]) -> dict[str, Any]:
         "games_total": len(facts),
         "games_analysed": sum(f.analysed for f in facts),
         "games_pending": sum(not f.analysed for f in facts),
+        "recent_games": len(recent_games(finished)),  # those the patterns look at
         "summary": _summary(finished, analysed),
-        "results": {
-            "by_color": {
-                color: record(f for f in finished if f.stored.game.user_color == color)
-                for color in ("white", "black")
-            },
-            "by_time_class": [
-                row
-                for tc in TIME_CLASSES
-                if (row := {"key": tc, **record(f for f in finished if f.time_class == tc)})[
-                    "games"
-                ]
-            ],
-            "by_time_control": _grouped(finished, lambda f: f.stored.game.time_control or "?"),
-            "by_rating_diff": _by_rating_diff(finished),
-            "by_weekday": _by_weekday(finished),
-            "by_time_of_day": _by_time_of_day(finished),
-        },
-        "terminations": {
-            outcome: dict(
-                Counter(f.termination for f in finished if f.outcome == outcome).most_common()
-            )
-            for outcome in ("win", "draw", "loss")
-        },
+        "results": {"by_time_of_day": _by_time_of_day(finished)},
         "errors": _errors(analysed),
         "openings": _openings(finished),
         "time": _time(analysed),
         "decisive_errors": _decisive(analysed),
         "conversion": _conversion(analysed),
-        "duration": {
-            outcome: _avg(f.full_moves for f in finished if f.outcome == outcome)
+        "monthly": _monthly(finished, badges or {}),
+        "timeline": [_timeline_point(f) for f in reversed(finished)],
+        "skills": skill_ratings(analysed),
+        "periods": compare_periods(finished),
+        "form": _form(finished[:FORM_GAMES]),
+        "diagnosis": diagnose(facts),
+    }
+
+
+def _form(games: list[GameFacts]) -> dict[str, Any]:
+    """When the player does better and how the games end, in the latest ones."""
+    return {
+        "games": len(games),
+        "by_time_of_day": _by_time_of_day(games),
+        "by_color": {
+            color: record(f for f in games if f.stored.game.user_color == color)
+            for color in ("white", "black")
+        },
+        "by_session_place": session_places(games),
+        "by_rating_diff": _by_rating_diff(games),
+        "terminations": {
+            outcome: dict(
+                Counter(f.termination for f in games if f.outcome == outcome).most_common()
+            )
             for outcome in ("win", "draw", "loss")
         },
-        "monthly": _monthly(finished),
-        "timeline": [_timeline_point(f) for f in reversed(finished)],
-        "worst_games": _worst_games(analysed),
     }
 
 
 def game_accuracy(f: GameFacts) -> float | None:
     """The player's accuracy in the game."""
-    return accuracy(um.move.win_loss for um in f.user_moves)
+    return f.accuracy
 
 
 def game_acpl(f: GameFacts) -> float | None:
@@ -107,7 +113,7 @@ def _summary(finished: list[GameFacts], analysed: list[GameFacts]) -> dict[str, 
     return {
         "record": record(finished),
         "acpl": _round(mean(um.move.cp_loss for um in moves)) if moves else None,
-        "accuracy": _round(accuracy(um.move.win_loss for um in moves)),
+        "accuracy": _avg(game_accuracy(f) for f in analysed),
         "avg_moves": _avg(f.full_moves for f in finished),
         "ratings": _ratings(finished),
         "streaks": _streaks(finished),
@@ -152,32 +158,14 @@ def _streaks(finished: list[GameFacts]) -> dict[str, Any]:
     }
 
 
-def _grouped(games: list[GameFacts], key: Callable[[GameFacts], str]) -> list[dict[str, Any]]:
-    groups: dict[str, list[GameFacts]] = {}
-    for f in games:
-        groups.setdefault(key(f), []).append(f)
-    rows = [{"key": k, **record(group)} for k, group in groups.items()]
-    return sorted(rows, key=lambda row: row["games"], reverse=True)
-
-
 def _by_rating_diff(games: list[GameFacts]) -> list[dict[str, Any]]:
     rated = [f for f in games if f.user_elo_before and f.opponent_elo_before]
     rows = []
     for index, (low, label) in enumerate(RATING_BUCKETS):
         high = RATING_BUCKETS[index + 1][0] if index + 1 < len(RATING_BUCKETS) else 10_000
         group = [f for f in rated if low <= rating_gap(f) < high]
-        bounds = {"min_gap": None if index == 0 else low,
-                  "max_gap": None if high == 10_000 else high - 1}  # fmt: skip
-        rows.append({"key": label, **bounds, **record(group)})
+        rows.append({"key": label, **record(group)})
     return rows
-
-
-def _by_weekday(games: list[GameFacts]) -> list[dict[str, Any]]:
-    local = [(f, t) for f in games if (t := local_time(f)) is not None]
-    return [
-        {"key": name, "value": day, **record(f for f, t in local if t.weekday() == day)}
-        for day, name in enumerate(WEEKDAYS)
-    ]
 
 
 def _by_time_of_day(games: list[GameFacts]) -> list[dict[str, Any]]:
@@ -214,50 +202,17 @@ def _errors(analysed: list[GameFacts]) -> dict[str, Any]:
 def _openings(games: list[GameFacts]) -> list[dict[str, Any]]:
     groups: dict[tuple[str, str], list[GameFacts]] = {}
     for f in games:
-        groups.setdefault((f.opening_family or "Desconocida", f.stored.game.user_color), []).append(
-            f
-        )
-    rows = []
-    for (family, color), group in groups.items():
-        analysed = [f for f in group if f.analysed]
-        early = [
-            f for f in analysed if (err := f.decisive_error()) and err.move_number <= EARLY_MOVE
-        ]
-        rows.append(
-            {
-                "opening": family,
-                "color": color,
-                **record(group),
-                "accuracy": _avg(game_accuracy(f) for f in analysed),
-                "acpl": _avg(game_acpl(f) for f in analysed),
-                "decided_early": len(early),
-                "last_game_id": group[0].game_id,
-            }
-        )
-    rows.sort(key=lambda row: row["games"], reverse=True)
-    return rows[:MAX_OPENINGS]
+        key = (f.opening_family or "Desconocida", f.stored.game.user_color)
+        groups.setdefault(key, []).append(f)
+    rows = [
+        {"opening": family, "color": color, **record(group)}
+        for (family, color), group in groups.items()
+    ]
+    return sorted(rows, key=lambda row: row["games"], reverse=True)[:MAX_OPENINGS]
 
 
 def _time(analysed: list[GameFacts]) -> dict[str, Any]:
     timed = [f for f in analysed if f.base_seconds is not None]
-    buckets = []
-    for index, (low, label) in enumerate(THINK_BUCKETS):
-        high = THINK_BUCKETS[index + 1][0] if index + 1 < len(THINK_BUCKETS) else float("inf")
-        moves = [
-            um
-            for f in timed
-            for um in f.user_moves
-            if um.seconds_spent is not None and low <= um.seconds_spent < high
-        ]
-        serious = sum(um.move.classification in SERIOUS for um in moves)
-        buckets.append(
-            {
-                "key": label,
-                "moves": len(moves),
-                "serious_errors": serious,
-                "serious_pct": _round(100 * serious / len(moves)) if moves else None,
-            }
-        )
     fractions = [
         frac for f in timed for um in f.user_moves if (frac := f.clock_fraction(um)) is not None
     ]
@@ -266,7 +221,6 @@ def _time(analysed: list[GameFacts]) -> dict[str, Any]:
     lost = [f for f in timed if f.outcome == "loss"]
     return {
         "avg_seconds_by_phase": seconds_by_phase(timed),
-        "think_time": buckets,
         "low_clock_moves_pct": _round(100 * low_clock / len(fractions)) if fractions else None,
         "serious_per_100_low_clock": low_rate,
         "serious_per_100_otherwise": normal_rate,
@@ -314,7 +268,7 @@ def _conversion(analysed: list[GameFacts]) -> dict[str, Any]:
     }
 
 
-def _monthly(games: list[GameFacts]) -> list[dict[str, Any]]:
+def _monthly(games: list[GameFacts], badges: GameBadges) -> list[dict[str, Any]]:
     groups: dict[str, list[GameFacts]] = {}
     for f in games:
         if f.stored.game.played_at:
@@ -325,9 +279,17 @@ def _monthly(games: list[GameFacts]) -> list[dict[str, Any]]:
             **record(group),
             "accuracy": _avg(game_accuracy(f) for f in group if f.analysed),
             "acpl": _avg(game_acpl(f) for f in group if f.analysed),
+            **_badge_counts([badges[f.game_id] for f in group if f.game_id in badges]),
         }
         for month, group in sorted(groups.items())
     ]
+
+
+def _badge_counts(games: list[Mapping[str, int]]) -> dict[str, Any]:
+    return {
+        "badge_games": len(games),
+        "badges": {badge: sum(g.get(badge, 0) for g in games) for badge in NOTABLE_BADGES},
+    }
 
 
 def _timeline_point(f: GameFacts) -> dict[str, Any]:
@@ -345,34 +307,11 @@ def _timeline_point(f: GameFacts) -> dict[str, Any]:
         "time_control": f.stored.game.time_control,
         "time_class": f.time_class,
         "accuracy": _round(game_accuracy(f)),
+        "game_rating": f.worth,
         "acpl": _round(game_acpl(f)),
         "blunders": counts["blunder"] if f.analysed else None,
         "mistakes": counts["mistake"] if f.analysed else None,
     }
-
-
-def _worst_games(analysed: list[GameFacts], limit: int = 10) -> list[dict[str, Any]]:
-    def key(f: GameFacts) -> tuple[int, int, float]:
-        counts = Counter(um.move.classification for um in f.user_moves)
-        return counts["blunder"], counts["mistake"], game_acpl(f) or 0
-
-    rows = []
-    for f in sorted(analysed, key=key, reverse=True)[:limit]:
-        counts = Counter(um.move.classification for um in f.user_moves)
-        rows.append(
-            {
-                "game_id": f.game_id,
-                "played_at": f.stored.game.played_at,
-                "opponent": f.opponent,
-                "user_color": f.stored.game.user_color,
-                "outcome": f.outcome,
-                "opening": f.opening_family,
-                "counts": {cls: counts[cls] for cls in ERROR_CLASSES},
-                "accuracy": _round(game_accuracy(f)),
-                "acpl": _round(game_acpl(f)),
-            }
-        )
-    return rows
 
 
 # --- helpers ---------------------------------------------------------------------

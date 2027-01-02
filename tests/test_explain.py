@@ -185,10 +185,12 @@ def test_marks_match_the_board_they_are_drawn_on(case: dict[str, Any]) -> None:
         assert reached.fen() == drawn.fen()
     replied = drawn.copy()
     for origin, target, role in marks.arrows:
-        if role in ("best", "reply"):
+        if role in ("best", "reply", "mate"):
             assert any((m.from_square, m.to_square) == (origin, target) for m in drawn.legal_moves)
             replied.push(chess.Move(origin, target))
-        elif role == "attack":  # from where the piece stands once the drawn move is played
+        elif role == "defender":  # takes it
+            assert target in drawn.attacks(origin)
+        elif role != "pin":  # from where the piece stands once the drawn move is played
             between = chess.SquareSet.between(origin, target) & replied.occupied
             assert target in replied.attacks(origin) or len(between) == 1  # skewered
         else:
@@ -209,6 +211,16 @@ def test_marks_as_the_api_sends_them() -> None:
         "squares": [{"square": "b5", "role": "target"}],
     }
     assert "marks" not in result.to_dict(marks=False)
+    assert "sequence" not in result.to_dict(marks=False)
+
+
+def test_the_sequence_reaches_the_piece_that_falls() -> None:
+    fen = "4k3/1p3ppp/p7/8/8/2N5/PP3PPP/4K3 w - - 0 1"
+    result = explain(fen, "c3b5", line("e1e2"), line("a6b5", "e1e2", "e8e7"))
+    sequence = result.to_dict()["sequence"]
+    assert sequence["start_fen"].startswith("4k3/1p3ppp/p7/1N6/")
+    assert [step["san"] for step in sequence["steps"]] == ["axb5"]
+    assert sequence["steps"][0]["fen"].startswith("4k3/1p3ppp/8/1p6/")
 
 
 # --- motives without a real example ------------------------------------------------------
@@ -254,6 +266,14 @@ def test_positional_pin() -> None:
     assert result.reason == "positional"
 
 
+def test_a_discovered_check_explains_a_mistake_even_without_losing_material() -> None:
+    fen = "r2r4/3n2R1/pk6/1p1K3p/3P2pP/1B2N3/P7/2R5 w - - 0 40"
+    result = explain(fen, "d5d6", line("e3f5"), line("d7c5", "d6e5", "c5b3"), 35)
+    assert result.reason == "allows_discovered"
+    first = result.to_dict()["sequence"]["steps"][0]["created"]
+    assert first["marks"]["arrows"][0] == {"from": "d8", "to": "d6", "role": "discovered"}
+
+
 def test_trading_when_behind() -> None:
     fen = "3rk3/5ppp/1n6/8/8/8/5PPP/3RK3 w - - 0 30"
     result = explain(fen, "d1d8", line("d1a1", "e8e7"), line("e8d8", "e1e2"), 15)
@@ -266,3 +286,11 @@ def test_minor_defects_do_not_explain_big_mistakes() -> None:
         if case["reason"] in ("weak_pawns", "slow_development", "missed_tempo"):
             assert case["loss"] < 20
             assert explain_case({**case, "loss": 45}).reason != case["reason"]
+
+
+def test_a_piece_taken_back_just_after_the_line_is_not_lost() -> None:
+    """Real game: 20... Rxh5 is answered by 22. Qxh5, right where the line used to be cut."""
+    fen = "r3k2r/pppq1pb1/3p1n2/5R1p/2B1P1pP/2PP2P1/PP6/RN1Q2K1 w kq - 1 16"
+    reply = ("d6d5 c4d5 e8c8 g1h2 f6d5 f5d5 d7e7 d5h5 h8h5 d1g4 e7e6 g4h5 d8d3 a1g1").split()
+    result = explain(fen, "b1a3", line("b1d2", cp=200), line(*reply, cp=130), loss=12)
+    assert "torre" not in result.text and result.reason != "loses_material"

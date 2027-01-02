@@ -25,13 +25,25 @@ uv run teachess serve
 
 Se abre en `http://127.0.0.1:8000`:
 
-- **Hoy**: la portada. Resuelve en el tablero un error de tus propias partidas (Stockfish valora tu respuesta y te explica el fallo); los que fallas vuelven a los pocos días. Mira tu punto débil y tus últimas partidas.
-- **Profesor**: tu profesor. Es Claude Code con tu suscripción (no gasta créditos de la API), en una terminal dentro de la web, con un tablero al lado. Estudia tus últimas partidas y empieza la clase por lo que más te conviene trabajar. Requiere tener [Claude Code](https://claude.com/claude-code) instalado y con sesión iniciada. La terminal integrada solo funciona en macOS y Linux; en Windows la clase se abre en tu propia terminal y el tablero de la web muestra las posiciones.
+- **Inicio**: la portada. Tu perfil de un vistazo: ELO y su curva, últimas partidas, precisión, aperturas, qué días juegas y lo que más te cuesta. Desde ahí entras en los ejercicios del día: resuelves en el tablero un error de tus propias partidas (Stockfish valora tu respuesta y te explica el fallo), y los que fallas vuelven a los pocos días.
+- **Teacher**: tu profesor. Le escribes lo que quieras, también sobre la jugada que estás mirando, y contesta con tus partidas y Stockfish. Lo responde el Claude Code instalado en tu equipo con tu suscripción: no gasta créditos de la API. También puedes elegir una IA gratuita, conectando una cuenta de OpenRouter; en la versión con instalador y en la página web pública es la única opción.
 - **Partidas**: cada partida en el tablero (insignia de cada jugada, por qué falla cada error, mejor jugada, cómo cambió tu probabilidad de ganar, explorador para probar jugadas).
 - **Progreso**: resultados, ELO, aperturas, errores, tiempo, conversión… y lo que ve el profesor.
-- **Importar** (botón en Partidas). Además, mientras la web está abierta, tus partidas nuevas de Chess.com/Lichess se importan y analizan solas al arrancar y cada 6 h (`TEACHESS_SYNC_HOURS`). Se analizan varias a la vez (`TEACHESS_WORKERS`) y cada una aparece en cuanto está lista; las ya analizadas quedan guardadas y no se repiten.
+- **Importar** (botón en Partidas). Además, mientras la web está abierta, tus partidas nuevas de Chess.com/Lichess se importan y analizan solas: al arrancar, cada 5 minutos con la web abierta y cada 6 h si no hay ninguna página abierta (`TEACHESS_SYNC_HOURS`; con 0, solo a mano). Cada una se puede ver a los pocos segundos con un análisis rápido, que se afina después en segundo plano (`TEACHESS_WORKERS`: procesadores que usa); las ya analizadas quedan guardadas y no se repiten.
 
 Sin la web, la misma clase se da desde Claude Code en esta carpeta: `/mcp__teachess__teacher` (o `/mcp__teachess__coach <id>` para una partida concreta). El chat por partida dentro de la web usa la API de pago de Anthropic y solo se activa si pones `ANTHROPIC_API_KEY` en `.env`.
+
+## Para usarlo sin el repositorio (Windows)
+
+El instalador `Teachess-instalador.exe` lo trae todo. Lo monta GitHub Actions («Instalador de Windows»). Al abrirlo, escribe tu usuario de Chess.com o Lichess.
+
+## Compartirlo con amigos desde tu PC
+
+1. Instala [Tailscale](https://tailscale.com/download) y entra con tu cuenta (plan gratuito Personal).
+2. Haz doble clic en `scripts/compartir.cmd`: elige tu usuario y contraseña, acepta el permiso que abre Tailscale y copia la invitación.
+3. Envía la invitación. Tus amigos solo necesitan el navegador, y tu PC tiene que estar encendido con Teachess abierto.
+
+Para dejar de compartir: `uv run teachess share --off`.
 
 ## Uso desde la terminal
 
@@ -58,3 +70,7 @@ uv run mypy src
 cd web && npm test && npm run typecheck   # frontend
 cd web && npm run dev                     # web en modo desarrollo (con `teachess serve` en marcha)
 ```
+
+## Licencia
+
+Teachess es software libre con licencia [GPL v3 o posterior](LICENSE). Incluye `python-chess` (GPL v3 o posterior) y, en el instalador de Windows, [Stockfish](https://github.com/official-stockfish/Stockfish) (GPL v3).

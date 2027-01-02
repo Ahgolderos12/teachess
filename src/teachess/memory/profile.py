@@ -13,7 +13,7 @@ import chess
 
 from teachess.memory.mistakes import ALLOWED_KINDS, Mistake, player_mistakes
 from teachess.memory.models import Thought
-from teachess.patterns.diagnosis import DEFAULT_WINDOW, diagnose
+from teachess.patterns.diagnosis import diagnose, recent_games
 from teachess.patterns.facts import GameFacts
 
 MAX_MEASURED = 4
@@ -77,7 +77,7 @@ def thought_dict(thought: Thought) -> dict[str, Any]:
 
 
 def suppositions(facts: list[GameFacts], thoughts: Sequence[Thought]) -> list[Supposition]:
-    recent = [f for f in facts if f.analysed][:DEFAULT_WINDOW]
+    recent = recent_games(facts)
     serious = [m for m in player_mistakes(recent) if m.serious]
     found = [
         _by_kind(
@@ -116,7 +116,7 @@ def _by_kind(
     return Supposition(
         kind,
         text,
-        f"En {len(hits)} de tus {len(serious)} últimos errores serios {reason}.",
+        f"En {len(hits)} de tus {len(serious)} últimos errores graves {reason}.",
         tuple(m.to_dict() for m in hits[:MAX_EXAMPLES]),
     )
 

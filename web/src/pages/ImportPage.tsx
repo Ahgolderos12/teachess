@@ -1,10 +1,14 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { api } from "../api";
+import { useAuth } from "../auth";
 import { Alert, JobProgress } from "../components/common";
 import { PLATFORM_LABELS } from "../format";
+import { IN_BROWSER } from "../local/client";
+import { openNewGame } from "../opening";
 import { useStatus } from "../status";
+import { useSync } from "../sync";
 import type { Color, ImportResult, Job, Platform } from "../types";
 
 const PLATFORMS: Platform[] = ["chesscom", "lichess", "pgn"];
@@ -12,9 +16,11 @@ const MAX_PGN_BYTES = 5_000_000;
 
 export function ImportPage() {
   const { status, reload: reloadStatus } = useStatus();
+  const { refresh: refreshSync } = useSync();
+  const navigate = useNavigate();
+  const { user: account } = useAuth().session;
   const [platform, setPlatform] = useState<Platform>("chesscom");
   const [user, setUser] = useState("");
-  const [maxGames, setMaxGames] = useState(20);
   const [pgn, setPgn] = useState("");
   const [color, setColor] = useState<Color | "">("");
   const [analyze, setAnalyze] = useState(true);
@@ -22,8 +28,9 @@ export function ImportPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const defaultUser = platform === "pgn" ? "" : (status?.default_users[platform] ?? "");
-  useEffect(() => setUser(defaultUser ?? ""), [defaultUser]);
+  const own = status?.default_users;
+  const defaultUser = (platform === "pgn" ? (own?.chesscom ?? own?.lichess) : own?.[platform]) ?? "";
+  useEffect(() => setUser(defaultUser), [defaultUser]);
   useEffect(() => {
     if (status && !status.stockfish) setAnalyze(false);
   }, [status]);
@@ -49,7 +56,6 @@ export function ImportPage() {
         await api.startImport({
           platform,
           user: user.trim() || undefined,
-          max_games: maxGames,
           pgn: platform === "pgn" ? pgn : undefined,
           color: platform === "pgn" && color ? color : null,
           analyze,
@@ -111,7 +117,7 @@ export function ImportPage() {
               />
             </label>
             <label className="field">
-              Tu color (si tu nombre no aparece en el PGN)
+              Tu color (solo se usa si tu nombre no aparece en el PGN)
               <select value={color} onChange={(e) => setColor(e.target.value as Color | "")}>
                 <option value="">Detectar por el nombre</option>
                 <option value="white">Blancas</option>
@@ -120,16 +126,10 @@ export function ImportPage() {
             </label>
           </>
         ) : (
-          <label className="field">
-            Máximo de partidas (las más recientes)
-            <input
-              type="number"
-              min={1}
-              max={500}
-              value={maxGames}
-              onChange={(e) => setMaxGames(Math.min(500, Math.max(1, Number(e.target.value) || 1)))}
-            />
-          </label>
+          <p className="muted small">
+            Se traen todas tus partidas: primero las más recientes y después las anteriores, en segundo
+            plano.
+          </p>
         )}
 
         <label className="checkbox">
@@ -160,9 +160,23 @@ export function ImportPage() {
       {job && (
         <JobProgress
           job={job}
-          onFinish={() => reloadStatus()}
+          onGame={(gameId, running) => openNewGame(navigate, gameId, running)}
+          onFinish={(finished) => {
+            reloadStatus();
+            refreshSync();
+            // Not being analysed now: already stored, or the player did not ask for it.
+            const single = finished.result?.game_id;
+            if (single && finished.game_id === null) openNewGame(navigate, single, null);
+          }}
           renderResult={(result) => <ImportSummary result={result} />}
         />
+      )}
+
+      {!account && (
+        <p className="muted">
+          Tus usuarios de Chess.com y Lichess{IN_BROWSER ? ", y la copia de tus datos," : ""} están en{" "}
+          <Link to="/settings">Ajustes</Link>.
+        </p>
       )}
     </section>
   );
@@ -175,7 +189,7 @@ function ImportSummary({ result }: { result: ImportResult }) {
         <strong>{result.new}</strong> partida(s) nueva(s), {result.existing} ya importada(s),{" "}
         {result.skipped} descartada(s) (variantes, partidas inválidas o en las que no jugabas).
       </p>
-      {result.analysis && <p>Analizadas: {result.analysis.analyzed} (profundidad {result.analysis.depth}).</p>}
+      {result.analysis && <p>Analizadas: {result.analysis.analyzed}.{" "}{IN_BROWSER ? "" : "Se afinan en segundo plano."}</p>}
       {result.analysis_error && <p>No se pudieron analizar: {result.analysis_error}</p>}
       <p>
         <Link to={`/?user=${encodeURIComponent(result.username)}`}>Ver las partidas</Link>

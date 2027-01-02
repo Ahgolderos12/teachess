@@ -59,5 +59,13 @@ $uv = (Get-Command uv -ErrorAction SilentlyContinue).Source
 if (-not $uv) { $uv = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\astral-sh.uv_Microsoft.Winget.Source_8wekyb3d8bbwe\uv.exe" }
 $options = @('--port', $Port)
 if ($NoBrowser) { $options += '--no-open-browser' }
-& $uv run teachess serve @options
+
+# Update the installed packages. Windows does not let uv replace teachess.exe while something else
+# (a Claude Code session) has it open: then only the packages it needs are updated.
+& $uv sync --quiet
+if ($LASTEXITCODE) {
+    & $uv sync --quiet --inexact --no-install-project
+    if ($LASTEXITCODE) { Write-Host 'No se han podido actualizar los componentes; abro Teachess con los que hay.' }
+}
+& $uv run --no-sync teachess serve @options
 if ($LASTEXITCODE) { Read-Host 'Teachess se ha cerrado. Pulsa Intro' }

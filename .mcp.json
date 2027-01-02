@@ -5,6 +5,8 @@
       "args": [
         "run",
         "--quiet",
+        "python",
+        "-m",
         "teachess",
         "mcp"
       ]

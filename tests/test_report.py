@@ -68,7 +68,7 @@ def test_game_report_accuracy_of_both_sides(conn: sqlite3.Connection) -> None:
     as_black = load_game_report(conn, game_id(conn, "g1"))
     as_white = load_game_report(conn, game_id(conn, "g2"))
     assert as_black is not None and as_white is not None
-    assert as_black.accuracy == pytest.approx(66.7, abs=0.1)  # two perfect moves and a blunder
+    assert as_black.accuracy == pytest.approx(31, abs=1)  # two perfect moves and a blunder
     assert as_black.opponent_accuracy == as_white.accuracy
     assert as_white.opponent_accuracy == as_black.accuracy
 
@@ -87,8 +87,8 @@ def test_user_report_aggregates(conn: sqlite3.Connection) -> None:
     report = load_user_report(conn, "ALICE")
     assert len(report.games) == 2
     assert report.pending == 1
-    assert report.counts == {"blunder": 1, "inaccuracy": 1}
-    assert report.by_phase["opening"] == {"blunder": 1, "inaccuracy": 1}
+    assert report.counts == {"blunder": 1, "mistake": 1}
+    assert report.by_phase["opening"] == {"blunder": 1, "mistake": 1}
     assert [g.stored.game.external_id for g in report.worst_games()] == ["g1", "g2"]
 
 

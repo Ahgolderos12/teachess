@@ -4,9 +4,13 @@ Everything here is measured, never guessed: results and clocks come from the PGN
 judgement about a move comes from the Stockfish analysis already saved in the database.
 """
 
+import gc
 import io
 import re
 import sqlite3
+import threading
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -16,11 +20,22 @@ import chess.pgn
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.models import MoveAnalysis
-from teachess.engine.scoring import MISTAKE_WIN, win_percent
-from teachess.report.builder import mover, opening_name
+from teachess.engine.scoring import (
+    ACCEPTABLE_WIN,
+    MISTAKE_WIN,
+    SERIOUS_WIN,
+    accuracy,
+    game_rating,
+    game_rating_losses,
+    played_loss,
+    win_percent,
+)
+from teachess.patterns.opening_names import opening_family
+from teachess.report.builder import mover, opening_name, pgn_headers
 
 Outcome = Literal["win", "draw", "loss"]
 TimeClass = Literal["bullet", "blitz", "rapid", "daily"]
+TIME_CLASSES: tuple[TimeClass, ...] = ("bullet", "blitz", "rapid", "daily")
 Termination = Literal[
     "checkmate", "resignation", "time", "abandoned", "agreement", "repetition",
     "stalemate", "insufficient", "other",
@@ -32,8 +47,9 @@ SCORE: dict[Outcome, float] = {"win": 1.0, "draw": 0.5, "loss": 0.0}
 LOST_BELOW_WIN = 50.0
 # Advantage considered decisive (win probability >= 80 % is about +3.8 pawns).
 DECISIVE_WIN = 80.0
-
-_OPENING_KEYWORDS = {"Opening", "Defense", "Defence", "Game", "Gambit", "Attack", "System"}
+TIME_TROUBLE_FRACTION = 0.10  # less than 10 % of the base time left
+# An error is hasty when played in `quick_seconds` with at least this share of the time left.
+HASTY_MIN_CLOCK_FRACTION = 0.25
 
 
 @dataclass(frozen=True)
@@ -44,6 +60,19 @@ class UserMove:
     move_number: int
     win_after: float  # player's win probability after the move (0-100)
     seconds_spent: float | None  # thinking time, from consecutive %clk values
+
+
+@dataclass(frozen=True)
+class SideCounts:
+    """What one side did in a game, to compare both players area by area (see skills.py)."""
+
+    opening_errors: int  # mistakes or worse in the opening
+    blunders: int
+    chances: int  # serious errors of the other side that it could answer
+    taken: int  # of those, the ones answered well
+    winning: bool  # it had a clearly won position...
+    converted: bool  # ...and won the game
+    clock_errors: int | None  # serious errors rushed or in time trouble, and losing on time
 
 
 @dataclass(frozen=True)
@@ -64,6 +93,10 @@ class GameFacts:
     # Ratings before the game (Chess.com ones are estimated, see estimate_pre_game_ratings).
     user_elo_before: int | None = None
     opponent_elo_before: int | None = None
+    final_fen: str = chess.STARTING_FEN
+    accuracy: float | None = None  # of the player, 0-100
+    worth: int | None = None  # rating the player's moves were worth (scoring.game_rating)
+    sides: tuple[SideCounts, SideCounts] | None = None  # the player and the rival, if analysed
 
     @property
     def game_id(self) -> int:
@@ -79,11 +112,7 @@ class GameFacts:
 
     @property
     def time_class(self) -> TimeClass:
-        """Chess.com-style class from the estimated duration (base + 40 × increment)."""
-        if self.base_seconds is None:
-            return "daily"
-        estimate = self.base_seconds + 40 * self.increment
-        return "bullet" if estimate < 180 else "blitz" if estimate < 600 else "rapid"
+        return time_class(self.base_seconds, self.increment)
 
     @property
     def opponent(self) -> str:
@@ -100,7 +129,7 @@ class GameFacts:
         if self.outcome == "win" or not self.user_moves:
             return None
         for user_move in self.user_moves:
-            if user_move.move.win_loss < MISTAKE_WIN:
+            if user_move.move.win_loss < SERIOUS_WIN:
                 continue
             start = user_move.move.ply - 1  # index of this ply in win_curve
             if all(w < LOST_BELOW_WIN for w in self.win_curve[start:]):
@@ -116,9 +145,8 @@ class GameFacts:
 
 def build_game_facts(stored: StoredGame, moves: list[MoveAnalysis] | None) -> GameFacts:
     game = stored.game
-    pgn_game = chess.pgn.read_game(io.StringIO(game.pgn))
-    headers = pgn_game.headers if pgn_game is not None else chess.pgn.Headers()
-    final_board = pgn_game.end().board() if pgn_game is not None else chess.Board()
+    headers = pgn_headers(game.pgn)
+    final_board = _final_board(game.pgn, headers)
     base, increment = parse_time_control(game.time_control)
     user_color = chess.WHITE if game.user_color == "white" else chess.BLACK
     opening = opening_name(game.pgn)
@@ -129,10 +157,24 @@ def build_game_facts(stored: StoredGame, moves: list[MoveAnalysis] | None) -> Ga
     user_elo = _int_or_none(headers.get(elo_keys[0]))
     opponent_elo = _int_or_none(headers.get(elo_keys[1]))
     pre_game_in_pgn = game.platform != "chesscom"  # Lichess PGNs carry pre-game ratings
+    outcome = outcome_for(game.result, game.user_color)
+    termination = parse_termination(headers.get("Termination", ""), final_board)
+    sides = None
+    if analysed:
+        rival_moves = _user_moves(moves or [], not user_color, base, increment)
+        lost_on_time = termination == "time"
+        sides = (
+            _side_counts(
+                user_moves, rival_moves, base, outcome == "win", lost_on_time and outcome == "loss"
+            ),
+            _side_counts(
+                rival_moves, user_moves, base, outcome == "loss", lost_on_time and outcome == "win"
+            ),
+        )
     return GameFacts(
         stored=stored,
-        outcome=outcome_for(game.result, game.user_color),
-        termination=parse_termination(headers.get("Termination", ""), final_board),
+        outcome=outcome,
+        termination=termination,
         base_seconds=base,
         increment=increment,
         opening=opening,
@@ -145,16 +187,147 @@ def build_game_facts(stored: StoredGame, moves: list[MoveAnalysis] | None) -> Ga
         win_curve=curve,
         user_elo_before=user_elo if pre_game_in_pgn else None,
         opponent_elo_before=opponent_elo if pre_game_in_pgn else None,
+        final_fen=final_board.fen(),
+        accuracy=accuracy(played_loss(um.move) for um in user_moves),
+        worth=game_rating(
+            accuracy(game_rating_losses(um.move for um in user_moves)),
+            user_elo,
+            len(user_moves),
+            SCORE[outcome] if outcome else None,
+        ),
+        sides=sides,
     )
 
 
+def _side_counts(
+    moves: tuple[UserMove, ...],
+    rival_moves: tuple[UserMove, ...],
+    base_seconds: int | None,
+    won: bool,
+    lost_on_time: bool,
+) -> SideCounts:
+    serious = [um for um in moves if um.move.win_loss >= SERIOUS_WIN]
+    answers = {um.move.ply: um.move.win_loss for um in moves}
+    chances = [
+        answers[um.move.ply + 1]
+        for um in rival_moves
+        if um.move.win_loss >= SERIOUS_WIN and um.move.ply + 1 in answers
+    ]
+    winning = sustained_advantage(moves) is not None
+    timed = base_seconds is not None and any(um.move.clock_seconds is not None for um in moves)
+    return SideCounts(
+        opening_errors=sum(
+            um.move.phase == "opening" and um.move.win_loss >= MISTAKE_WIN for um in moves
+        ),
+        blunders=len(serious),
+        chances=len(chances),
+        taken=sum(loss < ACCEPTABLE_WIN for loss in chances),
+        winning=winning,
+        converted=winning and won,
+        clock_errors=sum(_blames_clock(um, base_seconds) for um in serious) + lost_on_time
+        if timed and base_seconds
+        else None,
+    )
+
+
+def _blames_clock(um: UserMove, base_seconds: int | None) -> bool:
+    """A move played in time trouble, or in a moment with plenty of time left."""
+    if not base_seconds or um.move.clock_seconds is None:
+        return False
+    left = um.move.clock_seconds / base_seconds
+    if left < TIME_TROUBLE_FRACTION:
+        return True
+    spent = um.seconds_spent
+    return (
+        spent is not None
+        and spent <= quick_seconds(base_seconds)
+        and left >= HASTY_MIN_CLOCK_FRACTION
+    )
+
+
+def quick_seconds(base_seconds: int) -> float:
+    """Longest thinking time that counts as playing without thinking."""
+    return max(2.0, base_seconds / 100)
+
+
+def sustained_advantage(moves: tuple[UserMove, ...]) -> UserMove | None:
+    """First of two consecutive own moves leaving a decisive advantage."""
+    for current, following in zip(moves, moves[1:], strict=False):
+        if current.win_after >= DECISIVE_WIN and following.win_after >= DECISIVE_WIN:
+            return current
+    return None
+
+
+def moves_of(
+    facts: GameFacts, moves: Sequence[MoveAnalysis], *, by_user: bool
+) -> tuple[UserMove, ...]:
+    """One side's moves, with the win probability and the clock seen from that side."""
+    if by_user:
+        return facts.user_moves
+    rival = chess.BLACK if facts.stored.game.user_color == "white" else chess.WHITE
+    return _user_moves(moves, rival, facts.base_seconds, facts.increment)
+
+
+_MOVE_NUMBER = re.compile(r"(?<![\d.:])(\d+)\.+\s?[KQRBNOa-h]")
+
+
+def _final_board(pgn: str, headers: chess.pgn.Headers) -> chess.Board:
+    """Chess.com writes the last position in the headers: far quicker than playing the moves."""
+    try:
+        board = chess.Board(headers["CurrentPosition"])
+        # In most of the older games that position says it is move 1, 2 or 3.
+        numbers = _MOVE_NUMBER.findall(pgn[pgn.rfind("]\n") + 1 :][-400:])
+        if numbers:
+            board.fullmove_number = int(numbers[-1]) + (board.turn == chess.WHITE)
+        return board
+    except (KeyError, ValueError):
+        pgn_game = chess.pgn.read_game(io.StringIO(pgn))
+        return pgn_game.end().board() if pgn_game is not None else chess.Board()
+
+
+# Facts of each game, by database and id, with what they were read from. Every page needs those
+# of all the games, and a game only changes when it is analysed again.
+_known: dict[tuple[str, int], tuple[tuple[StoredGame, int], GameFacts]] = {}
+_known_lock = threading.Lock()
+
+
+@contextmanager
+def _no_collection() -> Iterator[None]:
+    """Python's garbage collector goes over everything again and again while hundreds of
+    thousands of moves are read, and none of them is garbage."""
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        gc.freeze()  # they stay for as long as Teachess is open: no need to look at them again
+        if enabled:
+            gc.enable()
+
+
 def load_facts(conn: sqlite3.Connection, username: str) -> list[GameFacts]:
-    """Facts for every imported game of the player, newest first."""
+    """Facts for the player's games, newest first; without the casual ones if they
+    do not want them counted.
+
+    Everything worked out from several games must start here, so that it respects that choice.
+    """
+    database = conn.execute("PRAGMA database_list").fetchone()[2]
+    versions = repo.list_analysis_versions(conn)
     facts = []
-    for stored in repo.list_games(conn, username=username):
-        moves = repo.get_move_analysis(conn, stored.id) if stored.analyzed_depth else None
-        facts.append(build_game_facts(stored, moves))
-    return estimate_pre_game_ratings(facts)
+    with _known_lock, _no_collection():  # several pages ask at once: the first one does the work
+        for stored in repo.list_games(conn, username=username):
+            source = (stored, versions.get(stored.id, 0))
+            known = _known.get((database, stored.id)) if database else None
+            if known is None or known[0] != source:
+                moves = repo.get_move_analysis(conn, stored.id) if stored.analyzed_depth else None
+                known = (source, build_game_facts(stored, moves))
+                if database:
+                    _known[database, stored.id] = known
+            facts.append(known[1])
+    facts = estimate_pre_game_ratings(facts)
+    if not repo.get_preferences(conn).count_casual:
+        facts = [f for f in facts if f.stored.game.rated is not False]
+    return facts
 
 
 def estimate_pre_game_ratings(facts: list[GameFacts]) -> list[GameFacts]:
@@ -171,12 +344,18 @@ def estimate_pre_game_ratings(facts: list[GameFacts]) -> list[GameFacts]:
     for time_class in {f.time_class for f in chesscom}:
         games = sorted(
             (f for f in chesscom if f.time_class == time_class),
-            key=lambda f: (f.stored.game.played_at or "", f.game_id),
+            key=lambda f: (f.stored.sort_date, f.game_id),
         )
-        k = _k_factor(games)
+        k = _k_factor([f for f in games if f.stored.game.rated is not False])
         previous: int | None = None
         for f in games:
             after = f.user_elo or 0
+            if f.stored.game.rated is False:  # it moved no rating
+                estimated[f.game_id] = replace(
+                    f, user_elo_before=after, opponent_elo_before=f.opponent_elo
+                )
+                previous = after  # the rating the player had then
+                continue
             if previous is not None:
                 change = after - previous
             elif f.opponent_elo and f.outcome:
@@ -221,6 +400,14 @@ def outcome_for(result: str, user_color: str) -> Outcome | None:
     return "win" if white_won == (user_color == "white") else "loss"
 
 
+def time_class(base_seconds: int | None, increment: int) -> TimeClass:
+    """Chess.com-style class from the estimated duration (base + 40 × increment)."""
+    if base_seconds is None:
+        return "daily"
+    estimate = base_seconds + 40 * increment
+    return "bullet" if estimate < 180 else "blitz" if estimate < 600 else "rapid"
+
+
 def parse_time_control(time_control: str | None) -> tuple[int | None, int]:
     """'600+5' -> (600, 5); '300' -> (300, 0); daily ('1/86400') or unknown -> (None, 0)."""
     if not time_control:
@@ -253,21 +440,8 @@ def parse_termination(text: str, final_board: chess.Board) -> Termination:
     return "other"
 
 
-def opening_family(name: str | None) -> str | None:
-    """'Sicilian Defense Alapin Variation 2...d5' -> 'Sicilian Defense'."""
-    if not name:
-        return None
-    words = name.split()
-    for index, word in enumerate(words):
-        if word in _OPENING_KEYWORDS:
-            return " ".join(words[: index + 1])
-        if any(char.isdigit() for char in word):
-            return " ".join(words[: min(index, 3)]) or name
-    return " ".join(words[:3])
-
-
 def _user_moves(
-    moves: list[MoveAnalysis], user_color: chess.Color, base: int | None, increment: int
+    moves: Sequence[MoveAnalysis], user_color: chess.Color, base: int | None, increment: int
 ) -> tuple[UserMove, ...]:
     result = []
     previous_clock: float | None = float(base) if base is not None else None
@@ -281,7 +455,7 @@ def _user_moves(
         result.append(
             UserMove(
                 move=m,
-                move_number=chess.Board(m.fen_before).fullmove_number,
+                move_number=int(m.fen_before.rsplit(" ", 1)[1]),
                 win_after=_user_win(m, user_color),
                 seconds_spent=spent,
             )

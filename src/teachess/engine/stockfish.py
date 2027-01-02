@@ -1,5 +1,6 @@
 """Stockfish UCI wrapper with a (FEN, depth) cache."""
 
+import contextlib
 from pathlib import Path
 from types import TracebackType
 from typing import Self
@@ -43,7 +44,9 @@ class StockfishEngine:
         tb: TracebackType | None,
     ) -> None:
         if self._engine is not None:
-            self._engine.quit()
+            # Ctrl+C in a Windows console also closes Stockfish: quit() would fail.
+            with contextlib.suppress(chess.engine.EngineTerminatedError):
+                self._engine.quit()
             self._engine = None
 
     def analyse(self, board: chess.Board, depth: int) -> PositionEval:
@@ -55,7 +58,7 @@ class StockfishEngine:
             return cached
 
         if board.is_game_over():
-            result = PositionEval(*_terminal_score(board), best_move=None, pv=(), depth=0)
+            result = PositionEval(*terminal_score(board), best_move=None, pv=(), depth=0)
         else:
             limit = chess.engine.Limit(depth=depth, time=self._soft_time_limit)
             lines = self._engine.analyse(board, limit, multipv=ENGINE_LINES)
@@ -76,7 +79,7 @@ class StockfishEngine:
         return result
 
 
-def _terminal_score(board: chess.Board) -> tuple[int | None, int | None]:
+def terminal_score(board: chess.Board) -> tuple[int | None, int | None]:
     outcome = board.outcome()
     if outcome is None or outcome.winner is None:
         return 0, None

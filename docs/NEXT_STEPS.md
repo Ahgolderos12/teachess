@@ -5,11 +5,169 @@
 ## Dónde estamos
 
 - **Todo está en `main`**: Fase 1, Fase 2 (coach por MCP y por API), aplicación web (`uv run teachess serve`, ver `docs/WEB_PLAN.md`) y Teacher.
-- 308 tests de backend pasan (en Linux, 4 omitidos) y 32 de frontend, igual que `ruff` y la compilación web (2026-12-30). En Windows `mypy` da 9 errores en `api/terminal.py`, que usa funciones solo de macOS/Linux.
+- 308 tests de backend pasan (en Linux, 4 omitidos) y 32 de frontend, igual que `ruff` y la compilación web (2026-12-30).
 - **Clasificación por probabilidad de victoria implementada** (2026-11-25). La base local se migró a la versión 2 del esquema: con tus 10 partidas, errores graves 19 → 7, errores 56 → 9, imprecisiones 33 → 27 (igual que la simulación). Un `analyze --reanalyze --depth 14` desde caché da exactamente lo mismo que la migración.
 - Probado de punta a punta con Stockfish real usando un archivo PGN local.
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
+
+## Casillas en rojo (2027-01-02)
+
+- [x] Clic derecho sobre una casilla la marca en rojo, como en Chess.com, en todos los tableros. Versión web 48.
+
+## Progreso: dos cifras mal (2027-01-02)
+
+- [x] La duración de las partidas: en las antiguas de Chess.com (1316 de 1492 del usuario) la posición final de su PGN dice que es la jugada 1, 2 o 3. El número sale ahora de las jugadas. Las diarias de 1, 3 y 7 días ya se distinguen. Versión web 45.
+- [x] Simplificar Progreso como en la maqueta que eligió (decisiones en `CLAUDE.md`). Versión web 47.
+- [ ] Su opinión con sus partidas.
+
+## Aperturas en el iPhone: flecha gigante (2027-01-02)
+
+- [x] La flecha de cada fila no tenía tamaño y Safari la hacía de casi 340 px. Reproducido y corregido con WebKit; las 14 pantallas, medidas también en WebKit a tamaño de móvil y ordenador. De lo que borró la PR 84 no falta ningún otro estilo. Versión web 52.
+
+## Aperturas: tablero gigante (2027-01-02)
+
+- [x] Al quitar de Partidas la partida para repasar se borraron estilos que también usaba Aperturas, y su tablero llenaba la pantalla. Ahora Aperturas tiene los suyos (`.opening-highlight`) y un test los vigila. Versión web 44.
+
+## Correcciones sobre la maqueta (2027-01-02)
+
+- [x] Las 29 del usuario (decisiones en `CLAUDE.md`). Versión web 43.
+- [ ] Que las pruebe en su PC y en su móvil, sobre todo el tablero del móvil y las animaciones.
+
+## Tablero de análisis y editor (2027-01-02)
+
+- [x] Sección «Tablero»: analizar desde cualquier posición y montar una a mano. Decisiones en `CLAUDE.md`. Versión web 38.
+- [ ] Que el usuario lo pruebe en su PC y en su móvil.
+
+## Inicio: cómo estás jugando y ELO por áreas (2027-01-02)
+
+- [x] ELO estimado, últimas 30 partidas y ELO por áreas en Inicio. Decisiones en `CLAUDE.md`. Probado con una copia de las partidas del usuario. Versión web 37.
+- [ ] Que el usuario diga si las notas de cada área le cuadran (constantes en `patterns/skills.py`).
+
+## Análisis animado (2027-01-02)
+
+- [x] Abrir una partida sin analizar la juega en el tablero mientras Stockfish la analiza (decisiones en `CLAUDE.md`). Probado con Stockfish real en el servidor local y en la versión web, en ordenador y móvil, con partidas simuladas.
+- [ ] Falta la opinión del usuario: ritmo y paradas (`web/src/replay.ts`).
+- Importar (página, ↻ o aviso de partida nueva) abre la partida y la juega en el tablero (pedido por el usuario, que no llegaba a ver la animación). Falta su opinión.
+
+## ELO ganado o perdido en el análisis (2027-01-02)
+
+- [x] El mismo triángulo de Partidas, junto al ELO del jugador en el análisis. Versión web 27; en la 29, también cuenta el ELO que dicen las partidas no evaluadas.
+
+## Sonidos y jugadas brillantes (2027-01-02)
+
+- [x] Sonidos nuevos de las jugadas y destello con campanillas en las brillantes. Decisiones en `CLAUDE.md`. Versión web 25.
+- [x] Le gusta el de las brillantes. Los demás son ahora grabaciones de licencia libre. Versión web 32.
+- [x] Cargar sonidos propios en Ajustes, solo en ese navegador. Versión web 34.
+- [x] Golpes de madera grave, elegidos por el usuario entre dos muestras. Versión web 36.
+- [x] Tras oírlos puestos, prefirió los secos. Versión web 43.
+- [ ] Sonido en el iPhone, también en silencio. Versión web 50; falta que el usuario lo pruebe.
+- [x] El sonido vuelve a estar encendido en todos los dispositivos. Versión web 53.
+- [ ] Que el usuario cargue los suyos y diga si le vale así.
+
+## Pegar una partida recién jugada (2027-01-02)
+
+- [x] «Pegar partida» con el PGN copiado de Chess.com, y el enlace en espera. Decisiones en `CLAUDE.md`. Versión web 24.
+- [ ] Que el usuario lo pruebe en su móvil con una partida recién acabada.
+
+## Previsualización de Partidas (2027-01-02)
+
+- [x] El tablero de cada partida (en Partidas y en Inicio) es el final, con la insignia de la última jugada más pequeña. Versión web 23.
+
+## Filtros, favoritas, enlace y lección (2027-01-01)
+
+- [x] Filtros de Partidas, favoritas, compartir el análisis con un enlace y una lección por partida. Decisiones en `CLAUDE.md`. Versión web 20.
+- [ ] Que el usuario lo vea con sus partidas y pruebe un enlace en un móvil real.
+
+## Aperturas (2027-01-01)
+
+- [x] Rediseño, sin repetidas y con los nombres en español. Decisiones en `CLAUDE.md`.
+- [ ] Que el usuario lo vea con sus partidas.
+- [x] Árbol de aperturas, «Paso a paso» y «Mapa» con un tablero en cada casilla.
+- [ ] Que el usuario diga si el mapa se entiende sin saber notación.
+
+## Fallos vistos con las partidas del usuario (2027-01-01)
+
+- [x] Un solo «Ahgolderos», patrones con las partidas recientes, cifras de Progreso con su rango y nada tapado en el móvil ni en ventanas medianas. Decisiones en `CLAUDE.md`.
+- [ ] Que el usuario lo vea en su móvil.
+
+## Metas, comparación y Ajustes (2027-01-01)
+
+- [x] «Tu semana» y «Tu meta» en Inicio, últimos 3 meses y sesiones en Progreso, Ajustes a dos columnas. Decisiones en `CLAUDE.md`. Versión web 19 (compara con la última etapa jugada si hubo un parón; cada precisión se calcula una vez).
+- [ ] Que el usuario lo vea con sus partidas.
+
+## Personalizar el aspecto (2027-01-01)
+
+- [x] Fondo, tablero, piezas, diseño y color de las flechas a elegir en Ajustes, y fondo de entrada que no es blanco. Decisiones en `CLAUDE.md`.
+- [x] Aprobado por el usuario; en la versión web 14.
+- [ ] Que lo vea y decidir si quiere también un tema oscuro.
+
+## Inicio con el perfil del jugador (2027-01-01)
+
+- [x] Hecho y probado en Chromium, ordenador y tamaño móvil, con partidas inventadas. Decisiones en `CLAUDE.md`.
+- [x] Aprobado por el usuario; en la versión web 11.
+- [ ] Que lo vea con sus partidas.
+- Comentarios del usuario sobre las capturas (PR 50, web versión 12): apertura, ritmo y fecha se distinguen por su aspecto en Inicio y en Partidas, y «Últimas partidas» de Inicio deja fuera las no evaluadas si no las cuenta. El resto de Inicio ya lo respetaba.
+- Las no evaluadas no cuentan de entrada (pedido por el usuario el 2027-01-01); quien ya tocó sus Ajustes conserva lo que eligió.
+- De su Notion (2027-01-01): filtro «Evaluadas» en Partidas en lugar de «No evaluadas», y ritmo, fecha y color en el análisis con el diseño de Partidas.
+
+## Aviso para instalar en el móvil (2027-01-01)
+
+- [x] Hecho y probado en Chromium con tamaño de iPhone y de Android. Decisiones en `CLAUDE.md`.
+- [ ] Publicarlo y probar la instalación en un iPhone y un Android de verdad.
+
+## Insignias en Progreso (2027-01-01)
+
+- [x] «Tus insignias de cada mes» en Progreso. Decisiones en `CLAUDE.md`.
+- [ ] Que el usuario la vea con sus partidas y publicar la versión web.
+
+## Parecerse al análisis de Chess.com (2027-01-01)
+
+- [x] Límites de error de Chess.com, «Genial» al castigar un error, precisión y ELO de la partida ajustados con datos reales. Decisiones en `CLAUDE.md`.
+- [x] ELO de la partida: una victoria ya no tapa una partida llena de errores (1050 → 250 en la que señaló el usuario).
+- [x] ELO de la partida: las jugadas hechas con la partida ya perdida no cuentan (1150 → 250 contra michailfisch, como Chess.com).
+- [ ] Que el usuario diga si ahora cuadra. Con más capturas de revisiones se afina el ELO de la partida.
+
+## Ajustes y partidas no evaluadas (2027-01-01)
+
+- [x] Página de Ajustes y opción para no contar las partidas no evaluadas. Decisiones en `CLAUDE.md`.
+- [ ] Que el usuario diga si echa en falta algún ajuste.
+
+## Barra flotante de cristal en el móvil (2026-12-31)
+
+- [x] Hecha y probada en Chromium con tamaño de iPhone. Decisiones en `CLAUDE.md`.
+- [ ] Publicarla y que el usuario la vea en su iPhone (Safari, con y sin la barra del navegador).
+
+## Todas las partidas, no solo 50 (2026-12-31)
+
+- [x] El historial entero se descarga y analiza en segundo plano, en el PC y en la versión web. Decisiones en `CLAUDE.md`.
+- [ ] Comprobarlo con el historial real del usuario y publicar la versión web.
+
+## Análisis en una sola pantalla (2026-12-31)
+
+- [x] Notas del usuario en Notion y sus comentarios sobre la muestra, en `claude/project-thread-ekzmsm`. Decisiones en `CLAUDE.md`.
+- [x] Pidió subirlo el 2026-12-31. Se junta en `claude/project-thread-thdtvr` y se publica en la web.
+- [x] Calibrar `scoring.game_rating` con la puntuación que le da Chess.com (dos partidas, 2027-01-01).
+
+## Partidas, Aperturas y carga instantánea (2026-12-30)
+
+- [x] Partidas y Aperturas rediseñadas, tablas ordenables, secciones cargadas de antemano y logo reducido. Decisiones en `CLAUDE.md`.
+- [x] Aprobadas y fusionadas en `claude/project-thread-thdtvr` (PR #27).
+- [ ] Comprobar los tiempos en el PC del usuario, con sus partidas.
+- [x] El mismo repaso a Progreso, Hoy y Teacher (decisiones en `CLAUDE.md`).
+- [x] Aprobadas y fusionadas (PR #29).
+
+## Versión web sin servidor para los amigos (2026-12-30, en la PR #10)
+
+- [x] El programa entero corre en el navegador (`npm run build:browser`, `src/teachess/browser.py`, `web/src/local/`). Probado en Chromium, escritorio y tamaño móvil, con Chess.com simulado.
+- [x] Chess.com y Lichess dejan descargar partidas desde otra página: comprobado con `fetch` en el PC del usuario (falta repetirlo desde una dirección pública).
+- [ ] Que el usuario la vea; probarla en un móvil de verdad y en Safari y Firefox.
+- [x] Publicada el 2026-12-30 en https://ahgolderos12.github.io/teachess/ (aprobado por el usuario). Para publicar una versión nueva: probarla y subir el número de `packaging/web-release.txt`. El entorno `github-pages` permite `main` y `claude/project-thread-thdtvr`; otra rama necesita su regla.
+- [ ] Probarla en un iPhone de verdad y con partidas reales de Chess.com y Lichess.
+- [x] Chat del Teacher con la IA gratuita, cada persona con su cuenta de OpenRouter (2026-12-31). Probado en Chromium con un OpenRouter simulado.
+- [x] OpenRouter admite llamadas desde cualquier página web (CORS `*`, comprobado el 2026-12-31 desde el PC del usuario, sin clave).
+- [ ] Probar ese chat una vez en la página publicada, con una cuenta real.
+- El instalador de Windows queda guardado, sin probar en un Windows.
 
 ## Rediseño «Verde torneo» (terminado, en la PR #6)
 
@@ -30,9 +188,34 @@ Cuatro hilos, cada uno con su rama y su PR. La lista viva está en la página «
 2. **Analizador** (`engine/`): más motivos (clavadas, descubiertas, peones débiles, cambios malos) y datos para dibujarlos en el tablero, como en Chessigma; libro de aperturas con la jugada en que se sale; doble comprobación de las jugadas dudosas; errores al nivel del jugador.
    **[Hecho el 2026-12-30, en la PR #6]**: ver «Analizador» abajo.
 3. **Teacher**: presente desde Hoy, con icono propio y minimizable a un botón en todas las pantallas; integrado por API para cualquiera que abra la web (sustituye a la terminal); «¿Qué estabas pensando?» con memoria.
-4. **Nube y amigos**: publicar la web, una cuenta por persona con los datos separados, y un botón de opiniones.
+4. **Nube y amigos**: publicar la web, y una cuenta por persona con los datos separados.
 
 El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos archivos), y abrir el Teacher a los amigos necesita antes las cuentas del hilo 4 para limitar el gasto. Por decidir: cómo se paga la IA y dónde se publica.
+
+## Rediseño del análisis de partida (2026-12-30)
+
+- [x] Cabecera, historia en tres partes, relojes, gráfica e insignias junto al tablero, estadísticas, Aperturas y menú minimizable.
+- [ ] Que el usuario dé el visto bueno al diseño (se le enseñó una muestra interactiva) y lo pruebe con sus partidas.
+- [ ] La versión que funcione solo en el navegador tiene que portar `story.py`, `insights.py` y `openings.py`.
+
+## Tablero y variantes (2026-12-30, lista del usuario en Notion)
+
+- [x] Flechas del jugador en amarillo, movimientos posibles en todos los tableros, secuencia completa en «¿Por qué?», flecha constante de la mejor jugada y variantes en la lista de jugadas. Decisiones en `CLAUDE.md`.
+- [x] Clavadas y demás dibujadas como en Chessigma, con sus seis capturas de referencia (2026-12-31).
+- [x] Flechas con diseño propio, «Estela», en lugar de las de Chessigma; también las que dibuja el jugador (2027-01-01).
+- [ ] Que el usuario lo pruebe con sus partidas.
+
+## Análisis rápido (hilo 4, primer paso)
+
+- [x] Primera pasada en segundos y afinado a profundidad completa en segundo plano (cifras en `CLAUDE.md`).
+- [ ] Que el usuario lo pruebe en su PC con sus partidas.
+- [x] Cómo lo prueban los amigos: cada uno se lo descarga (instalador de Windows, `packaging/`). Oracle falló al registrarse y el usuario no quiere que su PC sea un servidor (2026-12-30).
+- [x] Licencia GPL v3 o posterior y permiso del usuario para publicar la descarga cuando el instalador pase la prueba en GitHub (2026-12-30). Falta la prueba: después, etiqueta `v0.1.0`.
+- [ ] Publicar la descarga (etiqueta `v…`), con el visto bueno del usuario. Después: avisar dentro del programa cuando haya versión nueva.
+- [x] Cuentas con contraseña, invitaciones y datos separados (decisiones en `CLAUDE.md`).
+- [ ] Si se retoma Oracle, publicarlo allí, con el visto bueno del usuario: servidor, dominio con https, Stockfish para ARM, copias de seguridad automáticas y `TEACHESS_WORKERS=2`.
+- Botón de opiniones: descartado por el usuario (2027-01-01).
+- [ ] Teacher con IA para los amigos: programado con OpenRouter en el instalador, cada uno con su cuenta gratuita (decisiones en `CLAUDE.md`). Probado con una cuenta real: responde en 5-7 s, pero mete algún dato falso; sirve de respaldo. El usuario también la quiere para él: selector en la página Teacher.
 
 ## Analizador (hilo 2)
 
@@ -41,10 +224,21 @@ El dibujo en el tablero del hilo 2 va después del hilo 1 (tocan los mismos arch
 - [x] Libro de aperturas, insignia «De libro» y jugada en que se sale (`book` en `GET /api/games/{id}`).
 - [x] Repaso de jugadas dudosas: medido y descartado (cifras en `CLAUDE.md`).
 - [x] Teacher en toda la web, «¿Qué estabas pensando?» y memoria editable (decisiones en `CLAUDE.md`). Falta que el usuario lo pruebe con sus partidas.
-- [ ] Teacher: decidir cómo se paga (o quién paga) escribirle libremente sin Claude Code, para los amigos.
-- [x] Pintar en el tablero los `marks` (botón «¿Por qué?») y enseñar la salida del libro en la lista de jugadas. Falta que el usuario lo pruebe con sus partidas.
+- [x] Escribirle libremente al Teacher en la web, también en Windows, con el Claude Code del usuario y su plan (decisiones en `CLAUDE.md`).
+- [x] Pintar en el tablero los `marks` (botón «¿Por qué?») y enseñar la salida del libro en la lista de jugadas. En los ejercicios, desde la primera pantalla. Falta que el usuario lo pruebe con sus partidas.
+- [x] El análisis dibuja solo la clavada, el ataque doble y demás que crea cada jugada (`engine/created.py`). Falta que el usuario lo pruebe. La versión que funcione solo en el navegador tiene que portarlo.
 - [x] «Errores a tu nivel» (`engine/level.py`, decisiones en `CLAUDE.md`): etiquetas en la partida y en los ejercicios, y Hoy empieza por los que podías ver.
+- [x] El nivel también en los fallos del rival, e insignia «Astuta» (Tricky, `!?`). Falta ver cuántas salen en las partidas del usuario.
 - [ ] Ajustar los límites de «Errores a tu nivel» cuando el usuario lo pruebe con sus partidas (en el repositorio solo hay 47 fallos suyos de muestra).
+
+## Partidas importadas a mano
+
+- [x] Una partida en la que juega tu cuenta es siempre tuya; si aun así sale mal, en la propia partida se cambia de jugador o se elimina. No se duplica cuando Chess.com la publica (decisiones en `CLAUDE.md`).
+- [x] Las partidas recién jugadas se buscan también en las otras listas oficiales de Chess.com, porque el archivo mensual tarda en incluirlas (2026-12-30, detalle en `CLAUDE.md`, «Fuentes de datos»). Si aun así falta alguna, es que ninguna lista la tiene todavía.
+
+## ELO ganado o perdido
+
+- [x] Triángulo verde o rojo con los puntos en Partidas (decisiones en `CLAUDE.md`). Falta comprobarlo con las partidas reales del usuario.
 
 ## Puesta en marcha en otro equipo
 
@@ -141,7 +335,7 @@ Hecho y fusionado en `main` (PR #4): pasos 1-5 del plan.
 - Pestaña **Estadísticas** (sustituye al Informe) con `patterns/stats.py`.
 - **Sincronización automática** (`TEACHESS_SYNC_HOURS`, 6 h por defecto) con indicador en la
   cabecera. Probada contra Chess.com real.
-- Pestaña **Teacher**: Claude Code en una terminal en la web + tablero de la clase. Probada
+- (Sustituido el 2026-12-30 por el chat) Pestaña **Teacher**: Claude Code en una terminal en la web + tablero de la clase. Probada
   de punta a punta con Claude Code real en Chrome headless.
 - 137 tests de backend y 8 de frontend; `ruff`, `mypy` y `tsc` sin errores.
 
@@ -161,7 +355,6 @@ Siguiente:
 - [ ] Paso 6: **memoria de lecciones** (Fase 3): guardar al final de cada clase un resumen
       estructurado (tema, lo que dijo el jugador, deberes) y empezar la siguiente por ahí.
 - [ ] Paso 7: ejercicios desde tus partidas y plan semanal (Fase 4).
-- [ ] Windows: la terminal integrada no funciona (no hay `pty`); valorar `pywinpty`.
 
 ## Mejoras abiertas (sin decidir)
 

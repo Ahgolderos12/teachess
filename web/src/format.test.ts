@@ -15,6 +15,11 @@ import {
   standing,
   syncProgressKey,
   uciSquares,
+  pieceAt,
+  formatShortDate,
+  formatFullDate,
+  formatWhen,
+  timeClassOf,
 } from "./format";
 import type { Job, SyncResult, SyncStatus } from "./types";
 
@@ -62,7 +67,8 @@ describe("format", () => {
     expect(formatTimeControl("180")).toBe("3 min");
     expect(formatTimeControl("90+30")).toBe("1.5+30");
     expect(formatTimeControl("30")).toBe("30s");
-    expect(formatTimeControl("1/86400")).toBe("Diaria");
+    expect(formatTimeControl("1/86400")).toBe("Diaria 1 día");
+    expect(formatTimeControl("1/259200")).toBe("Diaria 3 días");
     expect(formatTimeControl(null)).toBe("—");
     expect(formatTimeControl("-")).toBe("—");
   });
@@ -122,14 +128,18 @@ describe("sync polling", () => {
     message: "",
     result: null,
     error: null,
+    game_id: null,
     created_at: 1000,
   });
   const sync = (over: Partial<SyncStatus>): SyncStatus => ({
     configured: true,
     interval_hours: 6,
     next_run_at: null,
+    checked_at: null,
     job: null,
     users: {},
+    refining: 0,
+    history: null,
     ...over,
   });
 
@@ -140,6 +150,18 @@ describe("sync polling", () => {
     expect(syncProgressKey(sync({ job: job("running", 3) }))).toBe(three);
     expect(syncProgressKey(sync({ job: job("running", 4) }))).not.toBe(three);
     expect(syncProgressKey(sync({ job: job("done", 3) }))).not.toBe(three);
+    const refining = syncProgressKey(sync({ job: job("done", 3), refining: 2 }));
+    expect(syncProgressKey(sync({ job: job("done", 3), refining: 1 }))).not.toBe(refining);
+  });
+
+  it("moves in steps for the lists while the queue is long", () => {
+    const key = (refining: number, history: number | null = null) =>
+      syncProgressKey(sync({ refining, history }), 20);
+    expect(key(1399)).toBe(key(1385));
+    expect(key(1380)).not.toBe(key(1381));
+    expect(key(3)).not.toBe(key(2));
+    expect(key(0, 100)).toBe(key(0, 180));
+    expect(key(0, 200)).not.toBe(key(0, 180));
   });
 
   it("polls fast while running and wakes up for the next sync", () => {
@@ -148,6 +170,8 @@ describe("sync polling", () => {
     expect(nextSyncPollMs(sync({ next_run_at: 990 }), 1000)).toBe(1500);
     expect(nextSyncPollMs(sync({ next_run_at: 99_000 }), 1000)).toBe(60_000);
     expect(nextSyncPollMs(null, 1000)).toBe(60_000);
+    expect(nextSyncPollMs(sync({ refining: 2, next_run_at: 99_000 }), 1000)).toBe(1500);
+    expect(nextSyncPollMs(sync({ history: 0, next_run_at: 99_000 }), 1000)).toBe(1500);
   });
 });
 
@@ -155,7 +179,9 @@ describe("today page", () => {
   it("translates common openings and keeps the rest", () => {
     expect(openingName("Queen's Gambit Declined")).toBe("Gambito de dama");
     expect(openingName("Caro-Kann Defense")).toBe("Caro-Kann");
-    expect(openingName("Grob Opening")).toBe("Grob Opening");
+    expect(openingName("Giuoco Piano Game 4.O O")).toBe("Italiana");
+    expect(openingName("Nimzowitsch Larsen Attack")).toBe("Ataque Larsen");
+    expect(openingName("Zaire Defense: Main Line")).toBe("Defensa Zaire");
     expect(openingName(null)).toBe("Apertura desconocida");
   });
 
@@ -163,5 +189,55 @@ describe("today page", () => {
     expect(standing(90)).toBe("ibas ganando");
     expect(standing(50)).toBe("la partida estaba igualada");
     expect(standing(10)).toBe("estabas perdiendo");
+  });
+});
+
+describe("pieceAt", () => {
+  it("reads one square of a FEN", () => {
+    const fen = "4k3/1p3ppp/p7/1N6/8/8/PP3PPP/4K3 b - - 1 1";
+    expect(["b5", "b7", "h7", "a8", "c5"].map((s) => pieceAt(fen, s))).toEqual(["N", "p", "p", null, null]);
+  });
+});
+
+it("tells the speed of a time control", () => {
+  const speeds = ["60", "180+2", "600", "300+10", "1/86400", "-", null].map(timeClassOf);
+  expect(speeds).toEqual(["bullet", "blitz", "rapid", "rapid", "daily", null, null]);
+});
+
+it("writes short dates, with the year only when it is not obvious", () => {
+  const now = new Date(2027, 0, 20);
+  expect(formatShortDate("2027-01-03", now)).toBe("3 ene");
+  expect(formatShortDate("2026-12-24", now)).toBe("24 dic");
+  expect(formatShortDate("2026-01-24", now)).toBe("24 ene 2026");
+});
+
+describe("when a game was played", () => {
+  const now = new Date("2027-01-02T18:00:00"); // local time, like what the player reads
+
+  it("says today and yesterday with the time", () => {
+    expect(formatWhen("2027-01-02T14:20:00", now)).toBe("Hoy, 14:20");
+    expect(formatWhen("2027-01-01T21:05:00", now)).toBe("Ayer, 21:05");
+  });
+
+  it("gives the date and the time of older games, with the year when needed", () => {
+    expect(formatWhen("2026-12-24T09:07:00", now)).toBe("24 dic, 09:07");
+    expect(formatWhen("2025-03-05T23:59:00", now)).toBe("5 mar 2025, 23:59");
+  });
+
+  it("gives no time to a game known only by its day", () => {
+    expect(formatWhen("2027-01-02", now)).toBe("Hoy");
+    expect(formatWhen("2027-01-01", now)).toBe("Ayer");
+    expect(formatWhen("2026-12-24", now)).toBe("24 dic");
+  });
+
+  it("reads the stored UTC time in the player's zone", () => {
+    const local = new Date("2026-12-24T13:30:31+00:00");
+    const clock = local.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    expect(formatWhen("2026-12-24T13:30:31+00:00", now)).toBe(`24 dic, ${clock}`);
+  });
+
+  it("writes the whole date for the tooltip", () => {
+    expect(formatFullDate("2026-12-24T09:07:00")).toBe("jueves, 24 de diciembre de 2026, 09:07");
+    expect(formatFullDate("2026-12-24")).toBe("jueves, 24 de diciembre de 2026");
   });
 });

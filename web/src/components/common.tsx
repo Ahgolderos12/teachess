@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect } from "react";
 
-import { CLASS_PLURALS, ERROR_CLASSES, RESULT_LABELS } from "../format";
+import { RESULT_LABELS } from "../format";
 import { useJob } from "../hooks";
-import type { ErrorCounts, Job, UserResult } from "../types";
+import type { Job, UserResult } from "../types";
 
 export function Alert({
   kind = "info",
@@ -26,22 +26,6 @@ export function Loading({ label = "Cargando…" }: { label?: string }) {
   );
 }
 
-export function ErrorCountBadges({ counts }: { counts: ErrorCounts }) {
-  return (
-    <span className="count-badges">
-      {ERROR_CLASSES.map((cls) => (
-        <span
-          key={cls}
-          className={`count count-${cls} ${counts[cls] ? "" : "count-zero"}`}
-          title={`${CLASS_PLURALS[cls]}: ${counts[cls]}`}
-        >
-          {counts[cls]}
-        </span>
-      ))}
-    </span>
-  );
-}
-
 export function ResultBadge({ result }: { result: UserResult }) {
   return <span className={`result result-${result}`}>{RESULT_LABELS[result]}</span>;
 }
@@ -50,10 +34,12 @@ export function ResultBadge({ result }: { result: UserResult }) {
 export function JobProgress<R>({
   job: initial,
   onProgress,
+  onGame,
   onFinish,
   renderResult,
 }: {
   job: Job<R>;
+  onGame?: (gameId: number, job: Job<R>) => void; // it brought a single game
   onProgress?: () => void;
   onFinish?: (job: Job<R>) => void;
   renderResult?: (result: R) => ReactNode;
@@ -63,6 +49,11 @@ export function JobProgress<R>({
   useEffect(() => {
     if (current > 0) onProgress?.();
   }, [current, onProgress]);
+  const found = job?.game_id ?? null;
+  useEffect(() => {
+    if (job && found !== null) onGame?.(found, job);
+    // Once per game, not each time the job advances.
+  }, [found]);
   if (error) return <Alert kind="error">{error}</Alert>;
   if (!job) return null;
   if (job.status === "error") return <Alert kind="error">{job.error}</Alert>;

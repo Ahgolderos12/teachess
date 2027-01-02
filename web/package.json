@@ -6,14 +6,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:browser": "python3 ../packaging/build_browser.py",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "preview": "vite preview"
   },
   "dependencies": {
     "@fontsource-variable/rethink-sans": "6.0.0",
-    "@xterm/addon-fit": "0.11.0",
-    "@xterm/xterm": "6.0.0",
     "chess.js": "1.4.0",
     "react": "19.3.1",
     "react-chessboard": "5.12.4",
@@ -24,6 +23,8 @@
     "@types/react": "19.3.2",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
+    "pyodide": "314.0.8",
+    "stockfish": "19.0.2",
     "typescript": "7.0.2",
     "vite": "8.3.8",
     "vitest": "5.1.1"

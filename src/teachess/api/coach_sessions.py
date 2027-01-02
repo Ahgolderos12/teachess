@@ -23,7 +23,7 @@ from teachess.db import repository as repo
 from teachess.report.builder import load_game_report
 
 MAX_SESSIONS = 20
-_DONE = object()
+DONE = object()
 
 
 class CoachUnavailableError(Exception):
@@ -103,7 +103,7 @@ class CoachSessions:
             target=_answer, args=(session, text, events), daemon=True, name="coach"
         )
         thread.start()
-        return _sse(events)
+        return sse(events)
 
 
 def _answer(session: _Session, text: str, events: "queue.Queue[object]") -> None:
@@ -130,13 +130,13 @@ def _answer(session: _Session, text: str, events: "queue.Queue[object]") -> None
         events.put({"type": "error", "message": describe_api_error(exc)})
     finally:
         session.busy.release()
-        events.put(_DONE)
+        events.put(DONE)
 
 
-def _sse(events: "queue.Queue[object]") -> Iterator[str]:
+def sse(events: "queue.Queue[object]") -> Iterator[str]:
     while True:
         event = events.get()
-        if event is _DONE:
+        if event is DONE:
             return
         yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 

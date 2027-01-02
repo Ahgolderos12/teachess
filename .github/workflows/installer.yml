@@ -1,0 +1,84 @@
+# Windows installer for people without the repository. Every build is installed and tried on a
+# clean Windows. A tag "v…" also publishes it as a release.
+name: Instalador de Windows
+on:
+  push:
+    branches: ["claude/project-thread-thdtvr"]
+    paths: ["packaging/**", ".github/workflows/installer.yml", "src/**", "web/**", "pyproject.toml"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:  # one at a time; only the newest waits, and a build never loses its place in the queue
+  group: installer-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install uv && sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+      - run: packaging/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Teachess-instalador
+          path: build/Teachess-instalador.exe
+
+  try:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: packaging
+      - uses: actions/download-artifact@v4
+        with:
+          name: Teachess-instalador
+      - name: Install and open from the desktop icon
+        run: |
+          Start-Process .\Teachess-instalador.exe /S -Wait
+          $icon = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Teachess.lnk'
+          if (-not (Test-Path $icon)) { throw 'No desktop icon' }
+          Start-Process $icon
+          python packaging\check_program.py
+          if ($LASTEXITCODE) { exit 1 }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Teachess\teachess.sqlite")) { throw 'Games not in the user folder' }
+      - name: Update while it is open, keeping the games
+        run: |
+          Start-Process .\Teachess-instalador.exe /S -Wait
+          Start-Process (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Teachess.lnk')
+          python -c "import json,time,urllib.request as u; time.sleep(20); s=json.load(u.urlopen('http://127.0.0.1:8765/api/status')); print(s); assert s['games_analyzed']==1"
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Show where the program is stuck
+        if: failure()
+        run: |
+          Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object LocalPort -in (8765..8774) | Format-Table LocalPort, OwningProcess
+          pip install --quiet py-spy==0.4.1
+          Get-Process python, stockfish -ErrorAction SilentlyContinue | Format-Table Id, Name, CPU, StartTime, Path -Wrap
+          foreach ($program in Get-Process python -ErrorAction SilentlyContinue) { py-spy dump --pid $program.Id }
+          exit 0
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: try
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Teachess-instalador
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" Teachess-instalador.exe -R "$GITHUB_REPOSITORY" --title "Teachess $GITHUB_REF_NAME"

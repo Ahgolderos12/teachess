@@ -8,7 +8,7 @@ import { formatDay } from "../format";
 import { useAsync } from "../hooks";
 import type { ExerciseAnswer, GameExercises } from "../types";
 
-/** The player's mistakes of one game, one after another. Failed ones come back in Hoy. */
+/** The player's mistakes of one game, one after another. Failed ones come back in the exercises of the day. */
 export function PracticePage() {
   const { id } = useParams();
   const gameId = Number(id);
@@ -57,7 +57,7 @@ function Practice({ practice }: { practice: GameExercises }) {
       ) : exercises.length === 0 ? (
         <section>
           <h1>No hay errores que practicar</h1>
-          <p>En esta partida no cometiste ningún error serio, o aún no está analizada.</p>
+          <p>En esta partida no cometiste ningún error grave, o aún no está analizada.</p>
         </section>
       ) : (
         <Finished
@@ -81,7 +81,7 @@ function Finished({ answers, onRepeat }: { answers: ExerciseAnswer[]; onRepeat: 
       <p>
         Has resuelto a la primera {solved} de {answers.length}.{" "}
         {reviews.length > 0 &&
-          `${reviews.length === 1 ? "Uno volverá" : `${reviews.length} volverán`} en Hoy a partir del ${formatDay(reviews[0]!)}.`}
+          `${reviews.length === 1 ? "Uno volverá" : `${reviews.length} volverán`} en tus ejercicios a partir del ${formatDay(reviews[0]!)}.`}
       </p>
       <button type="button" className="button" onClick={onRepeat}>
         Repetir

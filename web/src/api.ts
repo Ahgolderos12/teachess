@@ -1,3 +1,4 @@
+import { IN_BROWSER, localFetch } from "./local/client";
 import type {
   AnalysisResult,
   CoachEvent,
@@ -6,24 +7,37 @@ import type {
   ExerciseAnswer,
   GameDetail,
   GameExercises,
-  GameRow,
+  GameInsights,
+  GameList,
   GeneralQuestion,
+  Goal,
   ImportResult,
   Job,
+  LatestLesson,
+  LiveAnalysis,
   MoveEvaluation,
   MoveQuestions,
+  OpeningList,
+  OpeningTree,
+  PastedGame,
   Platform,
   PlayerMemory,
   PlayerStats,
   PositionEvaluation,
+  Preferences,
+  Session,
   Status,
   SyncResult,
   SyncStatus,
+  TeacherAI,
   TeacherAnswer,
-  TeacherBoard,
   TeacherInfo,
   Today,
+  UpdateStatus,
 } from "./types";
+
+const send = (path: string, init: RequestInit) =>
+  IN_BROWSER ? localFetch(path, init) : fetch(path, init);
 
 export class ApiError extends Error {
   constructor(
@@ -49,17 +63,26 @@ export function errorMessage(body: unknown, status: number): string {
   return `Error del servidor (${status}).`;
 }
 
+const SIGNED_OUT = "teachess:signed-out";
+
+/** Calls `listener` when the server says there is no session any more. Returns how to stop. */
+export function onSignedOut(listener: () => void): () => void {
+  window.addEventListener(SIGNED_OUT, listener);
+  return () => window.removeEventListener(SIGNED_OUT, listener);
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await send(path, {
       ...init,
       headers: { "Content-Type": "application/json", ...init?.headers },
     });
   } catch {
-    throw new ApiError("No hay conexión con Teachess. ¿Sigue abierto `teachess serve`?", 0);
+    throw new ApiError("No hay conexión con Teachess. ¿Sigue abierta su ventana?", 0);
   }
   const body: unknown = await response.json().catch(() => null);
+  if (response.status === 401 && path !== "/api/auth/login") window.dispatchEvent(new Event(SIGNED_OUT));
   if (!response.ok) throw new ApiError(errorMessage(body, response.status), response.status);
   return body as T;
 }
@@ -71,17 +94,65 @@ const put = <T>(path: string, data: unknown) =>
   request<T>(path, { method: "PUT", body: JSON.stringify(data) });
 
 export const api = {
+  session: () => request<Session>("/api/auth/me"),
+  signIn: (username: string, password: string) =>
+    post<Session>("/api/auth/login", { username, password }),
+  signUp: (body: {
+    invitation: string;
+    username: string;
+    password: string;
+    chesscom: string;
+    lichess: string;
+  }) => post<Session>("/api/auth/signup", body),
+  signOut: () => post<Session>("/api/auth/logout", {}),
+  setPlayers: (chesscom: string, lichess: string) =>
+    put<Session>("/api/auth/players", { chesscom, lichess }),
+  /** Whose games to download, in a Teachess without accounts. It starts a sync. */
+  setLocalPlayers: (chesscom: string, lichess: string) =>
+    put<unknown>("/api/players", { chesscom, lichess }),
+  updateStatus: () => request<UpdateStatus>("/api/update"),
+  update: () => post<UpdateStatus>("/api/update", {}),
+  changePassword: (current: string, next: string) =>
+    post<Session>("/api/auth/password", { current, new: next }),
+  invite: () => post<{ url: string }>("/api/auth/invitations", {}).then((r) => r.url),
+  accounts: () =>
+    request<{ accounts: { username: string }[] }>("/api/auth/accounts").then((r) => r.accounts),
+  deleteAccount: (username: string) =>
+    request<unknown>(`/api/auth/accounts/${encodeURIComponent(username)}`, { method: "DELETE" }),
   status: () => request<Status>("/api/status"),
+  avatar: (user: string) => request<{ url: string | null }>(`/api/users/${encodeURIComponent(user)}/avatar`),
+  goal: (user: string) => request<{ goal: Goal | null }>(`/api/users/${encodeURIComponent(user)}/goal`),
+  setGoal: (user: string, goal: Omit<Goal, "set_at">) =>
+    put<{ goal: Goal }>(`/api/users/${encodeURIComponent(user)}/goal`, goal),
+  deleteGoal: (user: string) =>
+    request<unknown>(`/api/users/${encodeURIComponent(user)}/goal`, { method: "DELETE" }),
+  setPreferences: (changed: Partial<Preferences>) => put<Preferences>("/api/preferences", changed),
   games: (user?: string) =>
-    request<{ games: GameRow[] }>(
-      user ? `/api/games?user=${encodeURIComponent(user)}` : "/api/games",
-    ).then((r) => r.games),
+    request<GameList>(user ? `/api/games?user=${encodeURIComponent(user)}` : "/api/games"),
   game: (id: number) => request<GameDetail>(`/api/games/${id}`),
+  /** What is known of a game being analysed, beyond the move `after`. */
+  liveAnalysis: (id: number, after: number) => request<LiveAnalysis>(`/api/games/${id}/live?after=${after}`),
+  /** Only for games imported by hand, like `deleteGame`. */
+  setPlayer: (id: number, color: Color) => put<unknown>(`/api/games/${id}/player`, { color }),
+  deleteGame: (id: number) => request<unknown>(`/api/games/${id}`, { method: "DELETE" }),
+  setFavorite: (id: number, favorite: boolean) => put<unknown>(`/api/games/${id}/favorite`, { favorite }),
+  /** The analysis as an address that anyone can open. */
+  gameLink: (id: number) => request<{ url: string }>(`/api/games/${id}/link`).then((r) => r.url),
+  /** Only in the page that opens those links (local/shared.ts). */
+  openShared: (data: string) => post<{ game_id: number }>("/api/shared", { data }),
+  lesson: (user: string) => request<LatestLesson>(`/api/users/${encodeURIComponent(user)}/lesson`),
+  gameInsights: (id: number) => request<GameInsights>(`/api/games/${id}/insights`),
+  openingTree: (user: string, color: Color, query = "") =>
+    request<OpeningTree>(
+      `/api/users/${encodeURIComponent(user)}/openings/tree/${color}${query ? `?${query}` : ""}`,
+    ),
+  openings: (user: string, query = "") =>
+    request<OpeningList>(`/api/users/${encodeURIComponent(user)}/openings${query ? `?${query}` : ""}`),
   gameExercises: (id: number) => request<GameExercises>(`/api/games/${id}/exercises`),
   stats: (user: string, query = "") =>
     request<PlayerStats>(`/api/users/${encodeURIComponent(user)}/stats${query ? `?${query}` : ""}`),
-  diagnosis: (user: string, window = 20) =>
-    request<Diagnosis>(`/api/users/${encodeURIComponent(user)}/diagnosis?window=${window}`),
+  diagnosis: (user: string) =>
+    request<Diagnosis>(`/api/users/${encodeURIComponent(user)}/diagnosis`),
   today: (user: string) => request<Today>(`/api/users/${encodeURIComponent(user)}/today`),
   memory: (user: string) => request<PlayerMemory>(`/api/users/${encodeURIComponent(user)}/memory`),
   saveThought: (gameId: number, ply: number, text: string) =>
@@ -101,8 +172,16 @@ export const api = {
     request<TeacherAnswer>(`/api/games/${gameId}/moves/${ply}/questions/${question}`),
   sync: () => request<SyncStatus>("/api/sync"),
   teacher: () => request<TeacherInfo>("/api/teacher"),
-  teacherBoard: () =>
-    request<{ board: TeacherBoard | null }>("/api/teacher/board").then((r) => r.board),
+  chooseTeacher: (ai: TeacherAI) =>
+    request<TeacherInfo>("/api/teacher", { method: "PUT", body: JSON.stringify({ ai }) }),
+  connectTeacher: (callbackUrl?: string) =>
+    post<{ url: string; verifier?: string }>("/api/teacher/connection", {
+      callback_url: callbackUrl,
+    }),
+  finishTeacherConnection: (code: string, verifier: string) =>
+    post<TeacherInfo>("/api/teacher/connection/code", { code, verifier }),
+  disconnectTeacher: () => request<unknown>("/api/teacher/connection", { method: "DELETE" }),
+  createTeacherChat: () => post<{ chat_id: string }>("/api/teacher/chats", {}),
   syncNow: () => post<Job<SyncResult>>("/api/sync", {}),
   job: <R>(id: string) => request<Job<R>>(`/api/jobs/${encodeURIComponent(id)}`),
   startImport: (body: {
@@ -113,12 +192,18 @@ export const api = {
     color?: Color | null;
     analyze?: boolean;
   }) => post<Job<ImportResult>>("/api/imports", body),
+  /** The PGN of a game just played, or its Chess.com link. */
+  pasteGame: (text: string) => post<PastedGame>("/api/games/paste", { text }),
   startAnalysis: (body: { game_id?: number; user?: string; reanalyze?: boolean }) =>
     post<Job<AnalysisResult>>("/api/analyses", body),
-  evaluate: (fen: string, gameId?: number) =>
-    post<PositionEvaluation>("/api/engine/evaluate", { fen, game_id: gameId ?? null }),
-  evaluateMove: (fen: string, move: string, gameId?: number) =>
-    post<MoveEvaluation>("/api/engine/move", { fen, move, game_id: gameId ?? null }),
+  evaluate: (fen: string, gameId?: number, quick = false) =>
+    post<PositionEvaluation>("/api/engine/evaluate", { fen, game_id: gameId ?? null, quick }),
+  /** What stops a position from being analysed; empty if nothing does. */
+  checkPosition: (fen: string) =>
+    post<{ problems: string[] }>("/api/positions/check", { fen }).then((r) => r.problems),
+  /** `quick`: a shallow answer at once, to be followed by the full one. */
+  evaluateMove: (fen: string, move: string, gameId?: number, quick = false) =>
+    post<MoveEvaluation>("/api/engine/move", { fen, move, game_id: gameId ?? null, quick }),
   /** `move` null: the player asked for the solution. */
   answerExercise: (gameId: number, ply: number, move: string | null) =>
     post<ExerciseAnswer>("/api/exercises/answers", { game_id: gameId, ply, move }),
@@ -147,20 +232,36 @@ export function parseSse(buffer: string): { events: CoachEvent[]; rest: string }
   return { events, rest };
 }
 
-/** Send a question to the coach and stream its answer event by event. */
-export async function askCoach(
-  sessionId: string,
+/** Send a question to the paid coach and stream its answer event by event. */
+export const askCoach = (sessionId: string, text: string, onEvent: (event: CoachEvent) => void) =>
+  streamAnswer(`/api/coach/sessions/${encodeURIComponent(sessionId)}/messages`, { text }, onEvent);
+
+/** The same with the Teacher, who also gets the move on screen. */
+export const askTeacher = (
+  chatId: string,
   text: string,
+  screen: { game_id: number; ply: number; unsolved?: boolean } | null,
+  onEvent: (event: CoachEvent) => void,
+) =>
+  streamAnswer(
+    `/api/teacher/chats/${encodeURIComponent(chatId)}/messages`,
+    { text, screen },
+    onEvent,
+  );
+
+async function streamAnswer(
+  path: string,
+  body: unknown,
   onEvent: (event: CoachEvent) => void,
 ): Promise<void> {
-  const response = await fetch(`/api/coach/sessions/${encodeURIComponent(sessionId)}/messages`, {
+  const response = await send(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(body),
   });
   if (!response.ok || !response.body) {
-    const body: unknown = await response.json().catch(() => null);
-    throw new ApiError(errorMessage(body, response.status), response.status);
+    const problem: unknown = await response.json().catch(() => null);
+    throw new ApiError(errorMessage(problem, response.status), response.status);
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

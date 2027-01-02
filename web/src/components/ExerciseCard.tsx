@@ -1,21 +1,20 @@
 import { Chess } from "chess.js";
-import { type CSSProperties, useMemo, useRef, useState } from "react";
-import type { Arrow } from "react-chessboard";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../api";
-import { formatDay, sideToMove, standing, uciSquares } from "../format";
-import { BEST_ARROW, drawAnswer, PLAYED_ARROW } from "../marks";
+import { refreshCached } from "../cache";
+import { formatDay, standing, uciSquares } from "../format";
+import { type BoardArrow, firstView, type JudgedMove, showMove, triedMove, type View } from "../marks";
+import { getPref } from "../prefs";
 import { useStatus } from "../status";
+import { useTeacherExercise } from "../teacher";
 import type { Exercise, ExerciseAnswer, MoveEvaluation } from "../types";
 import { Board } from "./Board";
+import { BoardViews } from "./BoardViews";
 import { LevelTag } from "./LevelTag";
-import { ThoughtForm } from "./ThoughtForm";
-
-const SELECTED: CSSProperties = { boxShadow: "inset 0 0 0 4px #fccb43" };
-const TARGET: CSSProperties = {
-  backgroundImage: "radial-gradient(circle, rgba(23, 32, 28, 0.35) 18%, transparent 20%)",
-};
+import { ExplanationText, Moves } from "./Moves";
+import { ThoughtChips } from "./ThoughtForm";
 
 interface Attempt {
   san: string;
@@ -43,35 +42,57 @@ export function ExerciseCard({
 }) {
   const { status } = useStatus();
   const [thought, setThought] = useState(exercise.thought);
-  const [thinking, setThinking] = useState(exercise.thought === null); // first step: ask why
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [solutionShown, setSolutionShown] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [view, setViewOnly] = useState<View | null>(null); // null: the first one of each step
+  const [line, setLine] = useState<number | null>(null); // moves of the explanation on the board
+  const setView = (next: View | null) => {
+    setLine(null);
+    setViewOnly(next);
+  };
   const [error, setError] = useState<string | null>(null);
   const [nextReview, setNextReview] = useState<string | null>(null);
   const request = useRef(0);
 
   const result = attempt?.result ?? null;
-  const solved = result !== null && (result.is_best || result.classification === "ok");
+  const solved = result !== null && (result.is_best || result.acceptable);
   const finished = solved || solutionShown;
-  const canMove = Boolean(status?.stockfish) && !thinking && !attempt && !solutionShown;
-  const turn = sideToMove(exercise.fen);
+  useTeacherExercise(exercise.game_id, exercise.ply, !finished);
+
+  // The board explains the answer just given or, before and after it, the mistake of the game.
+  const shown = useMemo(() => {
+    if (attempt && !solved) {
+      if (!attempt.result) return null;
+      const tried = triedMove(exercise.fen, attempt.san, attempt.result);
+      // A reason that names the best move waits for the solution, like in the text.
+      const explanation = tried.explanation?.reveals_best ? null : tried.explanation;
+      return showMove({ ...tried, explanation }, view ?? firstView(explanation), line);
+    }
+    // The board keeps the answer, with what it creates.
+    const created = getPref("tactics") ? attempt?.result?.created : null;
+    return showMove({ ...gameMistake(exercise), created }, view ?? (solutionShown ? "best" : "game"), line);
+  }, [exercise, attempt, solved, solutionShown, view, line]);
+  const explaining = shown !== null && shown.view !== "game";
+  const canMove =
+    Boolean(status?.stockfish) && !attempt && !solutionShown && !explaining;
 
   const reset = () => {
     request.current += 1;
+    setView(null);
     setAttempt(null);
     setSolutionShown(false);
-    setSelected(null);
     setError(null);
   };
 
   const remember = (answer: ExerciseAnswer) => {
     setNextReview(answer.next_review);
+    refreshCached("today:"); // coming back must not offer it again
     onAnswered(answer);
   };
 
-  const showSolution = () => {
+  const showSolution = (first: View = "best") => {
     reset();
+    setView(first);
     setSolutionShown(true);
     api
       .answerExercise(exercise.game_id, exercise.ply, null)
@@ -79,9 +100,16 @@ export function ExerciseCard({
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
   };
 
+  /** Before solving, a view that gives the best move away counts as seeing the solution. */
+  const changeView = (next: View) => {
+    const reveals = next === "best" || (next === "why" && !attempt && exercise.explanation?.reveals_best);
+    if (!finished && reveals) showSolution(next);
+    else setView(next);
+  };
+
   /** Plays the move and asks Stockfish; false if it is illegal. */
-  const play = (from: string, to: string | null): boolean => {
-    if (!canMove || !to) return false;
+  const play = (from: string, to: string): boolean => {
+    if (!canMove) return false;
     const chess = new Chess(exercise.fen);
     let played;
     try {
@@ -90,7 +118,7 @@ export function ExerciseCard({
       return false;
     }
     const id = ++request.current;
-    setSelected(null);
+    setView(null);
     setError(null);
     setAttempt({ san: played.san, uci: played.lan, fen: chess.fen(), result: null });
     api
@@ -107,143 +135,118 @@ export function ExerciseCard({
     return true;
   };
 
-  /** Click (or tap) a piece and then its destination, as an alternative to dragging. */
-  const onSquareClick = ({ piece, square }: { piece: { pieceType: string } | null; square: string }) => {
-    if (!canMove) return;
-    if (piece?.pieceType[0] === turn) setSelected(square === selected ? null : square);
-    else if (selected && !play(selected, square)) setSelected(null);
-  };
+  const arrows: BoardArrow[] = shown?.arrows ?? [];
 
-  // Why the answer fails, drawn on the board it leads to.
-  const drawing = useMemo(() => (solved ? null : drawAnswer(result?.explanation)), [solved, result]);
-
-  const squareStyles = useMemo(() => {
-    if (drawing) return drawing.squareStyles;
-    if (!selected) return {};
-    const moves = new Chess(exercise.fen).moves({ verbose: true }).filter((m) => m.from === selected);
-    return { [selected]: SELECTED, ...Object.fromEntries(moves.map((m) => [m.to, TARGET])) };
-  }, [exercise.fen, selected, drawing]);
-
-  const arrows = useMemo<Arrow[]>(() => {
-    const played = { squares: uciSquares(exercise.played_uci), color: PLAYED_ARROW };
-    const best = { squares: uciSquares(exercise.best_uci), color: BEST_ARROW };
-    if (!solutionShown && !thinking) return drawing?.arrows ?? [];
-    return (thinking ? [played] : [best, played]).flatMap(({ squares, color }) =>
-      squares ? [{ startSquare: squares[0], endSquare: squares[1], color }] : [],
-    );
-  }, [exercise, thinking, solutionShown, drawing]);
+  // The badge judges the answer, so it leaves with the board of the answer.
+  const badgeFits = finished ? !explaining : shown?.position !== "line";
 
   return (
     <section className="exercise">
       <div className="exercise-board">
         <Board
-          badge={attempt?.result && { square: uciSquares(attempt.uci)![1], badge: attempt.result.badge }}
+          badge={badgeFits && attempt?.result ? { square: uciSquares(attempt.uci)![1], badge: attempt.result.badge } : null}
+          icons={shown?.icons}
           options={{
             id: "exercise-board",
-            position: attempt?.fen ?? exercise.fen,
+            position: explaining ? shown.fen : (attempt?.fen ?? exercise.fen),
             boardOrientation: exercise.color,
             arrows,
-            squareStyles,
-            allowDragging: canMove,
-            allowDrawingArrows: false,
-            canDragPiece: ({ piece }) => piece.pieceType[0] === turn,
-            onPieceDrop: ({ sourceSquare, targetSquare }) => play(sourceSquare, targetSquare),
-            onSquareClick,
+            squareStyles: shown?.squareStyles ?? {},
             animationDurationInMs: 180,
           }}
+          onMove={canMove ? play : undefined}
         />
+        <div className="board-views">
+          <BoardViews
+            shown={shown}
+            onChange={changeView}
+            onStep={setLine}
+            bestTitle={finished ? undefined : "Enseña la mejor jugada y da el ejercicio por visto"}
+          />
+        </div>
+        {!finished && !attempt && shown?.view === "why" && exercise.explanation && (
+          <p className="board-reason">
+            <ExplanationText explanation={exercise.explanation} mover={exercise.color} />
+          </p>
+        )}
       </div>
       <div className="exercise-text">
         <div className="exercise-kicker">
           {position} · {exercise.review ? "Repaso: ya la fallaste" : "Tu error"} contra{" "}
           {exercise.opponent} <LevelTag level={exercise.level} />
         </div>
-        {thinking ? (
-          <>
-            <h1>
-              Aquí jugaste {exercise.played_san}.
-              <br />
-              ¿Qué estabas pensando?
-            </h1>
-            <ThoughtForm
+        <h1>
+          {solved ? "¡Bien visto!" : solutionShown ? "Esto era lo que faltaba" : "¿Qué jugarías?"}
+        </h1>
+        <div className="exercise-feedback" aria-live="polite">
+          <Feedback exercise={exercise} attempt={attempt} solutionShown={solutionShown} error={error} />
+          {finished && <Lesson exercise={exercise} thought={thought} />}
+          {finished && nextReview && (
+            <p className="muted">La repasarás el {formatDay(nextReview)}.</p>
+          )}
+        </div>
+        <div className="exercise-actions">
+          {finished ? (
+            <>
+              <button type="button" className="button" onClick={onNext}>
+                Siguiente
+              </button>
+              <Link
+                className="button button-secondary"
+                to={`/games/${exercise.game_id}?ply=${exercise.ply}`}
+              >
+                Ver la partida
+              </Link>
+              <button type="button" className="button button-secondary" onClick={reset}>
+                Repetir
+              </button>
+            </>
+          ) : (
+            <>
+              {result && (
+                <button type="button" className="button" onClick={reset}>
+                  Probar otra
+                </button>
+              )}
+              <button
+                type="button"
+                className={`button ${result ? "button-secondary" : ""}`}
+                onClick={() => showSolution()}
+              >
+                Ver la solución
+              </button>
+            </>
+          )}
+        </div>
+        {finished && getPref("askThought") && (
+          <div className="thought-after">
+            <strong>¿Qué te pasó en la partida?</strong>
+            <ThoughtChips
               gameId={exercise.game_id}
               ply={exercise.ply}
-              label="Guardar y buscar la jugada"
+              saved={thought}
               onSaved={(text) => {
                 setThought(text);
-                setThinking(false);
                 onThought?.(text);
               }}
-            >
-              <button type="button" className="link-button" onClick={() => setThinking(false)}>
-                Pasar a la jugada
-              </button>
-            </ThoughtForm>
-          </>
-        ) : (
-          <>
-            <h1>
-              {solved
-                ? "¡Bien visto!"
-                : solutionShown
-                  ? "Esto era lo que faltaba"
-                  : thought
-                    ? "Ahora sí: ¿qué jugarías?"
-                    : "¿Qué jugarías?"}
-            </h1>
-            {thought && !finished && (
-              <p className="thought-echo">
-                Tu idea era: «{thought}».
-              </p>
-            )}
-            <div className="exercise-feedback" aria-live="polite">
-              <Feedback exercise={exercise} attempt={attempt} solutionShown={solutionShown} error={error} />
-              {finished && <Lesson exercise={exercise} thought={thought} />}
-              {finished && nextReview && (
-                <p className="muted">La repasarás el {formatDay(nextReview)}.</p>
-              )}
-            </div>
-            <div className="exercise-actions">
-              {finished ? (
-                <>
-                  <button type="button" className="button" onClick={onNext}>
-                    Siguiente
-                  </button>
-                  <Link
-                    className="button button-secondary"
-                    to={`/games/${exercise.game_id}?ply=${exercise.ply}`}
-                  >
-                    Ver la partida
-                  </Link>
-                  <button type="button" className="button button-secondary" onClick={reset}>
-                    Repetir
-                  </button>
-                </>
-              ) : (
-                <>
-                  {result && (
-                    <button type="button" className="button" onClick={reset}>
-                      Probar otra
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className={`button ${result ? "button-secondary" : ""}`}
-                    onClick={showSolution}
-                  >
-                    Ver la solución
-                  </button>
-                </>
-              )}
-            </div>
-            {finished && thought && (
-              <Link to="/teacher#memoria">Lo he apuntado en lo que recuerdo de ti</Link>
-            )}
-          </>
+            />
+          </div>
         )}
       </div>
     </section>
   );
+}
+
+/** The move of the game that the exercise comes from. */
+function gameMistake(exercise: Exercise): JudgedMove {
+  return {
+    fenBefore: exercise.fen,
+    fenAfter: new Chess(exercise.fen).move(exercise.played_san).after,
+    uci: exercise.played_uci,
+    bestUci: exercise.best_uci,
+    failed: true,
+    explanation: exercise.explanation,
+  };
 }
 
 /** The point of the exercise: the player's idea next to what it missed. */
@@ -252,19 +255,23 @@ function Lesson({ exercise, thought }: { exercise: Exercise; thought: string | n
     <dl className="lesson">
       {thought && (
         <div>
-          <dt>Tu idea</dt>
+          <dt>Lo que te pasó</dt>
           <dd>{thought}</dd>
         </div>
       )}
       {exercise.explanation && (
         <div>
           <dt>Faltó ver</dt>
-          <dd>{exercise.explanation.text}</dd>
+          <dd>
+            <ExplanationText explanation={exercise.explanation} mover={exercise.color} />
+          </dd>
         </div>
       )}
       <div>
         <dt>Lo mejor</dt>
-        <dd>{exercise.best_line || exercise.best_san}</dd>
+        <dd>
+          <Moves text={exercise.best_line || exercise.best_san} color={exercise.color} />
+        </dd>
       </div>
     </dl>
   );
@@ -282,10 +289,11 @@ function Feedback({
   error: string | null;
 }) {
   const { status } = useStatus();
+  const own = (san: string) => <Moves text={san} color={exercise.color} />;
   if (error) return <p className="error-text">{error}</p>;
   const inGame = (
     <>
-      En la partida jugaste <strong className="move-bad">{exercise.played_san}</strong> y tu
+      En la partida jugaste <strong className="move-bad">{own(exercise.played_san)}</strong> y tu
       probabilidad de ganar bajó del {Math.round(exercise.win_before)} al{" "}
       {Math.round(exercise.win_after)} %.
     </>
@@ -293,36 +301,38 @@ function Feedback({
   if (solutionShown) {
     return (
       <p>
-        <strong>{exercise.best_san}</strong> era lo mejor. {inGame}
+        <strong>{own(exercise.best_san)}</strong> era lo mejor. {inGame}
       </p>
     );
   }
-  if (attempt && !attempt.result) return <p>Stockfish está mirando {attempt.san}…</p>;
+  if (attempt && !attempt.result) return <p>Stockfish está mirando {own(attempt.san)}…</p>;
   if (attempt?.result) {
     const { result, san, uci } = attempt;
     if (result.is_best) {
       return (
         <p>
-          <strong>¡Eso es! {san}</strong> es la mejor jugada. {inGame}
+          <strong>¡Eso es! {own(san)}</strong> es la mejor jugada. {inGame}
         </p>
       );
     }
-    if (result.classification === "ok") {
+    if (result.acceptable) {
       return (
         <p>
-          <strong>Buena jugada: {san}.</strong> Stockfish prefiere {exercise.best_san}, pero la tuya
+          <strong>Buena jugada: {own(san)}.</strong> Stockfish prefiere {own(exercise.best_san)}, pero la tuya
           también vale. {inGame}
         </p>
       );
     }
     return (
       <p>
-        <strong className="move-bad">{san}</strong>{" "}
+        <strong className="move-bad">{own(san)}</strong>{" "}
         {uci === exercise.played_uci ? "es justo lo que jugaste en la partida" : "no es la mejor"}: te
         cuesta {Math.round(result.win_loss_pct)} puntos de probabilidad de ganar.{" "}
-        {result.explanation && !result.explanation.reveals_best
-          ? result.explanation.text
-          : "Hay algo mejor: mira jaques, capturas y amenazas."}
+        {result.explanation && !result.explanation.reveals_best ? (
+          <ExplanationText explanation={result.explanation} mover={exercise.color} />
+        ) : (
+          "Hay algo mejor: mira jaques, capturas y amenazas."
+        )}
       </p>
     );
   }

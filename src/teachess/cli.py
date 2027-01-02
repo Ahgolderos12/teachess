@@ -6,6 +6,7 @@ import threading
 import webbrowser
 from collections.abc import Callable
 from contextlib import AbstractContextManager, closing
+from dataclasses import replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, NoReturn
@@ -13,15 +14,21 @@ from typing import Annotated, NoReturn
 import anthropic
 import httpx
 import typer
+from dotenv import find_dotenv, set_key, unset_key
 from fastapi import FastAPI
 from rich.console import Console
 from rich.progress import Progress as RichProgress
 
 from teachess import __version__
+from teachess.accounts import tailscale
+from teachess.accounts.backup import BackupService
+from teachess.accounts.store import AccountError, AccountStore
 from teachess.api.app import ApiConfig, create_app
+from teachess.api.history import HISTORY_GAMES
+from teachess.api.hosted import create_hosted_app, invitation_url, public_origin
 from teachess.api.jobs import JobError
+from teachess.api.refine import Processor
 from teachess.api.services import analyse_games
-from teachess.api.terminal import SESSION_ENV as TERMINAL_SESSION_ENV
 from teachess.coach.agent import Coach, CoachConfig, CoachReply
 from teachess.coach.backend import CoachBackend
 from teachess.coach.mcp_server import build_server
@@ -42,6 +49,12 @@ app = typer.Typer(
     help="Teachess: entrenador de ajedrez que aprende del jugador.",
     no_args_is_help=True,
 )
+
+
+accounts_app = typer.Typer(
+    help="Cuentas de un Teachess publicado en internet.", no_args_is_help=True
+)
+app.add_typer(accounts_app, name="accounts")
 
 
 class PlatformOption(StrEnum):
@@ -68,10 +81,24 @@ def _anthropic_client() -> anthropic.Anthropic:
     return anthropic.Anthropic()
 
 
-def _run_web(app: FastAPI, host: str, port: int) -> None:
+def _run_web(app: FastAPI, host: str, port: int, shared: FastAPI | None = None) -> None:
+    """Serve the app. `shared`: the version with accounts, on the next port of this computer."""
     import uvicorn
 
-    uvicorn.run(app, host=host, port=port, log_level="warning")
+    if shared is None:
+        uvicorn.run(app, host=host, port=port, log_level="warning")
+        return
+    # Separate ports, never one app that trusts the Host header: the link reaches only this one.
+    server = uvicorn.Server(
+        uvicorn.Config(shared, host="127.0.0.1", port=port + 1, log_level="warning")
+    )
+    thread = threading.Thread(target=server.run, name="shared-web")
+    thread.start()
+    try:
+        uvicorn.run(app, host=host, port=port, log_level="warning")
+    finally:
+        server.should_exit = True
+        thread.join()
 
 
 WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
@@ -121,7 +148,8 @@ def import_games(
         if platform is PlatformOption.pgn:
             if file is None:
                 _fail("Indica el archivo con --file.")
-            fetched = load_pgn_file(file, username, color.value if color else None)
+            own_names = [u for u in (settings.chesscom_user, settings.lichess_user) if u]
+            fetched = load_pgn_file(file, username, color.value if color else None, own_names)
         else:
             fetcher = chesscom if platform is PlatformOption.chesscom else lichess
             with _http_client() as client:
@@ -297,12 +325,31 @@ def mcp_server() -> None:
     # stdout belongs to the MCP protocol: nothing else may be printed there.
     backend = CoachBackend(settings.db_path, settings.engine_depth, lambda: _open_engine(settings))
     server = build_server(backend)
-    if session := os.environ.get(TERMINAL_SESSION_ENV):  # started from the web's Teacher tab
-        backend.announce_mcp_ready(session)
     try:
         server.run("stdio")
     finally:
         backend.close()
+
+
+def web_config(settings: Settings, allowed_hosts: list[str]) -> ApiConfig:
+    api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    return ApiConfig(
+        db_path=settings.db_path,
+        engine_depth=settings.engine_depth,
+        open_engine=lambda: _open_engine(settings),
+        http_client=_http_client,
+        stockfish_configured=_stockfish_configured(settings),
+        model=settings.model,
+        effort=settings.effort,
+        default_users={"chesscom": settings.chesscom_user, "lichess": settings.lichess_user},
+        anthropic_client=_anthropic_client if api_key else None,
+        static_dir=WEB_DIST,
+        allowed_hosts=allowed_hosts,
+        sync_hours=settings.sync_hours,
+        history_games=HISTORY_GAMES,
+        teacher_model=settings.teacher_model,
+        analysis_workers=settings.analysis_workers,
+    )
 
 
 @app.command()
@@ -312,6 +359,13 @@ def serve(
     ),
     port: Annotated[int, typer.Option(min=1, max=65535, help="Puerto.")] = 8000,
     open_browser: Annotated[bool, typer.Option(help="Abre la web en el navegador.")] = True,
+    public_url: Annotated[
+        str | None,
+        typer.Option(
+            envvar="TEACHESS_PUBLIC_URL",
+            help="Dirección https con la que se publica en internet: exige entrar con una cuenta.",
+        ),
+    ] = None,
 ) -> None:
     """Abre la aplicación web de Teachess."""
     try:
@@ -324,36 +378,168 @@ def serve(
             "Compílala con: cd web && npm install && npm run build",
             err=True,
         )
-    api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     allowed_hosts = ["*"] if host in ("0.0.0.0", "::") else ["127.0.0.1", "localhost", host]
-    web_app = create_app(
-        ApiConfig(
-            db_path=settings.db_path,
-            engine_depth=settings.engine_depth,
-            open_engine=lambda: _open_engine(settings),
-            http_client=_http_client,
-            stockfish_configured=bool(
-                settings.stockfish_path and settings.stockfish_path.is_file()
-            ),
-            model=settings.model,
-            effort=settings.effort,
-            default_users={
-                "chesscom": settings.chesscom_user,
-                "lichess": settings.lichess_user,
-            },
-            anthropic_client=_anthropic_client if api_key else None,
-            static_dir=WEB_DIST,
-            allowed_hosts=allowed_hosts,
-            sync_hours=settings.sync_hours,
-            teacher_model=settings.teacher_model,
-            analysis_workers=settings.analysis_workers,
-        )
-    )
+    config = web_config(settings, allowed_hosts)
+    if public_url:
+        try:
+            web_app = _hosted_app(settings, config, public_url)
+        except AccountError as exc:
+            _fail(str(exc))
+        typer.echo(f"Teachess con cuentas para {public_url}, en el puerto {port}.")
+        _run_web(web_app, host, port)
+        return
+    shared = None
+    if settings.share_url:
+        config = replace(config, processor=Processor())  # both apps take turns
+        try:
+            shared = _hosted_app(settings, config, settings.share_url, owner_db=settings.db_path)
+        except AccountError as exc:
+            _fail(str(exc))
+        typer.echo(f"Compartido con cuentas en {settings.share_url}")
+    web_app = create_app(config)
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}"
     typer.echo(f"Teachess en {url} (Ctrl+C para cerrar)")
     if open_browser:
         threading.Timer(1.0, webbrowser.open, args=(url,)).start()
-    _run_web(web_app, host, port)
+    if shared is None:
+        _run_web(web_app, host, port)
+    else:
+        _run_web(web_app, host, port, shared)
+
+
+def _env_file() -> Path:
+    """The .env that `load_settings` reads; if there is none, where it will look for it."""
+    return Path(find_dotenv() or WEB_DIST.parent.parent / ".env")
+
+
+def _hosted_app(
+    settings: Settings, config: ApiConfig, public_url: str, owner_db: Path | None = None
+) -> FastAPI:
+    store = AccountStore(settings.accounts_dir, owner_db=owner_db, backups=settings.backup_dir)
+    backups = BackupService(store.databases, settings.backup_dir)
+    return create_hosted_app(store, config, public_url, backups=backups)
+
+
+@app.command()
+def share(
+    off: Annotated[bool, typer.Option("--off", help="Deja de compartir.")] = False,
+    port: Annotated[int, typer.Option(min=1, max=65534, help="Puerto de Teachess.")] = 8000,
+) -> None:
+    """Comparte este Teachess con un enlace de Tailscale. Quien entra necesita una cuenta."""
+    env_file = _env_file()
+    try:
+        settings = load_settings()
+        if off:
+            if env_file.is_file():
+                unset_key(env_file, "TEACHESS_SHARE_URL")
+            tailscale.close_funnel()
+            typer.echo("Teachess ya no se comparte. Las cuentas y sus partidas siguen guardadas.")
+            return
+        tailscale.find_cli()
+        store = AccountStore(settings.accounts_dir)
+        if not any(account.owner for account in store.list()):
+            typer.echo("Elige tu usuario y tu contraseña para entrar desde fuera de este equipo.")
+            owner = store.create(
+                typer.prompt("Usuario"),
+                typer.prompt(
+                    "Contraseña (10 caracteres o más, no se ve al escribir)",
+                    hide_input=True,
+                    confirmation_prompt="Repite la contraseña",
+                ),
+                owner=True,
+                chesscom=settings.chesscom_user,
+                lichess=settings.lichess_user,
+            )
+            typer.echo(f"Cuenta «{owner.username}» creada: verás las mismas partidas que aquí.")
+        url = tailscale.open_funnel(port + 1, typer.echo)
+        set_key(env_file, "TEACHESS_SHARE_URL", url)
+        invitation = invitation_url(public_origin(url), store.invite())
+    except (AccountError, SettingsError) as exc:
+        _fail(str(exc))
+    typer.echo(f"\nTu enlace: {url} (la primera vez puede tardar unos 10 minutos en funcionar)")
+    typer.echo(f"Invitación para una persona, vale 7 días:\n{invitation}")
+    typer.echo("Puedes crear más invitaciones en ese enlace, en Cuenta.")
+
+
+# --- accounts of a published Teachess -------------------------------------------------
+
+
+@accounts_app.command("create")
+def create_account(
+    username: Annotated[str, typer.Argument(help="Usuario para entrar.")],
+    password: Annotated[
+        str,
+        typer.Option(
+            prompt="Contraseña", confirmation_prompt="Repite la contraseña", hide_input=True
+        ),
+    ],
+    owner: Annotated[bool, typer.Option(help="Puede invitar y borrar cuentas.")] = False,
+    database: Annotated[
+        Path | None,
+        typer.Option(help="Base de datos de Teachess que se copia a la cuenta (no se modifica)."),
+    ] = None,
+    chesscom_user: Annotated[str | None, typer.Option("--chesscom")] = None,
+    lichess_user: Annotated[str | None, typer.Option("--lichess")] = None,
+) -> None:
+    """Crea una cuenta, opcionalmente con los datos que ya tenías en tu equipo."""
+    store = _account_store()
+    try:
+        account = store.create(
+            username, password, owner=owner, chesscom=chesscom_user, lichess=lichess_user
+        )
+        if database is not None:
+            try:
+                store.import_data(account, database)
+            except AccountError:
+                store.delete(account.id)  # nothing half done: the command can be repeated
+                store.purge_data()
+                raise
+    except AccountError as exc:
+        _fail(str(exc))
+    typer.echo(f"Cuenta «{account.username}» creada.")
+    if database is not None:
+        with closing(repo.connect(store.db_path(account))) as conn:
+            typer.echo(f"Partidas copiadas: {len(repo.list_games(conn))}.")
+
+
+@accounts_app.command("invite")
+def invite_person(
+    public_url: Annotated[str, typer.Option(envvar="TEACHESS_PUBLIC_URL")],
+) -> None:
+    """Muestra un enlace para que una persona cree su cuenta (vale 7 días y un solo uso)."""
+    try:
+        typer.echo(invitation_url(public_origin(public_url), _account_store().invite()))
+    except AccountError as exc:
+        _fail(str(exc))
+
+
+@accounts_app.command("password")
+def reset_password(
+    username: str,
+    password: Annotated[
+        str,
+        typer.Option(
+            prompt="Contraseña nueva", confirmation_prompt="Repite la contraseña", hide_input=True
+        ),
+    ],
+) -> None:
+    """Cambia la contraseña de una cuenta y cierra sus sesiones."""
+    store = _account_store()
+    account = store.find(username)
+    if account is None:
+        _fail(f"No existe la cuenta «{username}».")
+    try:
+        store.set_password(account.id, password)
+    except AccountError as exc:
+        _fail(str(exc))
+    typer.echo("Contraseña cambiada.")
+
+
+def _account_store() -> AccountStore:
+    try:
+        return AccountStore(load_settings().accounts_dir)
+    except SettingsError as exc:
+        _fail(str(exc))
 
 
 def _stockfish_configured(settings: Settings) -> bool:

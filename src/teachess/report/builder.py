@@ -4,6 +4,7 @@ import io
 import sqlite3
 from collections import Counter
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 import chess
 import chess.pgn
@@ -11,7 +12,7 @@ import chess.pgn
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.models import CHECKMATE_CP, Classification, MoveAnalysis, Phase, PositionEval
-from teachess.engine.scoring import accuracy, win_percent
+from teachess.engine.scoring import accuracy, played_loss, win_percent
 
 ERROR_CLASSES: tuple[Classification, ...] = ("inaccuracy", "mistake", "blunder")
 PHASES: tuple[Phase, ...] = ("opening", "middlegame", "endgame")
@@ -33,11 +34,11 @@ class GameReport:
 
     @property
     def accuracy(self) -> float | None:
-        return accuracy(m.win_loss for m in self.user_moves)
+        return accuracy(played_loss(m) for m in self.user_moves)
 
     @property
     def opponent_accuracy(self) -> float | None:
-        return accuracy(m.win_loss for m in self.opponent_moves)
+        return accuracy(played_loss(m) for m in self.opponent_moves)
 
     @property
     def counts(self) -> Counter[Classification]:
@@ -111,14 +112,15 @@ def load_game_report(conn: sqlite3.Connection, game_id: int) -> GameReport | Non
 
 
 def load_user_report(conn: sqlite3.Connection, username: str) -> UserReport:
-    games = repo.list_games(conn, username=username)
+    games = repo.list_counted_games(conn, username=username)
     analysed = [g for g in games if g.analyzed_depth is not None]
     reports = [build_game_report(g, repo.get_move_analysis(conn, g.id)) for g in analysed]
     return build_user_report(username, reports, pending=len(games) - len(analysed))
 
 
 def mover(move: MoveAnalysis) -> chess.Color:
-    return chess.Board(move.fen_before).turn
+    # Read off the text: every page asks this of every move, and building boards is slow.
+    return move.fen_before.split(" ", 2)[1] == "w"
 
 
 def move_label(move: MoveAnalysis) -> str:
@@ -158,18 +160,22 @@ def format_eval(evaluation: PositionEval) -> str:
     return f"{cp / 100:+.2f}"
 
 
+@lru_cache(maxsize=8192)
+def pgn_headers(pgn: str) -> chess.pgn.Headers:
+    """The headers of a PGN, without reading its moves. Shared: do not change them."""
+    return chess.pgn.read_headers(io.StringIO(pgn)) or chess.pgn.Headers({})
+
+
 def ratings(pgn: str) -> tuple[int | None, int | None]:
     """White's and Black's rating in the PGN headers (post-game on Chess.com)."""
-    headers = chess.pgn.read_headers(io.StringIO(pgn)) or chess.pgn.Headers()
+    headers = pgn_headers(pgn)
     white, black = (headers.get(key, "") for key in ("WhiteElo", "BlackElo"))
     return (int(white) if white.isdigit() else None, int(black) if black.isdigit() else None)
 
 
 def opening_name(pgn: str) -> str | None:
     """Opening name from the PGN headers (Lichess `Opening`, Chess.com `ECOUrl`, or ECO)."""
-    headers = chess.pgn.read_headers(io.StringIO(pgn))
-    if headers is None:
-        return None
+    headers = pgn_headers(pgn)
     name = headers.get("Opening")
     if name:
         return name

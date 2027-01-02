@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 import chess
+import chess.pgn
 import pytest
 
 from teachess.db.repository import StoredGame
@@ -14,12 +15,14 @@ from teachess.patterns.diagnosis import (
     early_losses,
     failed_conversions,
     hasty_errors,
+    recent_games,
     time_trouble,
     weak_openings,
     weak_phase,
 )
 from teachess.patterns.facts import (
     GameFacts,
+    _final_board,
     build_game_facts,
     opening_family,
     outcome_for,
@@ -124,8 +127,14 @@ def test_parsing_helpers() -> None:
     )
     assert parse_termination("bob won by resignation", board) == "resignation"
     assert opening_family("Sicilian Defense Alapin Variation 2...d5") == "Sicilian Defense"
+    assert opening_family("Sicilian Defense: Alapin Variation") == "Sicilian Defense"
     assert opening_family("Kings Pawn Opening 2.Nf3") == "Kings Pawn Opening"
     assert opening_family("Ruy Lopez 3...a6") == "Ruy Lopez"
+    assert opening_family("Giuoco Piano Game 4.O O") == "Italian Game"
+    assert opening_family("Nimzowitsch Larsen Attack") != opening_family("Nimzowitsch Defense")
+    assert opening_family("King's Indian Attack") != opening_family("Kings Indian Defense")
+    assert opening_family("Zaire Defense: Main Line") == "Zaire Defense"  # not in the list
+    assert opening_family("Undefined") is None
     assert opening_family(None) is None
 
 
@@ -245,7 +254,7 @@ def test_player_stats() -> None:
         build(2, evals={21: WON, 31: LOST}, losses={31: 60.0}, played_at="2026-11-02"),
         early_blunder(1),
     ]
-    stats = player_stats(games)
+    stats = player_stats(games, {3: {"great": 2}, 2: {"great": 1, "miss": 1}})
     assert stats["summary"]["record"] == {
         "games": 3, "wins": 1, "draws": 0, "losses": 2, "points": 1.0, "score_pct": 33,
     }  # fmt: skip
@@ -255,10 +264,11 @@ def test_player_stats() -> None:
     assert stats["errors"]["counts"]["blunder"] == 2
     assert stats["conversion"]["winning_games"] == 1 and stats["conversion"]["converted"] == 0
     assert stats["decisive_errors"]["with_decisive_error"] == 2
-    assert stats["openings"][0]["decided_early"] == 1
     assert [p["game_id"] for p in stats["timeline"]] == [1, 2, 3]  # oldest first
-    assert [b["moves"] for b in stats["time"]["think_time"]][:2] == [1, 19]  # 2 s per own move
     assert sum(row["games"] for row in stats["results"]["by_time_of_day"]) == 1
+    [month] = stats["monthly"]
+    assert month["badge_games"] == 2  # game 1 has no badges worked out
+    assert month["badges"] == {"brilliant": 0, "great": 3, "mistake": 0, "miss": 1, "blunder": 0}
 
 
 def test_pre_game_ratings_are_estimated_for_chesscom() -> None:
@@ -317,3 +327,35 @@ def test_game_filter() -> None:
     assert ids(last=2) == [4, 3] and ids(last=2, offset=2) == [2, 1]
     assert ids(outcome="win", last=1, offset=1) == [1]  # last/offset apply after the rest
     assert GameFilter().is_empty() and GameFilter(color="white").to_dict() == {"color": "white"}
+
+
+def test_recent_games_are_twenty_or_the_whole_last_week() -> None:
+    few = [build(i, played_at=f"2026-{10 - i // 5:02}-01T10") for i in range(1, 31)]
+    assert len(recent_games(few)) == 20
+    week = [build(i, played_at=f"2026-11-{20 - i // 10:02}T10") for i in range(1, 100)]
+    assert [f.game_id for f in recent_games(week)] == list(range(1, 70))  # 14 to 20 November
+    assert len(recent_games([build(i, played_at="2026-11-01T10") for i in range(1, 150)])) == 100
+    assert recent_games([]) == []
+
+
+def test_an_opening_left_long_ago_is_not_what_costs_most() -> None:
+    old = [build(i, opening="Modern-Defense", played_at="2025-01-01") for i in range(21, 31)]
+    new = [build(i, result="1-0", played_at="2026-11-01") for i in range(1, 21)]
+    assert "weak_openings" not in {f["kind"] for f in diagnose([*new, *old])["findings"]}
+
+
+@pytest.mark.parametrize(
+    ("position", "moves", "full_moves"),
+    [
+        ("8/8/8/8/4b3/5k1p/7K/8 b - - 0 1", "57. Kh2 {[%clk 0:00:58.3]} 0-1", 57),
+        ("8/8/8/8/4b3/5k1p/7K/8 w - - 0 1", "57. Kh2 {[%clk 0:01:02]} 57... Kf3 0-1", 57),
+        ("8/8/8/8/4b3/5k1p/7K/8 b - - 0 57", "0-1", 57),  # no moves to read it from
+    ],
+)
+def test_length_of_a_game_whose_last_position_says_it_is_move_one(
+    position: str, moves: str, full_moves: int
+) -> None:
+    pgn = f'[CurrentPosition "{position}"]\n[ECOUrl "Opening-2.Nf3"]\n\n{moves}\n'
+    headers = chess.pgn.Headers({"CurrentPosition": position})
+    board = _final_board(pgn, headers)
+    assert board.fullmove_number - (board.turn == chess.WHITE) == full_moves

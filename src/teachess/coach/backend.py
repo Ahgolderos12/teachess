@@ -1,8 +1,9 @@
 """Thread-safe access to games and Stockfish for long-lived servers (MCP, web API).
 
 Servers run handlers in worker threads, so every call opens its own SQLite connection and
-all engine calls go through one Stockfish process guarded by a lock. Stockfish is started
-on first use and kept open until `close()`.
+all engine calls go through a Stockfish process guarded by a lock. A second process gives the
+quick answers of the explorer, so they never wait for a deep one. Both are started on first
+use and kept open until `close()`.
 """
 
 import sqlite3
@@ -15,31 +16,45 @@ from typing import Any
 
 import chess
 
+from teachess.coach.hints import exercise_hints
+from teachess.coach.lesson import game_lesson
 from teachess.coach.questions import (
     answer_move,
     answer_often,
     general_answers,
     move_questions,
 )
-from teachess.coach.tools import LEVELS, EngineTools, GameTools, ToolInputError, show_position
+from teachess.coach.tools import (
+    LEVELS,
+    EngineTools,
+    GameTools,
+    ToolInputError,
+    position_facts,
+    show_position,
+)
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.analysis import PersistentCacheEngine
-from teachess.engine.models import Engine, MoveAnalysis, PositionEval
-from teachess.engine.scoring import accuracy
+from teachess.engine.models import QUICK_DEPTH, Engine, MoveAnalysis, PositionEval
+from teachess.engine.scoring import average_accuracy
+from teachess.engine.shared import SharedGameError, pack_game
 from teachess.memory.models import MAX_THOUGHT
 from teachess.memory.profile import SUPPOSITION_KINDS, player_memory
-from teachess.patterns.diagnosis import DEFAULT_WINDOW, diagnose
+from teachess.patterns.diagnosis import diagnose
 from teachess.patterns.facts import build_game_facts, load_facts
 from teachess.patterns.filters import GameFilter, filter_options
-from teachess.patterns.stats import player_stats
+from teachess.patterns.insights import game_insights
+from teachess.patterns.opening_tree import opening_tree
+from teachess.patterns.openings import player_openings
+from teachess.patterns.stats import GameBadges, player_stats
 from teachess.patterns.story import MIN_GAMES_FOR_AVERAGE, game_story
 from teachess.report.builder import load_game_report, move_label, mover
 from teachess.training.review import Attempt, next_review
 from teachess.training.today import game_exercises, today, with_thoughts
 
+# The published web version, which anyone can open: a local Teachess cannot be reached.
+SHARED_PAGE = "https://ahgolderos12.github.io/teachess/partida/#"
 TEACHER_BOARD = "teacher_board"  # last position shown by the teacher (ui_state key)
-MCP_READY = "mcp_ready"  # terminal session whose MCP server last started (ui_state key)
 
 
 class CoachBackend:
@@ -51,15 +66,12 @@ class CoachBackend:
     ):
         self._db_path = db_path
         self._depth = depth  # default depth when no game is involved (TEACHESS_DEPTH)
-        self._open_engine = open_engine
-        self._lock = threading.Lock()
-        self._stack = ExitStack()
-        self._engine: Engine | None = None
+        self._deep = _SharedEngine(open_engine)
+        self._quick = _SharedEngine(open_engine)
 
     def close(self) -> None:
-        with self._lock:
-            self._stack.close()
-            self._engine = None
+        self._deep.close()
+        self._quick.close()
 
     @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:
@@ -82,6 +94,7 @@ class CoachBackend:
                     "user": game.username,
                     "user_color": game.user_color,
                     "result": game.result,
+                    "rated": game.rated,  # False: casual; None: unknown
                     "analyzed": stored.analyzed_depth is not None,
                 }
                 report = load_game_report(conn, stored.id)
@@ -103,12 +116,12 @@ class CoachBackend:
             raise ToolInputError(f"No hay partidas de {username}. Jugadores: {', '.join(users)}.")
         return match
 
-    def diagnosis(self, username: str | None, window: int = DEFAULT_WINDOW) -> dict[str, Any]:
+    def diagnosis(self, username: str | None, window: int | None = None) -> dict[str, Any]:
         """Recurring patterns in the player's latest analysed games (no engine calls)."""
         user = self.resolve_user(username)
         with self.connection() as conn:
             facts = load_facts(conn, user)
-        return {"user": user, **diagnose(facts, max(5, min(window, 100)))}
+        return {"user": user, **diagnose(facts, window and max(5, min(window, 100)))}
 
     def today(self, username: str | None) -> dict[str, Any]:
         """Exercises from the player's own mistakes and a short summary (no engine calls)."""
@@ -117,7 +130,8 @@ class CoachBackend:
             facts = load_facts(conn, user)
             attempts = repo.list_attempts(conn, user)
             thoughts = repo.list_thoughts(conn, user)
-        page = today(facts, date.today(), attempts)
+            a_day = repo.get_preferences(conn).daily_exercises
+        page = today(facts, date.today(), attempts, a_day)
         said = {(t.game_id, t.ply): t.text for t in thoughts}
         return {"user": user, **page, "exercises": with_thoughts(page["exercises"], said)}
 
@@ -143,15 +157,83 @@ class CoachBackend:
             stored = repo.get_game(conn, game_id)
             moves = repo.get_move_analysis(conn, game_id) if stored else []
             if stored is None or stored.analyzed_depth is None or not moves:
-                return {"story": None, "exercises": 0}
-            losses = repo.list_user_win_losses(conn, stored.game.username)
+                return {"story": None, "exercises": 0, "lesson": None}
+            losses = repo.list_user_accuracy_losses(conn, stored.game.username)
+            every = load_facts(conn, stored.game.username)
         facts = build_game_facts(stored, moves)
         enough = len(losses) >= MIN_GAMES_FOR_AVERAGE
-        # Mean over every move, like the accuracy in the Progress page.
-        average = accuracy(loss for game in losses.values() for loss in game) if enough else None
+        # Mean over the games, like the accuracy in the Progress page.
+        average = average_accuracy(losses.values()) if enough else None
         return {
             "story": game_story(facts, moves, average),
             "exercises": len(game_exercises(facts)),
+            "lesson": game_lesson(facts, moves, every),
+        }
+
+    def latest_lesson(self, username: str | None) -> dict[str, Any]:
+        """What to learn from the last game that counts, if it is already analysed."""
+        user = self.resolve_user(username)
+        with self.connection() as conn:
+            every = load_facts(conn, user)
+            last = every[0] if every and every[0].analysed else None
+            moves = repo.get_move_analysis(conn, last.game_id) if last else []
+        if last is None:
+            return {"game": None, "lesson": None}
+        return {
+            "game": {
+                "id": last.game_id,
+                "opponent": last.opponent,
+                "outcome": last.outcome,
+                "user_color": last.stored.game.user_color,
+                "played_at": last.stored.game.played_at,
+            },
+            "lesson": game_lesson(last, moves, every),
+        }
+
+    def share_link(self, game_id: int) -> str:
+        """The analysed game as a link to the web version, which opens it on its own."""
+        with self.connection() as conn:
+            stored = repo.get_game(conn, game_id)
+            moves = repo.get_move_analysis(conn, game_id) if stored else []
+        if stored is None or not moves:
+            raise ToolInputError(f"La partida {game_id} no está analizada.")
+        try:
+            return SHARED_PAGE + pack_game(stored.game, moves, stored.analyzed_depth or 0)
+        except SharedGameError as exc:
+            raise ToolInputError(str(exc)) from None
+
+    def game_insights(self, game_id: int) -> dict[str, Any]:
+        """Opening, phases, clock and tactics of one analysed game (no engine calls)."""
+        with self.connection() as conn:
+            stored = repo.get_game(conn, game_id)
+            moves = repo.get_move_analysis(conn, game_id) if stored else []
+            if stored is None or not moves:
+                raise ToolInputError(f"La partida {game_id} no está analizada.")
+            every = load_facts(conn, stored.game.username)
+        return game_insights(build_game_facts(stored, moves), moves, every)
+
+    def openings(self, username: str | None, games: GameFilter | None = None) -> dict[str, Any]:
+        """The player's openings in the chosen games, and the time controls to choose from."""
+        user = self.resolve_user(username)
+        with self.connection() as conn:
+            facts = load_facts(conn, user)
+        return {
+            "user": user,
+            "time_classes": filter_options(facts)["time_classes"],
+            "openings": player_openings((games or GameFilter()).apply(facts)),
+        }
+
+    def opening_tree(
+        self, username: str | None, color: str, games: GameFilter | None = None
+    ) -> dict[str, Any]:
+        """What is played in each position of the chosen games with one colour."""
+        user = self.resolve_user(username)
+        with self.connection() as conn:
+            facts = load_facts(conn, user)
+        return {
+            "user": user,
+            "time_classes": filter_options(facts)["time_classes"],
+            **opening_tree((games or GameFilter()).apply(facts), color),
         }
 
     def answer_exercise(self, game_id: int, ply: int, move: str | None) -> dict[str, Any]:
@@ -165,7 +247,7 @@ class CoachBackend:
         if move is not None:
             with self.engine_tools(game_id) as tools:
                 evaluation = tools.evaluate_move(target.fen_before, move, marks=True)
-        solved = evaluation is not None and evaluation["classification"] == "ok"
+        solved = evaluation is not None and evaluation["acceptable"]
         attempt = Attempt(game_id, ply, date.today(), solved)
         with self.connection() as conn:
             counted = repo.record_attempt(conn, attempt, move)
@@ -247,6 +329,17 @@ class CoachBackend:
             "questions": move_questions(move, by_user),
         }
 
+    def exercise_for_teacher(self, game_id: int, ply: int) -> dict[str, Any]:
+        """An unsolved exercise without its solution or the move of the game."""
+        _, _, move = self._analysed_move(game_id, ply)
+        board = chess.Board(move.fen_before)
+        return {
+            "fen": move.fen_before,
+            "side_to_move": chess.COLOR_NAMES[board.turn],
+            **position_facts(board),
+            "pistas": exercise_hints(move),
+        }
+
     def answer_question(self, game_id: int, ply: int, question: str) -> dict[str, Any]:
         stored, moves, move = self._analysed_move(game_id, ply)
         if question == "often" and _is_own(stored, move) and move.classification != "ok":
@@ -265,27 +358,23 @@ class CoachBackend:
     def show_position(
         self, fen: str, orientation: str, arrow: str | None, caption: str | None
     ) -> dict[str, Any]:
-        """Diagram for the terminal; also published to the web's Teacher board."""
+        """Diagram for the terminal; also shown in the web's conversation with the Teacher."""
         shown = show_position(fen, orientation, arrow)
         board = {k: shown[k] for k in ("fen", "orientation", "arrow")}
         with self.connection() as conn:
             repo.set_ui_state(conn, TEACHER_BOARD, {**board, "caption": (caption or "")[:200]})
         return shown
 
-    def announce_mcp_ready(self, session: str) -> None:
-        with self.connection() as conn:
-            repo.set_ui_state(conn, MCP_READY, {"session": session})
-
-    def mcp_ready(self, session: str) -> bool:
-        with self.connection() as conn:
-            state = repo.get_ui_state(conn, MCP_READY)
-        return state is not None and state.get("session") == session
-
     def teacher_board(self) -> dict[str, Any] | None:
         with self.connection() as conn:
             return repo.get_ui_state(conn, TEACHER_BOARD)
 
-    def stats(self, username: str | None, games: GameFilter | None = None) -> dict[str, Any]:
+    def stats(
+        self,
+        username: str | None,
+        games: GameFilter | None = None,
+        badges: GameBadges | None = None,
+    ) -> dict[str, Any]:
         """Every statistic of the player's games (optionally filtered), for the Statistics page."""
         user = self.resolve_user(username)
         game_filter = games or GameFilter()
@@ -295,7 +384,7 @@ class CoachBackend:
             "user": user,
             "filter": game_filter.to_dict(),
             "options": filter_options(facts),
-            **player_stats(game_filter.apply(facts)),
+            **player_stats(game_filter.apply(facts), badges),
         }
 
     def game(self, game_id: int) -> GameTools:
@@ -317,21 +406,16 @@ class CoachBackend:
 
     # --- engine ------------------------------------------------------------------
 
-    def analyse(self, board: chess.Board, depth: int) -> PositionEval:
-        """Evaluate with the shared Stockfish, through the persistent (FEN, depth) cache."""
-        with self.connection() as conn:
-            return PersistentCacheEngine(_LockedEngine(self), conn).analyse(board, depth)
-
     @contextmanager
-    def engine_tools(self, game_id: int | None = None) -> Iterator[EngineTools]:
+    def engine_tools(
+        self, game_id: int | None = None, *, quick: bool = False
+    ) -> Iterator[EngineTools]:
+        """`quick`: a shallow first answer, as in the quick pass of the analysis."""
         depth = self.depth_for(game_id)
-        yield EngineTools(BackendEngine(self), depth)
-
-    def _shared_engine(self) -> Engine:
-        """Start Stockfish if needed. Must be called with the lock held."""
-        if self._engine is None:
-            self._engine = self._stack.enter_context(self._open_engine())
-        return self._engine
+        if quick:
+            yield EngineTools(BackendEngine(self, self._quick), min(QUICK_DEPTH, depth))
+        else:
+            yield EngineTools(BackendEngine(self, self._deep), depth)
 
 
 def _is_own(stored: StoredGame, move: MoveAnalysis) -> bool:
@@ -343,20 +427,34 @@ def _require_own(stored: StoredGame, move: MoveAnalysis) -> None:
         raise ToolInputError("Esa jugada es del rival, no tuya.")
 
 
-class _LockedEngine:
-    def __init__(self, backend: CoachBackend):
-        self._backend = backend
+class _SharedEngine:
+    """One Stockfish process, started when first needed and used by one thread at a time."""
+
+    def __init__(self, open_engine: Callable[[], AbstractContextManager[Engine]]):
+        self._open_engine = open_engine
+        self._lock = threading.Lock()
+        self._stack = ExitStack()
+        self._engine: Engine | None = None
 
     def analyse(self, board: chess.Board, depth: int) -> PositionEval:
-        with self._backend._lock:
-            return self._backend._shared_engine().analyse(board, depth)
+        with self._lock:
+            if self._engine is None:
+                self._engine = self._stack.enter_context(self._open_engine())
+            return self._engine.analyse(board, depth)
+
+    def close(self) -> None:
+        with self._lock:
+            self._stack.close()
+            self._engine = None
 
 
 class BackendEngine:
-    """Engine protocol over a CoachBackend: safe to call from any thread."""
+    """A shared Stockfish behind the persistent (FEN, depth) cache: safe from any thread."""
 
-    def __init__(self, backend: CoachBackend):
+    def __init__(self, backend: CoachBackend, engine: _SharedEngine | None = None):
         self._backend = backend
+        self._engine = engine or backend._deep
 
     def analyse(self, board: chess.Board, depth: int) -> PositionEval:
-        return self._backend.analyse(board, depth)
+        with self._backend.connection() as conn:
+            return PersistentCacheEngine(self._engine, conn).analyse(board, depth)

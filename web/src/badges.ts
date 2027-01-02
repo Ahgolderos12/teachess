@@ -18,9 +18,15 @@ export const BADGES: Record<Badge, BadgeInfo> = {
   },
   great: {
     label: "Genial",
-    meaning: "La única buena: cualquier otra era un error.",
+    meaning: "La única buena, o la que mejor castiga un error del rival.",
     color: "#3f6fa8",
     glyph: "!",
+  },
+  tricky: {
+    label: "Astuta",
+    meaning: "No era la mejor, pero plantea un problema con una sola buena respuesta.",
+    color: "#7d56a8",
+    glyph: "!?",
   },
   best: {
     label: "Mejor jugada",
@@ -36,7 +42,7 @@ export const BADGES: Record<Badge, BadgeInfo> = {
   },
   good: {
     label: "Buena",
-    meaning: "Pierde algo, pero menos de 10 puntos de probabilidad de ganar.",
+    meaning: "Pierde algo, pero menos de 5 puntos de probabilidad de ganar.",
     color: "#7a955f",
     path: "M6.5 12.5l3.7 3.7 7.3-8",
   },
@@ -54,13 +60,13 @@ export const BADGES: Record<Badge, BadgeInfo> = {
   },
   inaccuracy: {
     label: "Imprecisión",
-    meaning: "Pierde entre 10 y 20 puntos de probabilidad de ganar.",
+    meaning: "Pierde entre 5 y 10 puntos de probabilidad de ganar.",
     color: "#c79200",
     glyph: "?!",
   },
   mistake: {
     label: "Error",
-    meaning: "Pierde entre 20 y 30 puntos de probabilidad de ganar.",
+    meaning: "Pierde entre 10 y 20 puntos de probabilidad de ganar.",
     color: "#d9691c",
     glyph: "?",
   },
@@ -72,7 +78,7 @@ export const BADGES: Record<Badge, BadgeInfo> = {
   },
   blunder: {
     label: "Error grave",
-    meaning: "Pierde 30 puntos o más de probabilidad de ganar.",
+    meaning: "Pierde 20 puntos o más de probabilidad de ganar.",
     color: "#c8371e",
     glyph: "??",
   },
@@ -80,24 +86,27 @@ export const BADGES: Record<Badge, BadgeInfo> = {
 
 export const BADGE_ORDER = Object.keys(BADGES) as Badge[];
 
-/** How many of each badge a side got in the game. */
-export function countBadges(moves: GameMove[], color: Color): Record<Badge, number> {
-  const counts = Object.fromEntries(BADGE_ORDER.map((b) => [b, 0])) as Record<Badge, number>;
-  for (const move of moves) {
-    if (move.color === color && move.analysis) counts[move.analysis.badge] += 1;
-  }
-  return counts;
+/** Half-moves of a side with one badge, in order. */
+export function badgePlies(moves: GameMove[], color: Color, badge: Badge): number[] {
+  return moves.filter((m) => m.color === color && m.analysis?.badge === badge).map((m) => m.ply);
 }
 
 /**
  * Top-left corner (in % of the board) of a badge pinned to a square's top-right corner,
- * kept inside the board on the edges.
+ * kept inside the board on the edges. `clear`, for small boards: mostly out of the square, and
+ * of the board if need be, so that the piece can be told.
  */
-export function badgePosition(square: string, orientation: Color, size: number): { left: number; top: number } {
+export function badgePosition(
+  square: string,
+  orientation: Color,
+  size: number,
+  clear = false,
+): { left: number; top: number } {
   const file = square.charCodeAt(0) - 97;
   const rank = Number(square[1]) - 1;
   const column = orientation === "white" ? file : 7 - file;
   const row = orientation === "white" ? 7 - rank : rank;
+  if (clear) return { left: (column + 1) * 12.5 - size * 0.4, top: row * 12.5 - size * 0.6 };
   const clamp = (value: number) => Math.min(100 - size, Math.max(0, value));
   return { left: clamp((column + 1) * 12.5 - size * 0.65), top: clamp(row * 12.5 - size * 0.35) };
 }
