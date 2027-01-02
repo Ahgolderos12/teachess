@@ -356,10 +356,10 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
           <PracticeLink game={game} className="practice-below" />
         </div>
 
-        {analyzed && (
-          <>
-            <section className="game-chart">
-              <h2>Cómo cambió la partida</h2>
+        <div className="game-now">
+          <MoveStrip move={move} game={game} shown={shown} />
+          {analyzed && (
+            <section className="game-chart" aria-label="Cómo cambió la partida">
               <WinChart
                 start={game.start_eval}
                 moves={moves}
@@ -369,21 +369,22 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
                 onSelect={goTo}
               />
             </section>
-            <div className="game-verdicts">
-              <AccuracyDuel game={game} />
-              <BadgeCounts
-                moves={moves}
-                user={game.user_color}
-                current={current}
-                onSelect={(ply) => goTo(ply, true)}
-              />
-              <GameRatings game={game} />
-            </div>
-          </>
+          )}
+        </div>
+        {analyzed && (
+          <div className="game-verdicts">
+            <AccuracyDuel game={game} />
+            <BadgeCounts
+              moves={moves}
+              user={game.user_color}
+              current={current}
+              onSelect={(ply) => goTo(ply, true)}
+            />
+            <GameRatings game={game} />
+          </div>
         )}
 
         <div className="side-column">
-          <MoveStrip move={move} game={game} shown={shown} />
           <section className="moves-section">
             <h2>Jugadas</h2>
             <MoveList
