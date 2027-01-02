@@ -13,7 +13,7 @@
 
 ## Casillas en rojo (2027-01-02)
 
-- [x] Clic derecho sobre una casilla la marca en rojo, como en Chess.com, en todos los tableros. Versión web 47.
+- [x] Clic derecho sobre una casilla la marca en rojo, como en Chess.com, en todos los tableros. Versión web 48.
 
 ## Progreso: dos cifras mal (2027-01-02)
 
