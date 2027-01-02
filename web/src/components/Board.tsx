@@ -6,7 +6,7 @@ import { badgePosition } from "../badges";
 import { sideToMove } from "../format";
 import type { BoardArrow, MotifIcon } from "../marks";
 import { getPref } from "../prefs";
-import { isStepBack, play, soundOf } from "../sound";
+import { isStepBack, play, prepareSounds, soundOf } from "../sound";
 import { CLASSIC, useTheme } from "../theme";
 import type { Badge } from "../types";
 import { BoardArrows, MotifSeal, OwnArrows } from "./BoardArrows";
@@ -151,6 +151,7 @@ export function Board({
   const fen = options.position;
   const brilliant = badge?.badge === "brilliant" ? badge.square : null;
   const heard = useRef({ fen, brilliant });
+  useEffect(prepareSounds, []);
   const [burst, setBurst] = useState<{ fen: string } | null>(null);
   useEffect(() => {
     const before = heard.current;
