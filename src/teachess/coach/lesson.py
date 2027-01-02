@@ -14,13 +14,14 @@ from teachess.engine.explain import Reason, explain_analysis
 from teachess.engine.models import MoveAnalysis
 from teachess.engine.scoring import ACCEPTABLE_WIN, SERIOUS_WIN
 from teachess.memory.mistakes import kind_of, player_mistakes
-from teachess.patterns.diagnosis import (
+from teachess.patterns.diagnosis import recent_games
+from teachess.patterns.facts import (
     HASTY_MIN_CLOCK_FRACTION,
+    GameFacts,
+    UserMove,
     quick_seconds,
-    recent_games,
     sustained_advantage,
 )
-from teachess.patterns.facts import GameFacts, UserMove
 from teachess.patterns.story import clock_text
 from teachess.report.builder import move_label
 

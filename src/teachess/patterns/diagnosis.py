@@ -13,7 +13,15 @@ from statistics import mean
 from typing import Any
 
 from teachess.engine.models import Phase
-from teachess.patterns.facts import DECISIVE_WIN, GameFacts, UserMove
+from teachess.patterns.facts import (
+    DECISIVE_WIN,
+    HASTY_MIN_CLOCK_FRACTION,
+    TIME_TROUBLE_FRACTION,
+    GameFacts,
+    UserMove,
+    quick_seconds,
+    sustained_advantage,
+)
 from teachess.report.builder import format_eval, move_label
 
 # The games that tell how the player plays now (see `recent_games`).
@@ -23,8 +31,6 @@ MAX_RECENT_GAMES = 100
 MIN_GAMES = 2  # a pattern needs at least this many games behind it
 
 EARLY_MOVE = 15  # a game decided by move 15 points at the opening
-TIME_TROUBLE_FRACTION = 0.10  # less than 10 % of the base time left
-HASTY_MIN_CLOCK_FRACTION = 0.25  # ...while still having at least a quarter of the time
 SERIOUS = ("blunder",)  # those that lose SERIOUS_WIN or more
 MAX_EVIDENCE = 5
 
@@ -197,11 +203,6 @@ def time_trouble(games: list[GameFacts]) -> Finding | None:
         },
         evidence=tuple(_evidence(f, err) for f, err in hits[:MAX_EVIDENCE]),
     )
-
-
-def quick_seconds(base_seconds: int) -> float:
-    """Longest thinking time that counts as playing without thinking."""
-    return max(2.0, base_seconds / 100)
 
 
 def hasty_errors(games: list[GameFacts]) -> Finding | None:
@@ -428,14 +429,6 @@ def seconds_by_phase(games: list[GameFacts]) -> dict[str, float | None]:
         ]
         result[phase] = round(mean(spent), 1) if spent else None
     return result
-
-
-def sustained_advantage(moves: tuple[UserMove, ...]) -> UserMove | None:
-    """First of two consecutive own moves leaving a decisive advantage."""
-    for current, following in zip(moves, moves[1:], strict=False):
-        if current.win_after >= DECISIVE_WIN and following.win_after >= DECISIVE_WIN:
-            return current
-    return None
 
 
 def record(games: Iterable[GameFacts]) -> dict[str, Any]:

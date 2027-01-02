@@ -8,8 +8,8 @@ from datetime import UTC, date, datetime, timedelta
 from statistics import mean
 from typing import Any
 
-from teachess.patterns.diagnosis import phase_error_rates, record, sustained_advantage
-from teachess.patterns.facts import GameFacts
+from teachess.patterns.diagnosis import phase_error_rates, record
+from teachess.patterns.facts import GameFacts, sustained_advantage
 from teachess.patterns.ratings import rating_after
 
 PERIOD_MONTHS = 3

@@ -11,6 +11,11 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Inicio: cómo estás jugando y ELO por áreas (2027-01-02)
+
+- [x] ELO estimado, últimas 30 partidas y ELO por áreas en Inicio. Decisiones en `CLAUDE.md`. Probado con una copia de las partidas del usuario. Versión web 37.
+- [ ] Que el usuario diga si las notas de cada área le cuadran (constantes en `patterns/skills.py`).
+
 ## Análisis animado (2027-01-02)
 
 - [x] Abrir una partida sin analizar la juega en el tablero mientras Stockfish la analiza (decisiones en `CLAUDE.md`). Probado con Stockfish real en el servidor local y en la versión web, en ordenador y móvil, con partidas simuladas.

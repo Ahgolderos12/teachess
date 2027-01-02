@@ -10,8 +10,7 @@ from teachess.engine.badges import Badge, analysis_badge
 from teachess.engine.explain import explain_analysis
 from teachess.engine.models import MoveAnalysis
 from teachess.engine.scoring import win_percent
-from teachess.patterns.diagnosis import sustained_advantage
-from teachess.patterns.facts import GameFacts
+from teachess.patterns.facts import GameFacts, sustained_advantage
 from teachess.patterns.story import key_moment
 from teachess.report.builder import move_label
 
