@@ -13,7 +13,12 @@
 
 ## ELO ganado o perdido en el análisis (2027-01-02)
 
-- [x] El mismo triángulo de Partidas, junto al ELO del jugador en el análisis.
+- [x] El mismo triángulo de Partidas, junto al ELO del jugador en el análisis. Versión web 25.
+
+## Pegar una partida recién jugada (2027-01-02)
+
+- [x] «Pegar partida» con el PGN copiado de Chess.com, y el enlace en espera. Decisiones en `CLAUDE.md`. Versión web 24.
+- [ ] Que el usuario lo pruebe en su móvil con una partida recién acabada.
 
 ## Previsualización de Partidas (2027-01-02)
 
