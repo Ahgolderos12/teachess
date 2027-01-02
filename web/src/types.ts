@@ -64,7 +64,7 @@ export interface GameRow {
   user_color: Color;
   user_elo: number | null; // as in the PGN: after the game on Chess.com
   opponent_elo: number | null;
-  rating_change?: number | null; // points won or lost; null if unknown, only in the list
+  rating_change?: number | null; // points won or lost; null if unknown
   rated?: boolean | null; // false: a casual game; null: unknown; only in the list
   favorite?: boolean;
   counted?: boolean; // in the figures and the exercises; only in the list

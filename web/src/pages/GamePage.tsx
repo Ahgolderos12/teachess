@@ -9,6 +9,7 @@ import { Board, PieceIcon } from "../components/Board";
 import { BoardViews } from "../components/BoardViews";
 import { SHARED } from "../local/shared";
 import { Alert, JobProgress, Loading } from "../components/common";
+import { RatingChange } from "../components/GameCard";
 import { GameDepth } from "../components/GameDepth";
 import { GameHeader, turningLabel, PracticeLink } from "../components/GameHeader";
 import { AccuracyDuel, BadgeCounts, GameRatings } from "../components/gameSummary";
@@ -515,6 +516,7 @@ function PlayerBar({
         <strong>{color === "white" ? game.white : game.black}</strong>
         {elo !== null && <span className="muted"> {elo}</span>}
       </span>
+      {isUser && <RatingChange change={game.rating_change} />}
       <span className="player-material" title="Piezas capturadas y ventaja de material">
         <span className="player-captured" aria-hidden="true">
           {captured[color].map((piece, i) => (
