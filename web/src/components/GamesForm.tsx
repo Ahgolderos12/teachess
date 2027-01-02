@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { formatDate, formatNumber } from "../format";
+import { formatNumber, formatWhen } from "../format";
 import { formHeadline } from "../gamesList";
 import type { GameRow } from "../types";
 
@@ -74,5 +74,5 @@ function FormChart({ games, average, headline }: { games: GameRow[]; average: nu
 
 function describe(g: GameRow): string {
   const verb = g.user_result === "draw" ? "con" : "contra";
-  return `${RESULTS[g.user_result]} ${verb} ${g.opponent}, ${formatNumber(g.summary?.accuracy, 0)} de precisión, ${formatDate(g.played_at)}`;
+  return `${RESULTS[g.user_result]} ${verb} ${g.opponent}, ${formatNumber(g.summary?.accuracy, 0)} de precisión, ${g.played_at ? formatWhen(g.played_at, new Date()).toLowerCase() : "sin fecha"}`;
 }

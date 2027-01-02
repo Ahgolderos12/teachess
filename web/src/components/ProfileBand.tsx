@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 
-import { formatDay, formatNumber, PLATFORM_LABELS, TIME_CLASS_LABELS } from "../format";
+import { formatDay, formatNumber, formatWhen, PLATFORM_LABELS, TIME_CLASS_LABELS } from "../format";
 import { estimateCurve, FORM_GAMES, formChange, ratingCurve, type RatingPoint, recentForm } from "../profile";
 import { useSection } from "../sections";
 import type { GameRow, PlayerStats, TimeClass } from "../types";
@@ -187,7 +187,7 @@ function RatingChart({ curve, name }: { curve: RatingPoint[]; name: string }) {
         {pointed ? (
           <strong>
             {pointed.rating} {AFTER[pointed.game.outcome]} {pointed.game.opponent}
-            {pointed.game.played_at && `, ${formatDay(pointed.game.played_at)}`}
+            {pointed.game.played_at && `, ${formatWhen(pointed.game.played_at, new Date()).toLowerCase()}`}
           </strong>
         ) : (
           <>

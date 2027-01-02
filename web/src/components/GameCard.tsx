@@ -1,13 +1,12 @@
 import { Link, useLocation } from "react-router-dom";
 
 import { BADGE_ORDER, BADGES } from "../badges";
-import { formatNumber, TERMINATION_LABELS } from "../format";
+import { formatNumber } from "../format";
 import type { GameMoment, GameRow, UserResult } from "../types";
 import { BadgedBoard } from "./BadgedBoard";
 import { FavoriteButton } from "./FavoriteButton";
 import { GameFacts } from "./GameFacts";
 import { MoveBadge } from "./MoveBadge";
-import { Moves } from "./Moves";
 
 const RESULTS: Record<UserResult, string> = {
   win: "Victoria",
@@ -16,7 +15,7 @@ const RESULTS: Record<UserResult, string> = {
   unknown: "Sin acabar",
 };
 
-/** A game of the list: how it ended, what decided it and why, and how well each side played. */
+/** A game of the list: how it ended, how well each side played and the moves worth a look. */
 export function GameCard({ game }: { game: GameRow }) {
   const { search } = useLocation(); // so the game page can come back to this same list
   const { moment, summary } = game;
@@ -40,9 +39,16 @@ export function GameCard({ game }: { game: GameRow }) {
         </h3>
         <GameFacts game={game} full />
       </div>
-      <div className="game-card-moment">
-        <Moment game={game} />
-      </div>
+      {!summary && <p className="game-card-badges muted">Sin analizar</p>}
+      {badges.length > 0 && (
+        <ul className="game-card-badges" aria-label="Tus jugadas destacadas">
+          {badges.map((badge) => (
+            <li key={badge} title={BADGES[badge].label}>
+              <MoveBadge badge={badge} size={28} /> {game.badges[badge]}
+            </li>
+          ))}
+        </ul>
+      )}
       {game.win_curve.length > 1 && <WinCurve values={game.win_curve} moment={moment} />}
       <dl className="game-card-figures">
         <div>
@@ -61,38 +67,7 @@ export function GameCard({ game }: { game: GameRow }) {
           <dd className="muted small">rival {whole(game.opponent_elo)}</dd>
         </div>
       </dl>
-      {badges.length > 0 && (
-        <ul className="game-card-badges" aria-label="Tus jugadas destacadas">
-          {badges.map((badge) => (
-            <li key={badge} title={BADGES[badge].label}>
-              <MoveBadge badge={badge} size={22} /> {game.badges[badge]}
-            </li>
-          ))}
-        </ul>
-      )}
     </article>
-  );
-}
-
-function Moment({ game }: { game: GameRow }) {
-  const { moment } = game;
-  const how = `${game.termination === "other" ? "" : `por ${TERMINATION_LABELS[game.termination] ?? game.termination} `}en la jugada ${game.full_moves}`;
-  if (!game.summary) return <p className="muted">Sin analizar. Acabó {how}.</p>;
-  if (!moment) {
-    return (
-      <p>
-        <strong>Sin un error decisivo.</strong> Acabó {how}.
-      </p>
-    );
-  }
-  const decided = game.user_result === "win" || game.user_result === "loss";
-  return (
-    <p>
-      <strong>
-        {decided ? "Se decidió en" : "El mayor vuelco,"} <Moves text={moment.move} />
-        {!moment.by_user && " de tu rival"}.
-      </strong>
-    </p>
   );
 }
 

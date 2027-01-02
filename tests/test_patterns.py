@@ -264,9 +264,7 @@ def test_player_stats() -> None:
     assert stats["errors"]["counts"]["blunder"] == 2
     assert stats["conversion"]["winning_games"] == 1 and stats["conversion"]["converted"] == 0
     assert stats["decisive_errors"]["with_decisive_error"] == 2
-    assert stats["openings"][0]["decided_early"] == 1
     assert [p["game_id"] for p in stats["timeline"]] == [1, 2, 3]  # oldest first
-    assert [b["moves"] for b in stats["time"]["think_time"]][:2] == [1, 19]  # 2 s per own move
     assert sum(row["games"] for row in stats["results"]["by_time_of_day"]) == 1
     [month] = stats["monthly"]
     assert month["badge_games"] == 2  # game 1 has no badges worked out

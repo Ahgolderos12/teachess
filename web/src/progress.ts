@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 
 import { formatNumber, openingName } from "./format";
-import type { Badge, Color, Finding, PlayerStats } from "./types";
+import type { Badge, Color, Finding } from "./types";
 
 /** The move that shows a pattern, ready for a small board. */
 export interface Example {
@@ -54,33 +54,3 @@ export function findingText(summary: string): string {
     .replace(/(\p{Lu}[^,:()]*?) (con (?:blancas|negras) \()/gu, (_, name: string, rest: string) => `${openingName(name)} ${rest}`)
     .replaceAll(" %", "\u00a0%");
 }
-
-const FEWEST = 10; // fewer games on each side say nothing
-
-export interface Change {
-  now: number;
-  before: number;
-}
-
-/**
- * The recent games, the same ones the patterns look at, next to as many just before them;
- * null without enough games.
- */
-export function recentChange({ timeline, recent_games }: Pick<PlayerStats, "timeline" | "recent_games">) {
-  const analysed = timeline.filter((g) => g.accuracy !== null);
-  const games = Math.min(recent_games, Math.floor(analysed.length / 2));
-  if (games < FEWEST) return null;
-  const now = analysed.slice(-games);
-  const before = analysed.slice(-2 * games, -games);
-  const compare = (value: (g: (typeof analysed)[number]) => number): Change => ({
-    now: average(now.map(value)),
-    before: average(before.map(value)),
-  });
-  return {
-    games,
-    accuracy: compare((g) => g.accuracy ?? 0),
-    errors: compare((g) => g.blunders ?? 0),
-  };
-}
-
-const average = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;

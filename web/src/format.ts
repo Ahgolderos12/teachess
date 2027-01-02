@@ -68,6 +68,31 @@ export function formatShortDate(iso: string, now: Date): string {
   return date.toLocaleDateString("es-ES", { day: "numeric", month: "short", year });
 }
 
+const CLOCK = { hour: "2-digit", minute: "2-digit" } as const;
+
+/**
+ * When a game was played, as Notion writes dates: "Hoy, 14:20", "Ayer, 21:05", "24 dic, 14:20",
+ * in the player's own time zone. A game known only by its day has no time.
+ */
+export function formatWhen(iso: string, now: Date): string {
+  const dayOnly = iso.length === 10;
+  const date = new Date(dayOnly ? `${iso}T00:00:00` : iso);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((midnight(now) - midnight(date)) / 86_400_000); // 23 and 25 hour days
+  const day = days === 0 ? "Hoy" : days === 1 ? "Ayer" : formatShortDate(iso, now);
+  return dayOnly ? day : `${day}, ${date.toLocaleTimeString("es-ES", CLOCK)}`;
+}
+
+/** The whole date, for a tooltip: "jueves, 24 de diciembre de 2026, 14:20". */
+export function formatFullDate(iso: string): string {
+  const dayOnly = iso.length === 10;
+  const date = new Date(dayOnly ? `${iso}T00:00:00` : iso);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
+  const day = date.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  return dayOnly ? day : `${day}, ${date.toLocaleTimeString("es-ES", CLOCK)}`;
+}
+
 /** "2026-12-31" -> "31 de diciembre". */
 export function formatDay(iso: string | null): string {
   if (!iso) return "fecha desconocida";

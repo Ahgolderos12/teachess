@@ -404,8 +404,9 @@ def test_user_stats_and_diagnosis(client: TestClient) -> None:
     assert stats["user"] == "alice" and stats["games_analysed"] == 1
     assert stats["summary"]["record"]["losses"] == 1
     assert stats["errors"]["counts"]["blunder"] == 1
-    assert stats["terminations"]["loss"] == {"checkmate": 1}
-    assert stats["openings"][0]["opening"] == "Scholar's Mate"
+    assert stats["form"]["games"] == 1
+    assert stats["form"]["terminations"]["loss"] == {"checkmate": 1}
+    assert stats["diagnosis"]["window"]["games"] == 1
     assert [p["game_id"] for p in stats["timeline"]] == [1]
     [month] = stats["monthly"]
     assert month["badge_games"] == 1 and month["badges"]["blunder"] == 1

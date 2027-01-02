@@ -11,10 +11,15 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Casillas en rojo (2027-01-02)
+
+- [x] Clic derecho sobre una casilla la marca en rojo, como en Chess.com, en todos los tableros. Versión web 48.
+
 ## Progreso: dos cifras mal (2027-01-02)
 
 - [x] La duración de las partidas: en las antiguas de Chess.com (1316 de 1492 del usuario) la posición final de su PGN dice que es la jugada 1, 2 o 3. El número sale ahora de las jugadas. Las diarias de 1, 3 y 7 días ya se distinguen. Versión web 45.
-- [ ] Simplificar Progreso: maqueta enviada, el usuario decide qué se queda. No quitar nada hasta entonces.
+- [x] Simplificar Progreso como en la maqueta que eligió (decisiones en `CLAUDE.md`). Versión web 47.
+- [ ] Su opinión con sus partidas.
 
 ## Aperturas en el iPhone: flecha gigante (2027-01-02)
 
@@ -56,6 +61,7 @@
 - [x] Cargar sonidos propios en Ajustes, solo en ese navegador. Versión web 34.
 - [x] Golpes de madera grave, elegidos por el usuario entre dos muestras. Versión web 36.
 - [x] Tras oírlos puestos, prefirió los secos. Versión web 43.
+- [ ] Sonido en el iPhone, también en silencio. Versión web 50; falta que el usuario lo pruebe.
 - [ ] Que el usuario cargue los suyos y diga si le vale así.
 
 ## Pegar una partida recién jugada (2027-01-02)
