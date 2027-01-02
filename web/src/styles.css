@@ -2741,6 +2741,10 @@ textarea {
     white-space: nowrap;
   }
 
+  .game-page .player-bar > .rating-change {
+    margin-left: -2px;
+  }
+
   .game-page .player-material {
     flex: 1 0 auto;
     flex-wrap: nowrap;
@@ -2851,6 +2855,11 @@ textarea {
   align-items: center;
   gap: 2px 16px;
   min-height: 28px;
+}
+
+/* Out of the name, which is cut when it does not fit; the negative margin undoes the gap. */
+.player-bar > .rating-change {
+  margin-left: -10px;
 }
 
 .player-material {

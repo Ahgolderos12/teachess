@@ -45,7 +45,7 @@ from teachess.ingest.models import Color, ImportedGame, Platform
 from teachess.ingest.pasted import PasteError, chesscom_game_id, has_moves, read_pasted_game
 from teachess.memory.models import MAX_THOUGHT
 from teachess.patterns.filters import DAY_BLOCKS, GameFilter
-from teachess.patterns.ratings import FULL_IMPORT
+from teachess.patterns.ratings import FULL_IMPORT, rating_changes
 from teachess.report.builder import load_game_report, load_user_report
 from teachess.update import UpdateError, Updater
 
@@ -481,6 +481,8 @@ def create_app(config: ApiConfig) -> FastAPI:
             report = load_game_report(conn, game_id)
             analysis = repo.get_move_analysis(conn, game_id) if report else []
             favorite = game_id in repo.get_favorites(conn)
+            own_games = repo.list_games(conn, username=stored.game.username)
+            change = rating_changes(own_games, history.complete()).get(game_id)
         try:
             detail = serializers.game_detail(stored, report, analysis)
         except ValueError:
@@ -498,6 +500,7 @@ def create_app(config: ApiConfig) -> FastAPI:
             **backend.game_overview(game_id),
             "refining": waiting,
             "favorite": favorite,
+            "rating_change": change,
         }
 
     @app.put("/api/games/{game_id}/favorite")
