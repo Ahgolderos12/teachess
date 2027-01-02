@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 
 import { formatDay, formatNumber, PLATFORM_LABELS, TIME_CLASS_LABELS } from "../format";
-import { estimateCurve, monthChange, ratingCurve, type RatingPoint, recentForm } from "../profile";
+import { estimateCurve, FORM_GAMES, formChange, ratingCurve, type RatingPoint, recentForm } from "../profile";
 import type { GameRow, PlayerStats, TimeClass } from "../types";
 import { FormStrip } from "./FormStrip";
 import { RatingGauge } from "./RatingGauge";
@@ -79,7 +79,7 @@ function Performance({ stats, rating }: { stats: PlayerStats; rating: Rating }) 
           </Figure>
           <Figure label="Precisión" value={formatNumber(form.accuracy)} />
           <Figure label={`Tu ELO en ${name}`} value={String(rating.latest)}>
-            <MonthChange change={monthChange(curves.rating, new Date())} />
+            <FormChange change={formChange(stats.timeline, rating.time_class)} />
             <span>máximo {rating.peak}</span>
           </Figure>
         </dl>
@@ -97,7 +97,7 @@ function Performance({ stats, rating }: { stats: PlayerStats; rating: Rating }) 
           {curve.length > 1 ? (
             <RatingChart key={shown} curve={curve} name={`${shown === "estimate" ? "ELO estimado" : "ELO"} en ${name}`} />
           ) : (
-            <p className="profile-no-curve">Cuando juegues más días verás aquí cómo cambia tu ELO.</p>
+            <p className="profile-no-curve">Cuando juegues más partidas verás aquí cómo cambia tu ELO.</p>
           )}
         </div>
       </div>
@@ -122,7 +122,7 @@ function Figure({ label, value, children }: { label: string; value: string; chil
   );
 }
 
-function MonthChange({ change }: { change: number | null }) {
+function FormChange({ change }: { change: number | null }) {
   if (!change) return null;
   const up = change > 0;
   return (
@@ -130,14 +130,14 @@ function MonthChange({ change }: { change: number | null }) {
       <svg viewBox="0 0 10 8" width="10" height="8" aria-hidden="true">
         <path d={up ? "M5 0 10 8H0Z" : "M0 0H10L5 8Z"} fill="currentColor" />
       </svg>{" "}
-      {Math.abs(change)} <span className="sr-only">{up ? "más" : "menos"}</span> en 30 días
+      {Math.abs(change)} <span className="sr-only">{up ? "más" : "menos"}</span> en {FORM_GAMES} partidas
     </span>
   );
 }
 
-const fullDay = (day: string) => `${formatDay(day)} de ${day.slice(0, 4)}`;
+const AFTER = { win: "tras ganar a", draw: "tras las tablas con", loss: "tras perder contra" } as const;
 
-/** The rating day by day. Pointing at it reads the closest day. */
+/** The rating game by game. Pointing at it reads the closest game. */
 function RatingChart({ curve, name }: { curve: RatingPoint[]; name: string }) {
   const [pointed, setPointed] = useState<RatingPoint | null>(null);
   const ratings = curve.map((p) => p.rating);
@@ -154,7 +154,7 @@ function RatingChart({ curve, name }: { curve: RatingPoint[]; name: string }) {
       <div
         className="rating-plot"
         role="img"
-        aria-label={`${name}: ${first.rating} el ${fullDay(first.day)} y ${last.rating} el ${fullDay(last.day)}. Mínimo ${low}, máximo ${high}.`}
+        aria-label={`${name}: de ${first.rating} a ${last.rating} en tus últimas ${curve.length} partidas. Mínimo ${low}, máximo ${high}.`}
         onPointerMove={(event) => {
           const box = event.currentTarget.getBoundingClientRect();
           const at = (event.clientX - box.left) / box.width;
@@ -177,12 +177,13 @@ function RatingChart({ curve, name }: { curve: RatingPoint[]; name: string }) {
       <figcaption>
         {pointed ? (
           <strong>
-            {pointed.rating} el {fullDay(pointed.day)}
+            {pointed.rating} {AFTER[pointed.game.outcome]} {pointed.game.opponent}
+            {pointed.game.played_at && `, ${formatDay(pointed.game.played_at)}`}
           </strong>
         ) : (
           <>
-            <span>{fullDay(first.day)}</span>
-            <span>{fullDay(last.day)}</span>
+            <span>Hace {curve.length} partidas</span>
+            <span>La última</span>
           </>
         )}
       </figcaption>

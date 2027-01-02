@@ -2,10 +2,7 @@ import type { Color, GameRow, Outcome, PlayerStats, TimeClass } from "./types";
 
 type Timeline = PlayerStats["timeline"]; // oldest first
 
-const DAY_MS = 86_400_000;
-const CURVE_DAYS = 365;
-const CHANGE_DAYS = 30;
-const FORM_GAMES = 30; // enough to tell form from luck
+export const FORM_GAMES = 30; // enough to tell form from luck
 const MIN_ESTIMATE = 5;
 const MIN_STREAK = 3;
 
@@ -19,42 +16,38 @@ export function localDay(iso: string | null): string | null {
 const dayKey = (date: Date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 
-const dayMs = (day: string) => new Date(`${day}T12:00`).getTime();
-
 export interface RatingPoint {
-  day: string;
-  rating: number; // after the last game of that day
-  at: number; // 0-1, position in time
+  game: Timeline[number];
+  rating: number; // after that game
+  at: number; // 0-1, position among the games shown
 }
 
-/** Rating at the end of each day with games, in the year up to the latest one. */
+const ofTimeClass = (timeline: Timeline, timeClass: TimeClass) => timeline.filter((g) => g.time_class === timeClass);
+
+/** Rating after each of the latest games. By games and not by dates: months without playing say nothing. */
 export const ratingCurve = (timeline: Timeline, timeClass: TimeClass): RatingPoint[] =>
-  dailyCurve(timeline.filter((g) => g.time_class === timeClass).map((g) => [g.played_at, g.rating]));
+  latestPoints(ofTimeClass(timeline, timeClass), (game) => game.rating);
 
 /** The same with the estimated rating: after each game, the average of the last `FORM_GAMES`. */
 export function estimateCurve(timeline: Timeline, timeClass: TimeClass): RatingPoint[] {
-  const games = timeline.filter((g) => g.time_class === timeClass && g.game_rating !== null);
-  return dailyCurve(games.map((g, i) => [g.played_at, estimate(games.slice(Math.max(0, i + 1 - FORM_GAMES), i + 1))]));
+  const games = ofTimeClass(timeline, timeClass);
+  return latestPoints(games, (_, i) => recentEstimate(games.slice(0, i + 1)));
 }
+
+function latestPoints(games: Timeline, rate: (game: Timeline[number], index: number) => number | null): RatingPoint[] {
+  const first = Math.max(0, games.length - FORM_GAMES);
+  const last = Math.max(1, games.length - 1 - first);
+  return games.slice(first).flatMap((game, i) => {
+    const rating = rate(game, first + i);
+    return rating === null ? [] : [{ game, rating, at: i / last }];
+  });
+}
+
+const recentEstimate = (games: Timeline) => estimate(games.filter((g) => g.game_rating !== null).slice(-FORM_GAMES));
 
 function estimate(games: Timeline): number | null {
   const values = games.flatMap((g) => g.game_rating ?? []);
   return values.length < MIN_ESTIMATE ? null : Math.round(values.reduce((a, b) => a + b, 0) / values.length);
-}
-
-function dailyCurve(games: [playedAt: string | null, rating: number | null][]): RatingPoint[] {
-  const byDay = new Map<string, number>();
-  for (const [playedAt, rating] of games) {
-    const day = localDay(playedAt);
-    if (day && rating !== null) byDay.set(day, rating);
-  }
-  const days = [...byDay].sort(([a], [b]) => a.localeCompare(b));
-  const last = days.at(-1);
-  if (!last) return [];
-  const end = dayMs(last[0]);
-  const shown = days.filter(([day]) => end - dayMs(day) <= CURVE_DAYS * DAY_MS);
-  const start = dayMs(shown[0]![0]);
-  return shown.map(([day, rating]) => ({ day, rating, at: end === start ? 1 : (dayMs(day) - start) / (end - start) }));
 }
 
 export interface Form {
@@ -69,7 +62,7 @@ export interface Form {
 
 /** How the player has been doing in the latest games of a time class. */
 export function recentForm(timeline: Timeline, timeClass: TimeClass): Form {
-  const ofClass = timeline.filter((g) => g.time_class === timeClass);
+  const ofClass = ofTimeClass(timeline, timeClass);
   const games = ofClass.slice(-FORM_GAMES);
   const count = (outcome: Outcome) => games.filter((g) => g.outcome === outcome).length;
   const accuracies = games.flatMap((g) => g.accuracy ?? []);
@@ -85,18 +78,16 @@ export function recentForm(timeline: Timeline, timeClass: TimeClass): Form {
     draws: count("draw"),
     losses: count("loss"),
     accuracy: accuracies.length ? accuracies.reduce((a, b) => a + b, 0) / accuracies.length : null,
-    // The same games as the last point of `estimateCurve`.
-    estimate: estimate(ofClass.filter((g) => g.game_rating !== null).slice(-FORM_GAMES)),
+    estimate: recentEstimate(ofClass),
     streak,
   };
 }
 
-/** Rating points won or lost in the last 30 days; null if nothing was played or there is nothing before. */
-export function monthChange(curve: RatingPoint[], now: Date): number | null {
-  const from = now.getTime() - CHANGE_DAYS * DAY_MS;
-  const recent = curve.filter((p) => dayMs(p.day) >= from);
-  const before = curve.filter((p) => dayMs(p.day) < from).at(-1);
-  return recent.length && before ? recent.at(-1)!.rating - before.rating : null;
+/** Rating points won or lost in the games of `recentForm`; null if there is no game before them. */
+export function formChange(timeline: Timeline, timeClass: TimeClass): number | null {
+  const games = ofTimeClass(timeline, timeClass).filter((g) => g.rating !== null);
+  const before = games.at(-FORM_GAMES - 1);
+  return before ? games.at(-1)!.rating! - before.rating! : null;
 }
 
 export interface ActivityDay {
