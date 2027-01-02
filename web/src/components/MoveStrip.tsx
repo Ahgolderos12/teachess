@@ -52,14 +52,16 @@ function MoveText({ move, game, shown }: { move: GameMove; game: GameDetail; sho
       <div className="move-strip-head">
         {a && <MoveBadge badge={a.badge} size={32} />}
         <div>
-          <h2>
-            <Moves text={`${move.label}${move.san}`} />
-          </h2>
+          <div className="move-strip-name">
+            <h2>
+              <Moves text={`${move.label}${move.san}`} />
+            </h2>
+            <LevelTag level={a?.level} rival={!move.by_user} />
+          </div>
           <span className="muted">
             {a ? BADGES[a.badge].label : move.pending ? "Stockfish está pensando…" : "Sin análisis del motor"}
             {spent !== null && ` en ${formatThinking(spent)}`}
-          </span>{" "}
-          <LevelTag level={a?.level} rival={!move.by_user} />
+          </span>
         </div>
       </div>
       <p title={a?.explanation?.text}>
@@ -76,8 +78,8 @@ function MoveText({ move, game, shown }: { move: GameMove; game: GameDetail; sho
             <Moves text={bookExitText(game.book)} color={move.color} />
           )
         )}
+        {a?.explanation && created && <> <Moves text={created} color={move.color} /></>}
       </p>
-      {a?.explanation && created && <p><Moves text={created} color={move.color} /></p>}
     </>
   );
 }

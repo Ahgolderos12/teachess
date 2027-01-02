@@ -126,15 +126,7 @@ export function AnalysisReplay({
           <PlayerBar game={game} color={side} fen={fen} clocks={null} />
         </div>
 
-        <section className="game-chart">
-          <h2>Cómo cambió la partida</h2>
-          <WinChart live start={startEval} moves={moves} user={side} current={ply} turning={null} />
-        </section>
-        <div className="game-verdicts">
-          <BadgeCounts moves={moves} user={side} current={ply} />
-        </div>
-
-        <div className="side-column">
+        <div className="game-now">
           <section className="live-status">
             <div className="live-status-head">
               <h2>{ply || ready ? "Analizando la partida" : "Preparando el análisis…"}</h2>
@@ -152,6 +144,15 @@ export function AnalysisReplay({
               {finished ? "Ver el análisis ya" : "Ver la partida mientras tanto"}
             </button>
           </section>
+          <section className="game-chart" aria-label="Cómo cambió la partida">
+            <WinChart live start={startEval} moves={moves} user={side} current={ply} turning={null} />
+          </section>
+        </div>
+        <div className="game-verdicts">
+          <BadgeCounts moves={moves} user={side} current={ply} />
+        </div>
+
+        <div className="side-column">
           <section className="moves-section">
             <h2>Jugadas</h2>
             <MoveList moves={moves} book={null} cursor={inGame(ply)} />
