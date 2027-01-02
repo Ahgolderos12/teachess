@@ -1,3 +1,5 @@
+import { useCountUp } from "../motion";
+
 const MAX = 3000;
 const MARKS = [0, 500, 1000, 1500, 2000, 2500, 3000];
 const START = -210; // degrees; 0 points right
@@ -15,6 +17,7 @@ const arc = (from: number, to: number) => `M${point(from, R)}A${R} ${R} 0 ${to -
 export function RatingGauge({ estimate, rating }: { estimate: number | null; rating: number }) {
   const end = angle(estimate ?? 0);
   const real = angle(rating);
+  const counted = useCountUp(estimate ?? 0);
   return (
     <div className="gauge">
       <svg
@@ -23,7 +26,7 @@ export function RatingGauge({ estimate, rating }: { estimate: number | null; rat
         aria-label={estimate === null ? `ELO estimado: aún sin datos. Tu ELO es ${rating}.` : `ELO estimado ${estimate}. Tu ELO es ${rating}.`}
       >
         <path className="gauge-track" d={arc(START, START + SWEEP)} />
-        {estimate !== null && <path className="gauge-value" d={arc(START, end)} />}
+        {estimate !== null && <path className="gauge-value" d={arc(START, end)} pathLength={1} />}
         <path className="gauge-real" d={`M${point(real, R - 12)}L${point(real, R + 12)}`} />
         {MARKS.map((mark) => {
           const at = angle(mark);
@@ -37,7 +40,7 @@ export function RatingGauge({ estimate, rating }: { estimate: number | null; rat
         })}
       </svg>
       <p>
-        <strong>{estimate ?? "—"}</strong>
+        <strong>{estimate === null ? "—" : counted}</strong>
         <span>ELO estimado</span>
       </p>
     </div>

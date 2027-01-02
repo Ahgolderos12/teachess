@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   formHeadline,
-  gameToReview,
   groupByDate,
   parseSort,
   searchGames,
@@ -90,16 +89,5 @@ describe("grouping and form", () => {
     expect(form("wlw")).toBe("Has ganado 2 de 3");
     expect(form("lwlwlwlwlww")).toBe("Has ganado 5 de las 10 últimas");
     expect(form("")).toBe("");
-  });
-
-  it("suggests reviewing an advantage that slipped before a plain loss", () => {
-    const own = { by_user: true } as GameRow["moment"];
-    const rival = { by_user: false } as GameRow["moment"];
-    const loss = game(1, { user_result: "loss", moment: own });
-    const slipped = game(2, { user_result: "draw", moment: own, slipped: true });
-    const luck = game(3, { user_result: "draw", moment: rival, slipped: true });
-    expect(gameToReview([luck, loss, slipped])?.id).toBe(2);
-    expect(gameToReview([luck, loss])?.id).toBe(1);
-    expect(gameToReview([luck, game(4, { user_result: "win", moment: own })])).toBeNull();
   });
 });

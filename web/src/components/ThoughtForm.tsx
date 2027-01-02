@@ -2,7 +2,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 
 import { api } from "../api";
 
-const QUICK = ["No vi la respuesta del rival", "Quería atacar", "Iba con prisa", "No me acuerdo"];
+export const QUICK = ["No vi la respuesta del rival", "Quería atacar", "Iba con prisa", "No me acuerdo"];
 const MAX_LENGTH = 500; // as on the server
 
 /** "What were you thinking?": a quick answer, the player's own words, or both. */
@@ -61,7 +61,7 @@ export function ThoughtForm({
         value={words}
         onChange={(event) => setWords(event.target.value)}
         placeholder="O cuéntalo con tus palabras"
-        aria-label="Qué estabas pensando"
+        aria-label="Lo que me contaste"
         rows={2}
         maxLength={MAX_LENGTH - 40}
       />
@@ -73,5 +73,48 @@ export function ThoughtForm({
         {children}
       </div>
     </form>
+  );
+}
+
+/** What happened at a move, in one tap. Never asked before solving, and never required. */
+export function ThoughtChips({
+  gameId,
+  ply,
+  saved,
+  onSaved,
+}: {
+  gameId: number;
+  ply: number;
+  saved: string | null;
+  onSaved: (text: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async (text: string) => {
+    if (busy || text === saved) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onSaved((await api.saveThought(gameId, ply, text)).text);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="thought-quick" role="group" aria-label="Qué te pasó en esta jugada">
+      {QUICK.map((option) => (
+        <button
+          key={option}
+          type="button"
+          className="thought-chip"
+          aria-pressed={saved === option}
+          onClick={() => void save(option)}
+        >
+          {option}
+        </button>
+      ))}
+      {error && <p className="error-text">{error}</p>}
+    </div>
   );
 }

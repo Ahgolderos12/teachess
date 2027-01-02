@@ -20,6 +20,16 @@ function Icon({ name }: { name: keyof typeof ICONS }) {
   );
 }
 
+/** The clock of a time class, as the chess sites draw it. */
+export function SpeedIcon({ speed }: { speed: TimeClass }) {
+  return (
+    <span className={`speed-icon speed-icon-${speed}`} title={SPEEDS[speed]}>
+      <Icon name={speed} />
+      <span className="sr-only">{SPEEDS[speed]}</span>
+    </span>
+  );
+}
+
 /** Opening, speed and date of a game in a list, each with its own look. `full`: also the colour and whether it was rated. */
 export function GameFacts({ game, full = false }: { game: GameRow; full?: boolean }) {
   const opening = openingName(game.opening);

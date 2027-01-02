@@ -2,8 +2,10 @@ import { type ReactNode, useState } from "react";
 
 import { formatDay, formatNumber, PLATFORM_LABELS, TIME_CLASS_LABELS } from "../format";
 import { estimateCurve, FORM_GAMES, formChange, ratingCurve, type RatingPoint, recentForm } from "../profile";
+import { useSection } from "../sections";
 import type { GameRow, PlayerStats, TimeClass } from "../types";
 import { FormStrip } from "./FormStrip";
+import { SpeedIcon } from "./GameFacts";
 import { RatingGauge } from "./RatingGauge";
 
 type Rating = PlayerStats["summary"]["ratings"][number];
@@ -31,9 +33,7 @@ export function ProfileBand({ user, stats, games, ratings, shown, onChoose }: Pr
   return (
     <section className="profile">
       <div className="profile-who">
-        <span className="profile-avatar" aria-hidden="true">
-          {user[0]?.toUpperCase()}
-        </span>
+        <Avatar user={user} />
         <div>
           <h1>{user}</h1>
           <p>{facts.join(" · ")}</p>
@@ -42,7 +42,7 @@ export function ProfileBand({ user, stats, games, ratings, shown, onChoose }: Pr
           <div className="profile-classes" role="group" aria-label="ELO de cada ritmo">
             {ratings.map((r) => (
               <button key={r.time_class} type="button" aria-pressed={r === shown} onClick={() => onChoose(r.time_class)}>
-                <span>{className(r.time_class)}</span> <strong>{r.latest}</strong>
+                <SpeedIcon speed={r.time_class} /> <strong>{r.latest}</strong>
               </button>
             ))}
           </div>
@@ -53,8 +53,16 @@ export function ProfileBand({ user, stats, games, ratings, shown, onChoose }: Pr
   );
 }
 
+/** The player's picture on Chess.com; nothing if they have none. */
+function Avatar({ user }: { user: string }) {
+  const url = useSection("avatar", user).data?.url;
+  const [broken, setBroken] = useState<string | null>(null);
+  if (!url || url === broken) return null;
+  return <img className="profile-avatar" src={url} alt="" onError={() => setBroken(url)} />;
+}
+
 function Performance({ stats, rating }: { stats: PlayerStats; rating: Rating }) {
-  const [line, setLine] = useState<"estimate" | "rating">("estimate");
+  const [line, setLine] = useState<"estimate" | "rating">("rating");
   const form = recentForm(stats.timeline, rating.time_class);
   const curves = {
     estimate: estimateCurve(stats.timeline, rating.time_class),
@@ -86,11 +94,11 @@ function Performance({ stats, rating }: { stats: PlayerStats; rating: Rating }) 
         <div className="performance-curve">
           {both && (
             <div className="curve-choice" role="group" aria-label="Qué enseña la gráfica">
-              <button type="button" aria-pressed={shown === "estimate"} onClick={() => setLine("estimate")}>
-                ELO estimado
-              </button>
               <button type="button" aria-pressed={shown === "rating"} onClick={() => setLine("rating")}>
                 Tu ELO
+              </button>
+              <button type="button" aria-pressed={shown === "estimate"} onClick={() => setLine("estimate")}>
+                ELO estimado
               </button>
             </div>
           )}

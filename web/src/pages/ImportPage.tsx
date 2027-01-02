@@ -21,7 +21,6 @@ export function ImportPage() {
   const { user: account } = useAuth().session;
   const [platform, setPlatform] = useState<Platform>("chesscom");
   const [user, setUser] = useState("");
-  const [maxGames, setMaxGames] = useState(20);
   const [pgn, setPgn] = useState("");
   const [color, setColor] = useState<Color | "">("");
   const [analyze, setAnalyze] = useState(true);
@@ -57,7 +56,6 @@ export function ImportPage() {
         await api.startImport({
           platform,
           user: user.trim() || undefined,
-          max_games: maxGames,
           pgn: platform === "pgn" ? pgn : undefined,
           color: platform === "pgn" && color ? color : null,
           analyze,
@@ -128,16 +126,10 @@ export function ImportPage() {
             </label>
           </>
         ) : (
-          <label className="field">
-            Máximo de partidas (las más recientes)
-            <input
-              type="number"
-              min={1}
-              max={500}
-              value={maxGames}
-              onChange={(e) => setMaxGames(Math.min(500, Math.max(1, Number(e.target.value) || 1)))}
-            />
-          </label>
+          <p className="muted small">
+            Se traen todas tus partidas: primero las más recientes y después las anteriores, en segundo
+            plano.
+          </p>
         )}
 
         <label className="checkbox">

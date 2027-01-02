@@ -45,15 +45,7 @@ export function GameHeader({
       />
       <GameHeaderFacts game={game} />
       {!SHARED && <FavoriteButton game={game} />}
-      {game.url && (
-        <a className="outside-link" title={`Verla en ${PLATFORM_LABELS[game.platform === "pgn" ? "chesscom" : game.platform]}`} href={game.url} target="_blank" rel="noreferrer">
-          <span className="outside-link-name">{PLATFORM_LABELS[game.platform === "pgn" ? "chesscom" : game.platform]}</span>
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M6 3H3v10h10v-3M9 2h5v5M14 2L7.5 8.5" />
-          </svg>
-          <span className="sr-only">(se abre en otra pestaña)</span>
-        </a>
-      )}
+      {game.url && <SiteLink url={game.url} platform={game.platform === "pgn" ? "chesscom" : game.platform} />}
       {!SHARED && game.analyzed_depth !== null && <ShareButton game={game} />}
       {/* It shares the line, so the board does not move when it goes away. */}
       {!SHARED && game.refining && game.analyzed_depth !== null && (
@@ -65,20 +57,28 @@ export function GameHeader({
           <span className="spinner spinner-small" aria-hidden="true" /> Afinando el análisis…
         </span>
       )}
-      <PracticeLink game={game} className="practice-link" />
       {children}
     </header>
   );
 }
 
-/** In the header or, on a phone, below the board (`practice-below`): only one of them shows. */
-export function PracticeLink({ game, className }: { game: GameDetail; className: string }) {
-  const { state } = useLocation();
-  if (!game.exercises || SHARED) return null;
+const PAWN = "M12 2.5a4 4 0 0 1 2.6 7l1.9 1.8h-2.3c.2 3.6 1.4 5.6 3.8 7.2v3H6v-3c2.400-1.6 3.600-3.600 3.800-7.200H7.500l1.900-1.800A4 4 0 0 1 12 2.500z";
+const KNIGHT = "M8 21.5h11v-2.6c0-2.9-.8-3.9.2-6.900s-1.2-7.500-6.200-8.500L12 1.5 10.400 4 5.800 9.400 4.600 12.800 7 14.4l4.400-2.4c0 3-4.600 4.200-3.400 9.500z";
+
+/** The game on its site: the piece that stands for it, with an arrow that says it leads out. */
+function SiteLink({ url, platform }: { url: string; platform: "chesscom" | "lichess" }) {
+  const name = PLATFORM_LABELS[platform];
   return (
-    <Link to={`/games/${game.id}/practice`} state={state} className={`button ${className}`}>
-      Practicar {game.exercises} {game.exercises === 1 ? "error" : "errores"}
-    </Link>
+    <a className={`site-link site-${platform}`} title={`Verla en ${name}`} href={url} target="_blank" rel="noreferrer">
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="site-mark">
+        {/* Our own drawing of a pawn and a knight, not the sites' logos. */}
+        <path d={platform === "chesscom" ? PAWN : KNIGHT} />
+      </svg>
+      <svg viewBox="0 0 12 12" aria-hidden="true" className="site-arrow">
+        <path d="M3 9l6-6M4 3h5v5" />
+      </svg>
+      <span className="sr-only">Verla en {name} (se abre en otra pestaña)</span>
+    </a>
   );
 }
 

@@ -162,11 +162,7 @@ function StatsBody({ user }: { user: string }) {
 
   return (
     <div className="progress-page">
-      {findings[0] ? (
-        <Hero finding={findings[0]} example={examples[0] ?? null} />
-      ) : (
-        <h1>{everything ? "Tu progreso" : comparing ? "Comparar dos grupos" : `Tu progreso: ${groupLabel(filter)}`}</h1>
-      )}
+      <h1>{everything ? "Tu progreso" : comparing ? "Comparar dos grupos" : `Tu progreso: ${groupLabel(filter)}`}</h1>
       <div className="choices" role="group" aria-label="Qué partidas contar">
         {PRESETS.filter(([, preset]) => !preset.time_class || options.time_classes.includes(preset.time_class)).map(
           ([label, preset]) => (
@@ -248,14 +244,13 @@ function StatsBody({ user }: { user: string }) {
             </Alert>
           )}
           <Figures stats={s} />
-          {findings.length > 1 && <OtherFindings findings={findings.slice(1)} examples={examples.slice(1)} />}
+          {findings.length > 0 && <Findings findings={findings} examples={examples} />}
           {wholeGames && <PeriodComparison periods={s.periods} />}
           {wholeGames && <Sessions sessions={s.sessions} />}
           <Evolution stats={s} />
           <Highlights stats={s} recent={everything ? diagnosis.data : null} onFilter={onFilter} />
           <MonthlyBadges stats={s} filter={filter} onFilter={onFilter} />
-          <details className="all-data">
-            <summary>Ver todos los datos</summary>
+          <div className="all-data">
             <Summary stats={s} />
             <Results stats={s} filter={filter} onFilter={onFilter} />
             <Errors stats={s} />
@@ -264,7 +259,7 @@ function StatsBody({ user }: { user: string }) {
             <Monthly stats={s} filter={filter} onFilter={onFilter} />
             <GamesList stats={s} />
             <WorstGames stats={s} />
-          </details>
+          </div>
         </>
       )}
     </div>
@@ -294,36 +289,11 @@ function ExampleText({ example }: { example: Example }) {
   );
 }
 
-/** The pattern that costs the player most, with the move that shows it best. */
-function Hero({ finding, example }: { finding: Finding; example: Example | null }) {
-  return (
-    <section className="hero">
-      <div>
-        <p className="hero-label">Lo que más te cuesta</p>
-        <h1>{finding.title}</h1>
-        <p>{findingText(finding.summary)}</p>
-        <p title="Una victoria vale un punto y unas tablas, medio">{findingCost(finding)}.</p>
-        <Link to="/today" className="button">
-          Entrenar mis errores
-        </Link>
-      </div>
-      {example && (
-        <Link to={examplePath(example)} className="hero-example">
-          <ExampleBoard example={example} />
-          <span>
-            <ExampleText example={example} />
-          </span>
-        </Link>
-      )}
-    </section>
-  );
-}
-
-/** The other patterns found, from the most to the least costly. */
-function OtherFindings({ findings, examples }: { findings: Finding[]; examples: (Example | null)[] }) {
+/** The patterns found, from the most to the least costly. */
+function Findings({ findings, examples }: { findings: Finding[]; examples: (Example | null)[] }) {
   return (
     <section>
-      <h2 className="progress-title">También te cuesta puntos</h2>
+      <h2 className="progress-title">Dónde pierdes puntos</h2>
       <div className="findings">
         {findings.map((finding, i) => {
           const example = examples[i];

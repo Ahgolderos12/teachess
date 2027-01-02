@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { formatDay, formatNumber, TIME_CLASS_LABELS } from "../format";
+import { useSeen } from "../motion";
 import type { Outcome, PlayerStats } from "../types";
 import { weekSummary } from "../week";
 import { RatingChange } from "./GameCard";
@@ -14,13 +15,14 @@ const WEEKDAY = new Intl.DateTimeFormat("es", { weekday: "short" });
 
 /** The last seven days: each game a block over its day, and what came out of them. */
 export function WeekCard({ stats }: { stats: PlayerStats }) {
+  const seen = useSeen();
   const { days, games, rating, accuracy, best } = weekSummary(stats.timeline, new Date());
   const most = Math.max(...days.map((d) => d.games.length));
   const count = (outcome: Outcome) => games.filter((g) => g.outcome === outcome).length;
   const record = { games: games.length, wins: count("win"), draws: count("draw"), losses: count("loss") };
   const change = accuracy?.before != null ? accuracy.now - accuracy.before : null;
   return (
-    <section className="home-card week">
+    <section className="home-card week" {...seen}>
       <header>
         <h2>Tu semana</h2>
         <span className="muted">Últimos 7 días</span>
@@ -30,15 +32,15 @@ export function WeekCard({ stats }: { stats: PlayerStats }) {
       ) : (
         <div className="week-body">
           <ol className="week-games">
-            {days.map(({ day, games: played }) => (
+            {days.map(({ day, games: played }, column) => (
               <li key={day}>
                 <div style={{ height: HEIGHT }}>
-                  {played.map((g) => (
+                  {played.map((g, step) => (
                     <Link
                       key={g.game_id}
                       to={`/games/${g.game_id}`}
                       className={`form-chip-${g.outcome}`}
-                      style={{ height: Math.min(BLOCK, HEIGHT / most) }}
+                      style={{ height: Math.min(BLOCK, HEIGHT / most), animationDelay: `${column * 130 + step * 70}ms` }}
                       title={`${NAMES[g.outcome]} ${g.opponent}`}
                       aria-label={`${NAMES[g.outcome]} ${g.opponent}, ${formatDay(day)}`}
                     />

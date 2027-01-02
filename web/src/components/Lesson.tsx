@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
+import { api } from "../api";
+import { useAsync } from "../hooks";
 import { isNews, readSeen, saveSeen } from "../lesson";
 import { otherColor } from "../moves";
 import { type Arrival } from "../opening";
-import { useSection } from "../sections";
+import { sectionKey, useSection } from "../sections";
 import { useStatus } from "../status";
 import { useSyncFinished } from "../sync";
-import { useTeacher } from "../teacher";
-import type { Color, GameLesson } from "../types";
+import type { Color, GameLesson, LatestLesson } from "../types";
 import { Moves } from "./Moves";
 import { CrownIcon } from "./TeacherIcon";
 
@@ -29,16 +30,24 @@ export function LessonText({ lesson, color }: { lesson: GameLesson; color?: Colo
 
 const PLAY_IT: Arrival = { play: true }; // it has just arrived: on the board, move by move
 
-/** On any screen, when the player's last game has just arrived with its analysis. */
-export function LessonNotice() {
-  const user = useStatus().status?.users[0];
-  return user ? <Notice key={user} user={user} /> : null;
+export interface News {
+  game: NonNullable<LatestLesson["game"]>;
+  lesson: GameLesson;
+  done: () => void; // the player has had it in front of them
 }
 
-function Notice({ user }: { user: string }) {
-  const latest = useSection("lesson", user);
+/**
+ * The lesson of a game that has just arrived, until the player has seen it. Nothing pops up: the
+ * Teacher's button shows a dot and its panel opens with it.
+ */
+export function useLessonNews(): News | null {
+  const user = useStatus().status?.users[0] ?? "";
+  const latest = useAsync(
+    () => (user ? api.lesson(user) : Promise.resolve(null)),
+    [user],
+    sectionKey("lesson", user),
+  );
   useSyncFinished(latest.reload);
-  const { panelOpen } = useTeacher();
   const { pathname } = useLocation();
   const [seen, setSeen] = useState(readSeen);
   const game = latest.data?.game;
@@ -46,38 +55,33 @@ function Notice({ user }: { user: string }) {
     saveSeen(id);
     setSeen(id);
   };
-  // Its own page already has it.
-  const there = game != null && pathname === `/games/${game.id}`;
+  // Its own page and the Teacher's already have it.
+  const there = game != null && (pathname === `/games/${game.id}` || pathname === "/teacher");
   useEffect(() => {
     if (there) done(game.id);
   }, [there, game?.id]);
 
-  const busy = panelOpen || there || pathname === "/teacher" || pathname === "/today" || pathname.endsWith("/practice");
-  if (busy || !game || !latest.data?.lesson || !isNews(latest.data, seen, new Date())) return null;
-  const { lesson } = latest.data;
+  if (there || !game || !latest.data?.lesson || !isNews(latest.data, seen, new Date())) return null;
+  return { game, lesson: latest.data.lesson, done: () => done(game.id) };
+}
+
+/** At the top of the Teacher's panel, the first time it is opened after a new game. */
+export function LessonNews({ game, lesson }: Pick<News, "game" | "lesson">) {
   return (
-    <aside className="lesson-notice" role="status" aria-label="Lección de tu última partida">
-      <header>
-        <CrownIcon />
-        <span>Tu partida contra {game.opponent}</span>
-        <button type="button" onClick={() => done(game.id)} aria-label="Cerrar la lección">
-          <svg viewBox="0 0 12 12" aria-hidden="true">
-            <path d="M2 2l8 8M10 2l-8 8" />
-          </svg>
-        </button>
-      </header>
+    <section className="lesson-news" aria-label="Lección de tu última partida">
+      <h3>Tu partida contra {game.opponent}</h3>
       <LessonText lesson={lesson} color={game.user_color} />
       <div className="lesson-links">
         <Link to={`/games/${game.id}`} state={PLAY_IT} className="button button-small">
           Ver la partida
         </Link>
         {lesson.ply && (
-          <Link to={lessonPath(game.id, lesson)} className="button button-small">
+          <Link to={lessonPath(game.id, lesson)} className="button button-small button-secondary">
             Ver la jugada
           </Link>
         )}
       </div>
-    </aside>
+    </section>
   );
 }
 

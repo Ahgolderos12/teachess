@@ -9,7 +9,7 @@ import { Moves } from "./Moves";
 
 export const LAST_MOVE: CSSProperties = { backgroundColor: "rgba(255, 210, 0, 0.38)" };
 
-/** Vertical bar: White's share is the bottom part when the board shows White at the bottom. */
+/** White's share is the part on White's side of the board: the bottom, or the left when it lies flat. */
 export function EvalBar({
   evaluation,
   orientation,
@@ -29,7 +29,7 @@ export function EvalBar({
       aria-label={`Evaluación ${evaluation.text}, blancas ${formatPct(evaluation.white_win_pct)}`}
       title={`${evaluation.text} · blancas ${formatPct(evaluation.white_win_pct)}`}
     >
-      <div className="eval-bar-white" style={{ height: `${white}%` }} />
+      <div className="eval-bar-white" style={{ "--share": `${white}%` } as CSSProperties} />
       <span className="eval-bar-text">{evaluation.text}</span>
     </div>
   );

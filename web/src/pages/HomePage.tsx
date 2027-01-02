@@ -18,6 +18,7 @@ import { TeacherIcon } from "../components/TeacherIcon";
 import { WeekCard } from "../components/WeekCard";
 import { Welcome } from "../components/Welcome";
 import { COLOR_LABELS, formatNumber, openingName, PHASE_LABELS, winPct } from "../format";
+import { useSeen } from "../motion";
 import { latestGames, mainOpenings } from "../profile";
 import { examplePath, findingCost, findingExamples, findingText } from "../progress";
 import { useSection } from "../sections";
@@ -105,13 +106,15 @@ function Training({ today }: { today: Today }) {
   const phase = focus.phase && PHASE_LABELS[focus.phase].toLowerCase();
   const tally = { done: progress.done, solved: progress.solved, total: progress.done + exercises.length };
   return (
-    <section className={next ? "training" : "training training-plain"}>
+    <section className={next ? "training" : "training training-plain"} aria-label="Ejercicios de hoy">
       {next ? (
         <Link to="/today" className="training-board" aria-label="Resolver el ejercicio">
           <MiniBoard fen={next.fen} orientation={next.color} />
         </Link>
       ) : (
-        <TeacherIcon />
+        <span className="training-badge">
+          <TeacherIcon />
+        </span>
       )}
       <div className="training-text">
         <h2>
@@ -155,10 +158,16 @@ function LatestGames({ games }: { games: GameRow[] }) {
       <header>
         <h2>Últimas partidas</h2>
         <span className="latest-links">
-          <PasteButton className="link-button" />
-          <Link to="/games">Ver todas</Link>
+          <PasteButton className="button button-small" />
+          <Link to="/games" className="button button-small button-secondary">
+            Ver todas
+          </Link>
         </span>
       </header>
+      <div className="latest-columns" aria-hidden="true">
+        <span>Precisión</span>
+        <span>ELO</span>
+      </div>
       <ul>
         {games.map((g) => (
           <li key={g.id}>
@@ -173,12 +182,13 @@ function LatestGames({ games }: { games: GameRow[] }) {
                 <GameFacts game={g} />
               </span>
               <span className="latest-figure">
+                <span className="sr-only">Precisión </span>
                 <strong>{formatNumber(g.summary?.accuracy, 0)}</strong>
-                <span className="muted small">precisión</span>
               </span>
               <span className="latest-figure">
+                <span className="sr-only">ELO </span>
                 <strong>{g.user_elo ?? "—"}</strong>
-                {g.rating_change != null ? <RatingChange change={g.rating_change} /> : <span className="muted small">ELO</span>}
+                <RatingChange change={g.rating_change} />
               </span>
             </Link>
           </li>
@@ -189,11 +199,14 @@ function LatestGames({ games }: { games: GameRow[] }) {
 }
 
 function Openings({ stats }: { stats: PlayerStats }) {
+  const seen = useSeen();
   return (
-    <section className="home-card">
+    <section className="home-card" {...seen}>
       <header>
         <h2>Tus aperturas</h2>
-        <Link to="/openings">Ver todas</Link>
+        <Link to="/openings" className="button button-small button-secondary">
+          Ver todas
+        </Link>
       </header>
       <ul className="home-openings">
         {mainOpenings(stats.openings, OPENINGS_EACH).map((o) => (
@@ -223,7 +236,9 @@ function Costliest({ diagnosis }: { diagnosis: Diagnosis }) {
     <section className="home-card home-finding">
       <header>
         <h2>Lo que más te cuesta</h2>
-        <Link to="/stats">Ver más</Link>
+        <Link to="/stats" className="button button-small button-secondary">
+          Ver más
+        </Link>
       </header>
       <div>
         {example && (

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { formatNumber, TIME_CLASS_LABELS } from "../format";
+import { useSeen } from "../motion";
 import { skillScale, weakestSkill } from "../skills";
 import type { Skill, SkillKey, SkillRatings } from "../types";
 import { SkillIcon } from "./SkillIcon";
@@ -39,11 +40,12 @@ const AREAS: Record<SkillKey, { name: string; what: string; percent?: true; to: 
 /** Each area of the game as a rating, next to the player's own. */
 export function SkillsCard({ skills }: { skills: SkillRatings }) {
   const [chosen, setChosen] = useState<SkillKey | null>(null);
+  const seen = useSeen();
   const { areas, rating, games, time_class } = skills;
   const scale = skillScale(areas, rating);
   const shown = areas.find((a) => a.key === chosen) ?? weakestSkill(areas) ?? areas[0]!;
   return (
-    <section className="home-card skills">
+    <section className="home-card skills" {...seen}>
       <header>
         <h2>Tu ELO por áreas</h2>
         <span className="muted">

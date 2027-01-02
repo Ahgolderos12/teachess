@@ -26,6 +26,13 @@ BASE_URL = "https://api.chess.com/pub"
 LIVE_CLASSES = ("rapid", "blitz", "bullet")
 
 
+def avatar(client: httpx.Client, username: str) -> str | None:
+    """The picture the player chose on Chess.com, if any."""
+    profile = http.get(client, f"{BASE_URL}/player/{username.lower()}").json()
+    url = profile.get("avatar")
+    return url if isinstance(url, str) and url.startswith("https://") else None
+
+
 def fetch_games(
     client: httpx.Client, username: str, max_games: int, now: datetime | None = None
 ) -> FetchResult:

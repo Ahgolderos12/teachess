@@ -11,6 +11,11 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Correcciones sobre la maqueta (2027-01-02)
+
+- [x] Las 29 del usuario (decisiones en `CLAUDE.md`). Versión web 43.
+- [ ] Que las pruebe en su PC y en su móvil, sobre todo el tablero del móvil y las animaciones.
+
 ## Tablero de análisis y editor (2027-01-02)
 
 - [x] Sección «Tablero»: analizar desde cualquier posición y montar una a mano. Decisiones en `CLAUDE.md`. Versión web 38.
@@ -37,7 +42,7 @@
 - [x] Le gusta el de las brillantes. Los demás son ahora grabaciones de licencia libre. Versión web 32.
 - [x] Cargar sonidos propios en Ajustes, solo en ese navegador. Versión web 34.
 - [x] Golpes de madera grave, elegidos por el usuario entre dos muestras. Versión web 36.
-- [x] Tras oírlos puestos, prefirió los secos. Versión web 42.
+- [x] Tras oírlos puestos, prefirió los secos. Versión web 43.
 - [ ] Que el usuario cargue los suyos y diga si le vale así.
 
 ## Pegar una partida recién jugada (2027-01-02)
