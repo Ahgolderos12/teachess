@@ -9,7 +9,7 @@ import moveUrl from "./sounds/move.mp3?url";
 import promoteUrl from "./sounds/promote.mp3?url";
 import { renderChime } from "./synth";
 
-/** Recordings of dice and bells, free to use: see `sounds/CREDITS.md`. */
+/** Recordings of wood and bells, free to use: see `sounds/CREDITS.md`. */
 const RECORDINGS: Record<Action, string> = {
   move: moveUrl,
   capture: captureUrl,
@@ -21,7 +21,6 @@ const RECORDINGS: Record<Action, string> = {
 export type Sound = Action | "brilliant";
 
 const MUTED_KEY = "teachess.muted"; // remembered by the browser
-const KNOCKS = new Set<Sound>(["move", "capture", "castle"]);
 
 /** Pieces, side to move and rights, without the counters that views may not agree on. */
 const position = (fen: string) => fen.split(" ").slice(0, 3).join(" ");
@@ -173,8 +172,6 @@ export function play(sound: Sound, delay = 0) {
 function start(audio: AudioContext, sound: Sound, buffer: AudioBuffer, at: number) {
   const source = audio.createBufferSource();
   source.buffer = buffer;
-  // No two knocks are the same on a real board. Notes, and the player's files, stay as they are.
-  if (KNOCKS.has(sound) && !(ownSounds() as ReadonlyMap<Sound, unknown>).has(sound)) source.playbackRate.value = 0.97 + Math.random() * 0.06;
   const gain = audio.createGain();
   source.connect(gain).connect(audio.destination);
   source.start(Math.max(at, audio.currentTime), leadingSilence(buffer.getChannelData(0), buffer.sampleRate));
