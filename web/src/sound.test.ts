@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
-import { isStepBack, soundOf } from "./sound";
-import { render, type Sound } from "./synth";
+import { isStepBack, leadingSilence, soundOf } from "./sound";
+import { renderChime } from "./synth";
 
 const board = (...sans: string[]) => {
   const chess = new Chess();
@@ -37,17 +37,22 @@ describe("isStepBack", () => {
   });
 });
 
-describe("render", () => {
-  it.each<Sound>(["move", "capture", "castle", "check", "promote", "end", "brilliant"])(
-    "%s is heard at once, without clipping, and ends in silence",
-    (sound) => {
-      const samples = render(sound, 44100);
-      const loudest = (from: number, to: number) =>
-        samples.slice(from, to).reduce((most, value) => Math.max(most, Math.abs(value)), 0);
-      expect(samples.every(Number.isFinite)).toBe(true);
-      expect(loudest(0, samples.length)).toBeLessThan(0.7);
-      expect(loudest(0, 900)).toBeGreaterThan(0.1); // the first 20 ms
-      expect(loudest(samples.length - 200, samples.length)).toBeLessThan(0.01);
-    },
-  );
+describe("renderChime", () => {
+  it("is heard at once, without clipping, and ends in silence", () => {
+    const samples = renderChime(44100);
+    const loudest = (from: number, to: number) =>
+      samples.slice(from, to).reduce((most, value) => Math.max(most, Math.abs(value)), 0);
+    expect(samples.every(Number.isFinite)).toBe(true);
+    expect(loudest(0, samples.length)).toBeLessThan(0.7);
+    expect(loudest(0, 900)).toBeGreaterThan(0.1); // the first 20 ms
+    expect(loudest(samples.length - 200, samples.length)).toBeLessThan(0.01);
+  });
+});
+
+describe("leadingSilence", () => {
+  it("skips what comes before the knock", () => {
+    expect(leadingSilence(Float32Array.of(0, 0.001, 0.5, 0), 2)).toBe(1);
+    expect(leadingSilence(Float32Array.of(0.5), 2)).toBe(0);
+    expect(leadingSilence(Float32Array.of(0, 0), 2)).toBe(0);
+  });
 });
