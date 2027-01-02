@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 import anthropic
+import chess
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
@@ -41,6 +42,7 @@ from teachess.config import Effort
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.models import QUICK_DEPTH
+from teachess.engine.position import position_problems
 from teachess.engine.shared import MAX_LENGTH, SharedGameError, unpack_game
 from teachess.ingest.models import Color, ImportedGame, Platform
 from teachess.ingest.pasted import PasteError, chesscom_game_id, has_moves, read_pasted_game
@@ -123,14 +125,17 @@ class AnalysisRequest(BaseModel):
         return self
 
 
-class EvaluateRequest(BaseModel):
+class PositionRequest(BaseModel):
     fen: str = Field(max_length=200)
+
+
+class EvaluateRequest(PositionRequest):
     game_id: int | None = None
+    quick: bool = False  # a first answer at once; the full depth is asked for afterwards
 
 
 class MoveRequest(EvaluateRequest):
     move: str = Field(max_length=10)
-    quick: bool = False  # a first answer at once; the full depth is asked for afterwards
 
 
 class SignInRequest(BaseModel):
@@ -1009,8 +1014,21 @@ def create_app(config: ApiConfig) -> FastAPI:
     @app.post("/api/engine/evaluate")
     def evaluate(request: EvaluateRequest) -> dict[str, Any]:
         return _engine_call(
-            lambda: _with_engine(request.game_id, lambda t: t.evaluate_position(request.fen))
+            lambda: _with_engine(
+                request.game_id,
+                lambda t: t.evaluate_position(request.fen),
+                quick=request.quick,
+            )
         )
+
+    @app.post("/api/positions/check")
+    def check_position(request: PositionRequest) -> dict[str, Any]:
+        """What stops a position set up in the editor from being analysed, if anything."""
+        try:
+            board = chess.Board(request.fen.strip())
+        except ValueError:
+            return {"problems": ["Eso no es una posición en formato FEN."]}
+        return {"problems": position_problems(board)}
 
     @app.post("/api/engine/move")
     def evaluate_move(request: MoveRequest) -> dict[str, Any]:

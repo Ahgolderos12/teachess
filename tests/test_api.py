@@ -457,9 +457,28 @@ def test_exercise_answers_are_remembered(client: TestClient) -> None:
     assert missing.status_code == 400
 
 
+@pytest.mark.parametrize(
+    ("fen", "problem"),
+    [
+        ("4k3/8/8/8/8/8/8/4K2R w K - 0 1", None),
+        ("4k3/8/8/8/8/8/8/8 w - - 0 1", "Falta el rey blanco."),
+        ("P3k3/8/8/8/8/8/8/4K3 w - - 0 1", "peones en la primera"),
+        ("4k3/8/8/8/8/8/8/4R1K1 w - - 0 1", "el rey negro ya está en jaque"),
+        ("4k3/8/8/8/8/8/8/4K3 w K - 0 1", "Para enrocar"),
+        ("nope", "formato FEN"),
+    ],
+)
+def test_position_of_the_editor(client: TestClient, fen: str, problem: str | None) -> None:
+    problems = ok(client.post("/api/positions/check", json={"fen": fen}))["problems"]
+    assert len(problems) == (0 if problem is None else 1)
+    assert problem is None or problem in problems[0]
+
+
 def test_engine_endpoints(config: ApiConfig, client: TestClient) -> None:
     evaluation = ok(client.post("/api/engine/evaluate", json={"fen": FEN_BEFORE_NF6}))
     assert evaluation["best_move"] == "g6" and evaluation["eval"] == "-1.00"
+    first = ok(client.post("/api/engine/evaluate", json={"fen": FEN_BEFORE_NF6, "quick": True}))
+    assert first["depth"] <= 12
     move = ok(client.post("/api/engine/move", json={"fen": FEN_BEFORE_NF6, "move": "f8c5"}))
     assert move["move"] == "Bc5" and move["fen_after"].startswith("r1bqk1nr")
     assert move["best_move_uci"] == "g7g6"

@@ -7,6 +7,7 @@ import type {
   CreatedTactic,
   Explanation,
   ExplanationMarks,
+  GameMove,
   MarkArrow,
   MarkSquare,
   Motif,
@@ -257,6 +258,20 @@ export function firstView(explanation: Explanation | null | undefined, critical 
   const coming = marks && !explanation!.reveals_best && firstBlow(explanation!);
   if (marks && (critical || marks.position === "after" || coming)) return "why";
   return critical ? "best" : "game";
+}
+
+/** Without analysis there is no verdict, but what the move creates can still be drawn. */
+export function judgedMove(move: GameMove): JudgedMove {
+  const { analysis } = move;
+  return {
+    fenBefore: move.fen_before,
+    fenAfter: move.fen_after,
+    uci: move.uci,
+    bestUci: analysis?.best_move_uci ?? null,
+    failed: analysis !== null && analysis.classification !== "ok" && analysis.badge !== "tricky",
+    explanation: analysis?.explanation ?? null,
+    created: move.created,
+  };
 }
 
 /** A move tried on a board (`san`, played on `fenBefore`) with Stockfish's answer. */

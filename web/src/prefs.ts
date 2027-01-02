@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 /** Choices about how things are shown. The browser remembers them, so each device has its own. */
 const DEFAULTS = {
   bestArrow: false, // the best move of every position, in the analysis
+  nextArrow: true, // the best next move, on the analysis board
   tactics: true, // what each move creates, drawn when passing over it
   celebrate: true, // light and chime on the brilliant moves
   askThought: true, // "¿Qué estabas pensando?" before each exercise

@@ -34,27 +34,23 @@ export function step(moves: GameMove[], variations: Variation[], cursor: Cursor,
   return { ...cursor, at: Math.min(at, length) };
 }
 
-/**
- * Plays a move from `cursor`. The move of the game, or one already tried there, is followed;
- * any other starts a variation or, inside one, replaces what came after. null if illegal.
- */
-export function play(
-  moves: GameMove[],
-  variations: Variation[],
-  cursor: Cursor,
-  { fen, from, to, user, judged }: { fen: string; from: string; to: string; user: Color; judged: boolean },
-): { variations: Variation[]; cursor: Cursor } | null {
+/** A move on a position, not judged yet; null if it is illegal. A pawn promotes to a queen unless told otherwise. */
+export function makeMove(
+  fen: string,
+  { from, to, promotion = "q" }: { from: string; to: string; promotion?: string },
+  { ply, user, judged }: { ply: number; user: Color | null; judged: boolean },
+): GameMove | null {
   const chess = new Chess(fen);
   let played;
   try {
-    played = chess.move({ from, to, promotion: "q" }); // ignored unless a pawn promotes
+    played = chess.move({ from, to, promotion }); // ignored unless a pawn promotes
   } catch {
     return null;
   }
   const color: Color = played.color === "w" ? "white" : "black";
   const number = Number(fen.split(" ")[5] ?? 1);
-  const move: GameMove = {
-    ply: cursor.ply + cursor.at + 1,
+  return {
+    ply,
     move_number: number,
     color,
     by_user: color === user,
@@ -68,6 +64,20 @@ export function play(
     analysis: null,
     pending: judged ? "first" : undefined,
   };
+}
+
+/**
+ * Plays a move from `cursor`. The move of the game, or one already tried there, is followed;
+ * any other starts a variation or, inside one, replaces what came after. null if illegal.
+ */
+export function play(
+  moves: GameMove[],
+  variations: Variation[],
+  cursor: Cursor,
+  { fen, from, to, user, judged }: { fen: string; from: string; to: string; user: Color; judged: boolean },
+): { variations: Variation[]; cursor: Cursor } | null {
+  const move = makeMove(fen, { from, to }, { ply: cursor.ply + cursor.at + 1, user, judged });
+  if (!move) return null;
 
   if (cursor.variation === null) {
     if (moves[cursor.ply]?.uci === move.uci) return { variations, cursor: inGame(cursor.ply + 1) };
@@ -128,4 +138,4 @@ export function replaceMove(variations: Variation[], old: GameMove, move: GameMo
   );
 }
 
-const same = (a: GameMove, b: GameMove) => a.fen_before === b.fen_before && a.uci === b.uci;
+export const same = (a: GameMove, b: GameMove) => a.fen_before === b.fen_before && a.uci === b.uci;

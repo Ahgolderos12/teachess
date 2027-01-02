@@ -13,6 +13,7 @@ import { UpdateNotice } from "./components/UpdateNotice";
 import { openInstall, tellGames, useInstall } from "./install";
 import { IN_BROWSER } from "./local/client";
 import { AccountPage } from "./pages/AccountPage";
+import { BoardPage } from "./pages/BoardPage";
 import { GamePage } from "./pages/GamePage";
 import { GamesPage } from "./pages/GamesPage";
 import { HomePage } from "./pages/HomePage";
@@ -61,7 +62,7 @@ export function App() {
   };
   return (
     <PasteProvider>
-    <div className={`app ${panelOpen ? "teacher-open" : ""} ${collapsed ? "rail-collapsed" : ""} ${/^\/games\/\d+$/.test(pathname) ? "on-game" : ""}`}>
+    <div className={`app ${panelOpen ? "teacher-open" : ""} ${collapsed ? "rail-collapsed" : ""} ${/^\/games\/\d+$/.test(pathname) ? "on-game" : ""} ${pathname === "/board" ? "on-board" : ""}`}>
       <header className="sidebar">
         <NavLink to="/" className="brand">
           <CrownIcon />
@@ -81,6 +82,10 @@ export function App() {
           <NavLink to="/games" title={hint("Partidas")}>
             <NavIcon name="games" />
             <span className="nav-text">Partidas</span>
+          </NavLink>
+          <NavLink to="/board" title={hint("Tablero")}>
+            <NavIcon name="board" />
+            <span className="nav-text">Tablero</span>
           </NavLink>
           <NavLink to="/openings" title={hint("Aperturas")}>
             <NavIcon name="openings" />
@@ -143,6 +148,7 @@ export function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/today" element={<TodayPage />} />
             <Route path="/games" element={<GamesPage />} />
+            <Route path="/board" element={<BoardPage />} />
             <Route path="/openings" element={<OpeningsPage />} />
             <Route path="/import" element={<ImportPage />} />
             <Route path="/games/:id" element={<GamePage />} />
