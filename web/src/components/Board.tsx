@@ -18,6 +18,7 @@ type BoardOptions = NonNullable<ComponentProps<typeof Chessboard>["options"]>;
 const BADGE_SIZE = 6; // % of the board
 const LANDING = 0.15; // seconds the piece takes to arrive
 const YELLOW = "#fccb43";
+const MARKED = "rgba(235, 97, 80, 0.8)"; // the red of Chess.com
 
 export const SELECTED: CSSProperties = { boxShadow: `inset 0 0 0 4px ${YELLOW}` };
 const TARGET: CSSProperties = {
@@ -107,6 +108,7 @@ export const LOOK: BoardOptions = {
 };
 
 const NO_ARROWS: BoardArrow[] = [];
+const NO_SQUARES: string[] = [];
 
 /** Where a piece can go: a dot on empty squares, a ring on captures. */
 function moveStyles(fen: string, from: string): Record<string, CSSProperties> {
@@ -121,7 +123,8 @@ function moveStyles(fen: string, from: string): Record<string, CSSProperties> {
 
 /**
  * The app's chessboard: react-chessboard with Teachess colours and pieces. On every board,
- * clicking or picking up a piece of the side to move shows where it can go.
+ * clicking or picking up a piece of the side to move shows where it can go, and a right click
+ * paints a square red.
  */
 export function Board({
   options,
@@ -140,6 +143,8 @@ export function Board({
     | "onPieceDragCancel"
     | "onPieceDrop"
     | "onSquareClick"
+    | "onSquareMouseDown"
+    | "onSquareMouseUp"
     | "position"
   > & { position: string; arrows?: BoardArrow[] }; // `position` is a full FEN
   badge?: { square: string; badge: Badge | null } | null; // verdict pinned to a square; null: on its way
@@ -169,14 +174,19 @@ export function Board({
   const [picked, setPicked] = useState<{ square: string; fen: string } | null>(null);
   const selected = picked?.fen === fen ? picked.square : null;
   const turn = sideToMove(fen);
+  // The squares painted with the right button last as long as the arrows drawn with it.
+  const [marked, setMarked] = useState(NO_SQUARES);
+  const rightPress = useRef<string | null>(null);
+  useEffect(() => setMarked(NO_SQUARES), [fen]);
   const squareStyles = useMemo(() => {
     const styles = { ...options.squareStyles };
+    for (const square of marked) styles[square] = { ...styles[square], backgroundColor: MARKED };
     if (!selected) return styles;
     for (const [square, style] of Object.entries(moveStyles(fen, selected))) {
       styles[square] = { ...styles[square], ...style };
     }
     return styles;
-  }, [options.squareStyles, fen, selected]);
+  }, [options.squareStyles, fen, selected, marked]);
   const pick = (square: string | null) => setPicked(square ? { square, fen } : null);
 
   const orientation = options.boardOrientation ?? "white";
@@ -191,6 +201,16 @@ export function Board({
           squareStyles,
           allowDragging: onMove !== undefined,
           canDragPiece: ({ piece }) => piece.pieceType[0] === turn,
+          // A press and release on one square marks it; dragging to another draws an arrow.
+          onSquareMouseDown: ({ square }, e) => {
+            if (e.button === 0) setMarked(NO_SQUARES);
+            rightPress.current = e.button === 2 ? square : null;
+          },
+          onSquareMouseUp: ({ square }, e) => {
+            if (e.button !== 2 || rightPress.current !== square) return;
+            rightPress.current = null;
+            setMarked((all) => (all.includes(square) ? all.filter((s) => s !== square) : [...all, square]));
+          },
           onPieceDrag: ({ square }) => pick(square),
           onPieceDragCancel: () => pick(null),
           onPieceDrop: ({ sourceSquare, targetSquare }) => {
