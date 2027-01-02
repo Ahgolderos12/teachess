@@ -6,6 +6,7 @@ import { useAuth } from "../auth";
 import { refreshCached } from "../cache";
 import { Alert, Loading } from "../components/common";
 import { DataCopy } from "../components/DataCopy";
+import { OwnSounds } from "../components/OwnSounds";
 import { PlayersForm } from "../components/PlayersForm";
 import { ThemeSettings } from "../components/ThemeSettings";
 import { formatNumber } from "../format";
@@ -57,6 +58,7 @@ export function SettingsPage() {
           <h2>Tablero</h2>
           <div className="card settings-group">
             <Switch label="Sonido de las jugadas" on={!muted} onChange={(on) => setMuted(!on)} />
+            <OwnSounds />
             <PrefSwitch name="celebrate" label="Celebrar las jugadas brillantes">
               Un destello en el tablero y, con el sonido puesto, unas campanillas.
             </PrefSwitch>

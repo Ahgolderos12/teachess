@@ -920,6 +920,65 @@ textarea {
   border-top: 1px solid var(--border);
 }
 
+/* Under the switch of the sound: the player's own files. */
+.own-sounds {
+  padding: 0 0 14px;
+}
+
+.own-sounds + .setting {
+  border-top: 1px solid var(--border);
+}
+
+.own-sounds summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.own-sounds-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.own-sounds-note {
+  margin: 0;
+}
+
+.own-sounds ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.own-sounds li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.own-sounds-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.own-sounds-name .small {
+  overflow-wrap: anywhere;
+}
+
+.file-button {
+  position: relative; /* keeps its hidden field in place */
+  cursor: pointer;
+}
+
+.file-button:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .setting-text {
   display: flex;
   flex-direction: column;
