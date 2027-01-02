@@ -3,7 +3,7 @@ import { Chessboard, ChessboardProvider, SparePiece } from "react-chessboard";
 
 import { api } from "../api";
 import { EMPTY_BOARD, movePiece, parseSetup, possibleCastling, possiblePassant, put, type Setup, toFen } from "../editor";
-import { readFen, START_FEN } from "../freeBoard";
+import { START_FEN } from "../freeBoard";
 import type { Color } from "../types";
 import { LOOK, SELECTED } from "./Board";
 
@@ -40,14 +40,12 @@ export function PositionEditor({
   const [setup, setSetup] = useState<Setup>(() => parseSetup(initial));
   const [tool, setTool] = useState<string | null>(null); // a piece, to erase, or null: to move them
   const [picked, setPicked] = useState<string | null>(null);
-  const [text, setText] = useState<string | null>(null); // the FEN being written, until it is one
   const dragged = useRef(false); // since the finger touched the screen
   const fen = toFen(setup);
   const problems = useProblems(fen);
   const { pieces, turn } = setup;
 
   const change = (next: Partial<Setup>) => {
-    setText(null);
     setPicked(null);
     setSetup((s) => ({ ...s, ...next }));
   };
@@ -205,17 +203,6 @@ export function PositionEditor({
             ))}
           </div>
         </fieldset>
-        <fieldset>
-          <legend>Enroques que quedan</legend>
-          <div className="editor-castling">
-            <span>Blancas</span>
-            {castle("K", "Corto")}
-            {castle("Q", "Largo")}
-            <span>Negras</span>
-            {castle("k", "Corto")}
-            {castle("q", "Largo")}
-          </div>
-        </fieldset>
         {passant.length > 0 && (
           <label className="field">
             Captura al paso
@@ -232,20 +219,17 @@ export function PositionEditor({
             </select>
           </label>
         )}
-        <label className="field">
-          FEN
-          <input
-            value={text ?? fen}
-            spellCheck={false}
-            autoComplete="off"
-            onChange={(e) => {
-              const given = readFen(e.target.value);
-              if (given) load(given);
-              else setText(e.target.value);
-            }}
-            onBlur={() => setText(null)}
-          />
-        </label>
+        <details className="editor-rare">
+          <summary>Enroques</summary>
+          <div className="editor-castling">
+            <span>Blancas</span>
+            {castle("K", "Corto")}
+            {castle("Q", "Largo")}
+            <span>Negras</span>
+            {castle("k", "Corto")}
+            {castle("q", "Largo")}
+          </div>
+        </details>
         <div className="editor-done">
           {problems && problems.length > 0 && (
             <ul className="error-text" role="alert">

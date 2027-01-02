@@ -2,64 +2,26 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { formatDate, formatNumber } from "../format";
-import { formHeadline, gameToReview } from "../gamesList";
+import { formHeadline } from "../gamesList";
 import type { GameRow } from "../types";
-import { BadgedBoard } from "./BadgedBoard";
-import { MomentReason } from "./MomentReason";
-import { Moves } from "./Moves";
 
 const SHOWN = 20;
 const MIN_BARS = 5;
 const RESULTS = { win: "Victoria", loss: "Derrota", draw: "Tablas", unknown: "Partida" };
 const LETTERS = { win: "V", loss: "D", draw: "T", unknown: "" };
 
-/** The game to look at again and how the latest ones went, on top of the list. */
+/** How the latest games went, on top of the list. */
 export function GamesForm({ games, average }: { games: GameRow[]; average: number | null }) {
   const newest = [...games]
     .filter((g) => g.user_result !== "unknown")
     .sort((a, b) => b.sort_date.localeCompare(a.sort_date) || b.id - a.id);
-  const last = newest[0];
-  if (!last) return null;
-  const review = gameToReview(newest);
   const rated = newest.filter((g) => g.summary?.accuracy != null).slice(0, SHOWN).reverse();
   const chart = average !== null && rated.length >= MIN_BARS;
+  if (!chart) return null;
   return (
-    <div className={chart ? "games-form" : "games-form games-form-single"}>
-      <Featured game={review ?? last} review={review !== null} />
-      {chart && <FormChart games={rated} average={average} headline={formHeadline(newest)} />}
+    <div className="games-form">
+      <FormChart games={rated} average={average} headline={formHeadline(newest)} />
     </div>
-  );
-}
-
-export function Featured({ game, review }: { game: GameRow; review: boolean }) {
-  const { moment } = game;
-  const link = moment ? `/games/${game.id}?ply=${moment.ply}` : `/games/${game.id}`;
-  return (
-    <Link to={link} className="featured-game">
-      <BadgedBoard
-        fen={moment?.fen ?? game.final_fen}
-        orientation={game.user_color}
-        move={moment?.uci}
-        badge={moment?.badge}
-      />
-      <span className="featured-game-text">
-        <span className="story-label">{review ? "Para repasar" : "Tu última partida"}</span>
-        <strong>
-          {review && game.slipped ? "Se te escapó" : RESULTS[game.user_result]}{" "}
-          {game.user_result === "draw" && !(review && game.slipped) ? "con" : "contra"} {game.opponent}
-        </strong>
-        {moment ? (
-          <span className="featured-game-why">
-            Con <Moves text={moment.move} />
-            {moment.by_user ? "" : " de tu rival"} pasaste del {moment.win_before} al{" "}
-            {moment.win_after}&nbsp;% de probabilidad de ganar. <MomentReason moment={moment} brief />
-          </span>
-        ) : (
-          <span>{game.summary ? "Nadie cometió un error decisivo." : "Todavía sin analizar."}</span>
-        )}
-        <span className="story-go">{moment ? "Ver ese momento" : "Ver la partida"}</span>
-      </span>
-    </Link>
   );
 }
 

@@ -4,7 +4,8 @@ import { useSearchParams } from "react-router-dom";
 import { BADGES } from "../badges";
 import { EvalBar, LAST_MOVE, MoveList } from "../components/analysis";
 import { Board, PieceIcon } from "../components/Board";
-import { BoardViews } from "../components/BoardViews";
+import { ArrowIcon, BoardBar, usePhone } from "../components/BoardBar";
+import { LineSteps } from "../components/BoardViews";
 import { Alert } from "../components/common";
 import { MoveBadge } from "../components/MoveBadge";
 import { ExplanationText, Moves } from "../components/Moves";
@@ -75,6 +76,7 @@ function Analysis({ board, engine, ready }: { board: ReturnType<typeof useFreeBo
   const [asked, setAsked] = useState<View | null>(null); // null: the first view of each move
   const [reasonStep, setReasonStep] = useState<number | null>(null);
   const [promoting, setPromoting] = useState<{ from: string; to: string; color: Color; parent: Cursor } | null>(null);
+  const phone = usePhone();
   const nextArrow = usePref("nextArrow");
   const tactics = usePref("tactics");
 
@@ -202,43 +204,31 @@ function Analysis({ board, engine, ready }: { board: ReturnType<typeof useFreeBo
             )}
           </div>
         </div>
-        <div className="board-controls">
-          <button type="button" className="icon-button" onClick={() => show(inGame(0))} disabled={!move} aria-label="Inicio">
-            ⏮
-          </button>
-          <button type="button" className="icon-button" onClick={() => show(back)} disabled={!move} aria-label="Jugada anterior">
-            ◀
-          </button>
-          <span className="ply-indicator">
-            {variation ? `Variante ${cursor.at}/${variation.moves.length}` : `${cursor.ply}/${moves.length}`}
-          </span>
-          <button type="button" className="icon-button" onClick={() => show(forward)} disabled={atEnd} aria-label="Jugada siguiente">
-            ▶
-          </button>
-          <button type="button" className="icon-button" onClick={() => show(lineEnd)} disabled={atEnd} aria-label="Final">
-            ⏭
-          </button>
-          <button type="button" className="icon-button" onClick={board.flip} aria-label="Girar el tablero" title="Girar el tablero">
-            ⇅
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-pressed={nextArrow}
-            aria-label="Señalar la mejor jugada siguiente"
-            title="Señala con una flecha la mejor jugada desde esta posición"
-            onClick={() => setPref("nextArrow", !nextArrow)}
-          >
-            <svg className="arrow-icon" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M3 13 12 4M6 4h6v6" />
-            </svg>
-          </button>
-          <BoardViews
-            shown={drawn}
-            onChange={(next) => setView(next === "game" && drawn?.view === "why" && !asked ? "why" : next)}
-            onStep={setReasonStep}
-          />
-        </div>
+        <BoardBar
+          start={() => show(inGame(0))}
+          back={() => show(back)}
+          forward={() => show(forward)}
+          end={() => show(lineEnd)}
+          atStart={!move}
+          atEnd={atEnd}
+          position={variation ? `Variante ${cursor.at}/${variation.moves.length}` : `${cursor.ply}/${moves.length}`}
+          actions={[
+            { label: "Girar el tablero", icon: "⇅", onClick: board.flip },
+            {
+              label: "Señalar la mejor jugada siguiente",
+              title: "Señala con una flecha la mejor jugada desde esta posición",
+              pressed: nextArrow,
+              onClick: () => setPref("nextArrow", !nextArrow),
+              icon: <ArrowIcon />,
+            },
+          ]}
+          views={{
+            shown: drawn,
+            onChange: (next) => setView(next === "game" && drawn?.view === "why" && !asked ? "why" : next),
+            onStep: setReasonStep,
+          }}
+        />
+        {phone && drawn?.line && <LineSteps line={drawn.line} onStep={setReasonStep} />}
         {asked === "why" && drawn?.view === "why" && move?.analysis?.explanation && (
           <p className="why-text">
             <ExplanationText explanation={move.analysis.explanation} mover={move.color} />

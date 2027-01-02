@@ -742,6 +742,26 @@ def test_casual_games_are_listed_but_may_not_count(config: ApiConfig, client: Te
     assert client.put("/api/preferences", json={"daily_exercises": 7}).status_code == 422
 
 
+def test_avatar_is_the_chesscom_picture_asked_once(config: ApiConfig) -> None:
+    asked: list[str] = []
+
+    def profile(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        return httpx.Response(200, json={"avatar": "https://images.example/me.png"})
+
+    own = replace(
+        config,
+        default_users={"chesscom": "Alice"},
+        http_client=lambda: http.make_client(transport=httpx.MockTransport(profile)),
+    )
+    for client in make_client(own):
+        expected = {"url": "https://images.example/me.png"}
+        assert ok(client.get("/api/users/alice/avatar")) == expected
+        assert ok(client.get("/api/users/alice/avatar")) == expected
+        assert ok(client.get("/api/users/bob/avatar")) == {"url": None}  # not the player
+    assert asked == ["https://api.chess.com/pub/player/alice"]
+
+
 def test_goal_is_kept_for_the_player(client: TestClient) -> None:
     url = "/api/users/Alice/goal"
     assert ok(client.get(url)) == {"goal": None}

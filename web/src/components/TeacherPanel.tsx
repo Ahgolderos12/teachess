@@ -4,19 +4,21 @@ import { Link, useLocation } from "react-router-dom";
 import { api } from "../api";
 import { useAsync } from "../hooks";
 import { otherColor } from "../moves";
+import { SHARED } from "../local/shared";
 import { useStatus } from "../status";
 import { NARROW, useTeacher } from "../teacher";
 import { useTeacherChat } from "../teacherChat";
 import type { Color, TeacherAnswer } from "../types";
 import { CoachPanel } from "./CoachPanel";
 import { Alert, Loading } from "./common";
+import { LessonNews, type News } from "./Lesson";
 import { CrownIcon, TeacherIcon } from "./TeacherIcon";
 import { Moves } from "./Moves";
 import { TeacherForm, TeacherMessages } from "./TeacherChat";
-import { ThoughtForm } from "./ThoughtForm";
+import { ThoughtChips } from "./ThoughtForm";
 
 /** The Teacher on every screen: a round button that opens the panel. */
-export function TeacherDock() {
+export function TeacherDock({ news = null }: { news?: News | null }) {
   const { panelOpen, minimized, open, close } = useTeacher();
   const { pathname } = useLocation();
   const onOwnPage = pathname === "/teacher";
@@ -25,20 +27,29 @@ export function TeacherDock() {
   }, [onOwnPage, close]);
 
   if (onOwnPage) return null;
-  if (panelOpen) return <TeacherPanel />;
+  if (panelOpen) return <TeacherPanel news={news} />;
   if (pathname === "/today" && !minimized) return null; // the band is already there
   return (
     <button type="button" className="teacher-button" onClick={open} aria-label="Abrir el Teacher">
       <CrownIcon />
+      {news && <span className="teacher-dot" role="status" aria-label="Tiene algo que contarte" />}
     </button>
   );
 }
 
-function TeacherPanel() {
-  const { move, minimized, close, setMinimized } = useTeacher();
+function TeacherPanel({ news }: { news: News | null }) {
+  const { move, game, minimized, close, setMinimized } = useTeacher();
+  const location = useLocation();
+  // Opening the panel is reading it: it stays on top until the panel is closed.
+  const [lesson, setLesson] = useState(news);
+  useEffect(() => {
+    if (!news) return;
+    setLesson(news);
+    news.done();
+  }, [news?.game.id]);
   const { status } = useStatus();
   const { available, enabled, ai } = useTeacherChat();
-  const { pathname } = useLocation();
+  const { pathname } = location;
   const closeRef = useRef<HTMLButtonElement>(null);
   const user = status?.users[0];
 
@@ -73,6 +84,17 @@ function TeacherPanel() {
         </button>
       </header>
       <div className="teacher-panel-body">
+        {game && game.exercises > 0 && !SHARED && (
+          <Link
+            to={`/games/${game.id}/practice`}
+            state={location.state}
+            className="button teacher-practice"
+            onClick={close}
+          >
+            Practicar {game.exercises} {game.exercises === 1 ? "error" : "errores"} de esta partida
+          </Link>
+        )}
+        {lesson && <LessonNews game={lesson.game} lesson={lesson.lesson} />}
         {move ? (
           <MoveTalk key={`${move.gameId}-${move.ply}`} gameId={move.gameId} ply={move.ply} />
         ) : user ? (
@@ -147,17 +169,13 @@ function MoveTalk({ gameId, ply }: { gameId: number; ply: number }) {
 
   return (
     <>
-      {idea ? (
-        <p className="teacher-says">Me dijiste que pensabas: «{idea}».</p>
-      ) : (
-        by_user &&
-        failed && (
-          <div className="teacher-says">
-            <p>Antes de mirar nada: ¿qué estabas pensando?</p>
-            <ThoughtForm gameId={gameId} ply={ply} label="Guardar" onSaved={setTold} />
-          </div>
-        )
+      {by_user && failed && (
+        <div className="teacher-says">
+          <p>¿Qué te pasó aquí?</p>
+          <ThoughtChips gameId={gameId} ply={ply} saved={idea} onSaved={setTold} />
+        </div>
       )}
+      {idea && !(by_user && failed) && <p className="teacher-says">Me contaste: «{idea}».</p>}
       <Conversation turns={turns} mover={mover} />
       <Questions
         mover={mover}

@@ -3,7 +3,7 @@ import { Navigate, NavLink, Route, Routes, useLocation, useParams } from "react-
 
 import { useAuth } from "./auth";
 import { Alert } from "./components/common";
-import { LessonNotice } from "./components/Lesson";
+import { useLessonNews } from "./components/Lesson";
 import { PasteProvider, WaitingNotice } from "./components/PasteGame";
 import { NavIcon } from "./components/NavIcon";
 import { SyncIndicator } from "./components/SyncIndicator";
@@ -38,6 +38,7 @@ export function App() {
   const { panelOpen, open, close } = useTeacher();
   const { pathname } = useLocation();
   const canInstall = useInstall().way !== null;
+  const news = useLessonNews();
   useEffect(() => {
     if (status) tellGames(status.users.length > 0);
   }, [status]);
@@ -103,6 +104,7 @@ export function App() {
           >
             <CrownIcon />
             <span className="nav-text">Teacher</span>
+            {news && <span className="teacher-dot" role="status" aria-label="Tiene algo que contarte" />}
           </NavLink>
           {account && (
             <NavLink to="/account" title={hint("Cuenta")}>
@@ -182,8 +184,7 @@ export function App() {
           )}
         </footer>
       </div>
-      <LessonNotice />
-      <TeacherDock />
+      <TeacherDock news={news} />
     </div>
     </PasteProvider>
   );

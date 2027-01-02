@@ -120,6 +120,7 @@ export const api = {
   deleteAccount: (username: string) =>
     request<unknown>(`/api/auth/accounts/${encodeURIComponent(username)}`, { method: "DELETE" }),
   status: () => request<Status>("/api/status"),
+  avatar: (user: string) => request<{ url: string | null }>(`/api/users/${encodeURIComponent(user)}/avatar`),
   goal: (user: string) => request<{ goal: Goal | null }>(`/api/users/${encodeURIComponent(user)}/goal`),
   setGoal: (user: string, goal: Omit<Goal, "set_at">) =>
     put<{ goal: Goal }>(`/api/users/${encodeURIComponent(user)}/goal`, goal),

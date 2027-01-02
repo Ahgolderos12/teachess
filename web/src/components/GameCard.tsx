@@ -7,7 +7,6 @@ import { BadgedBoard } from "./BadgedBoard";
 import { FavoriteButton } from "./FavoriteButton";
 import { GameFacts } from "./GameFacts";
 import { MoveBadge } from "./MoveBadge";
-import { MomentReason } from "./MomentReason";
 import { Moves } from "./Moves";
 
 const RESULTS: Record<UserResult, string> = {
@@ -92,8 +91,7 @@ function Moment({ game }: { game: GameRow }) {
       <strong>
         {decided ? "Se decidió en" : "El mayor vuelco,"} <Moves text={moment.move} />
         {!moment.by_user && " de tu rival"}.
-      </strong>{" "}
-      <MomentReason moment={moment} />
+      </strong>
     </p>
   );
 }

@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { refreshCached } from "../cache";
 import { formatDay, standing, uciSquares } from "../format";
-import { type BoardArrow, firstView, type JudgedMove, PLAYED_ARROW, showMove, triedMove, type View } from "../marks";
+import { type BoardArrow, firstView, type JudgedMove, showMove, triedMove, type View } from "../marks";
 import { getPref } from "../prefs";
 import { useStatus } from "../status";
 import { useTeacherExercise } from "../teacher";
@@ -14,7 +14,7 @@ import { Board } from "./Board";
 import { BoardViews } from "./BoardViews";
 import { LevelTag } from "./LevelTag";
 import { ExplanationText, Moves } from "./Moves";
-import { ThoughtForm } from "./ThoughtForm";
+import { ThoughtChips } from "./ThoughtForm";
 
 interface Attempt {
   san: string;
@@ -42,7 +42,6 @@ export function ExerciseCard({
 }) {
   const { status } = useStatus();
   const [thought, setThought] = useState(exercise.thought);
-  const [thinking, setThinking] = useState(() => exercise.thought === null && getPref("askThought")); // first step: ask why
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [solutionShown, setSolutionShown] = useState(false);
   const [view, setViewOnly] = useState<View | null>(null); // null: the first one of each step
@@ -75,7 +74,7 @@ export function ExerciseCard({
   }, [exercise, attempt, solved, solutionShown, view, line]);
   const explaining = shown !== null && shown.view !== "game";
   const canMove =
-    Boolean(status?.stockfish) && !thinking && !attempt && !solutionShown && !explaining;
+    Boolean(status?.stockfish) && !attempt && !solutionShown && !explaining;
 
   const reset = () => {
     request.current += 1;
@@ -83,11 +82,6 @@ export function ExerciseCard({
     setAttempt(null);
     setSolutionShown(false);
     setError(null);
-  };
-
-  const startSolving = () => {
-    setView(null); // back to the position to solve
-    setThinking(false);
   };
 
   const remember = (answer: ExerciseAnswer) => {
@@ -99,7 +93,6 @@ export function ExerciseCard({
   const showSolution = (first: View = "best") => {
     reset();
     setView(first);
-    setThinking(false);
     setSolutionShown(true);
     api
       .answerExercise(exercise.game_id, exercise.ply, null)
@@ -142,11 +135,7 @@ export function ExerciseCard({
     return true;
   };
 
-  const arrows = useMemo<BoardArrow[]>(() => {
-    if (!thinking || explaining) return shown?.arrows ?? [];
-    const played = uciSquares(exercise.played_uci);
-    return played ? [{ startSquare: played[0], endSquare: played[1], color: PLAYED_ARROW }] : [];
-  }, [exercise.played_uci, thinking, explaining, shown]);
+  const arrows: BoardArrow[] = shown?.arrows ?? [];
 
   // The badge judges the answer, so it leaves with the board of the answer.
   const badgeFits = finished ? !explaining : shown?.position !== "line";
@@ -156,7 +145,7 @@ export function ExerciseCard({
       <div className="exercise-board">
         <Board
           badge={badgeFits && attempt?.result ? { square: uciSquares(attempt.uci)![1], badge: attempt.result.badge } : null}
-          icons={thinking && !explaining ? undefined : shown?.icons}
+          icons={shown?.icons}
           options={{
             id: "exercise-board",
             position: explaining ? shown.fen : (attempt?.fen ?? exercise.fen),
@@ -186,88 +175,62 @@ export function ExerciseCard({
           {position} · {exercise.review ? "Repaso: ya la fallaste" : "Tu error"} contra{" "}
           {exercise.opponent} <LevelTag level={exercise.level} />
         </div>
-        {thinking ? (
-          <>
-            <h1>
-              Aquí jugaste <Moves text={exercise.played_san} color={exercise.color} />.
-              <br />
-              ¿Qué estabas pensando?
-            </h1>
-            <ThoughtForm
+        <h1>
+          {solved ? "¡Bien visto!" : solutionShown ? "Esto era lo que faltaba" : "¿Qué jugarías?"}
+        </h1>
+        <div className="exercise-feedback" aria-live="polite">
+          <Feedback exercise={exercise} attempt={attempt} solutionShown={solutionShown} error={error} />
+          {finished && <Lesson exercise={exercise} thought={thought} />}
+          {finished && nextReview && (
+            <p className="muted">La repasarás el {formatDay(nextReview)}.</p>
+          )}
+        </div>
+        <div className="exercise-actions">
+          {finished ? (
+            <>
+              <button type="button" className="button" onClick={onNext}>
+                Siguiente
+              </button>
+              <Link
+                className="button button-secondary"
+                to={`/games/${exercise.game_id}?ply=${exercise.ply}`}
+              >
+                Ver la partida
+              </Link>
+              <button type="button" className="button button-secondary" onClick={reset}>
+                Repetir
+              </button>
+            </>
+          ) : (
+            <>
+              {result && (
+                <button type="button" className="button" onClick={reset}>
+                  Probar otra
+                </button>
+              )}
+              <button
+                type="button"
+                className={`button ${result ? "button-secondary" : ""}`}
+                onClick={() => showSolution()}
+              >
+                Ver la solución
+              </button>
+            </>
+          )}
+        </div>
+        {finished && getPref("askThought") && (
+          <div className="thought-after">
+            <strong>¿Qué te pasó en la partida?</strong>
+            <ThoughtChips
               gameId={exercise.game_id}
               ply={exercise.ply}
-              label="Guardar y buscar la jugada"
+              saved={thought}
               onSaved={(text) => {
                 setThought(text);
-                startSolving();
                 onThought?.(text);
               }}
-            >
-              <button type="button" className="link-button" onClick={startSolving}>
-                Pasar a la jugada
-              </button>
-            </ThoughtForm>
-          </>
-        ) : (
-          <>
-            <h1>
-              {solved
-                ? "¡Bien visto!"
-                : solutionShown
-                  ? "Esto era lo que faltaba"
-                  : thought
-                    ? "Ahora sí: ¿qué jugarías?"
-                    : "¿Qué jugarías?"}
-            </h1>
-            {thought && !finished && (
-              <p className="thought-echo">
-                Tu idea era: «{thought}».
-              </p>
-            )}
-            <div className="exercise-feedback" aria-live="polite">
-              <Feedback exercise={exercise} attempt={attempt} solutionShown={solutionShown} error={error} />
-              {finished && <Lesson exercise={exercise} thought={thought} />}
-              {finished && nextReview && (
-                <p className="muted">La repasarás el {formatDay(nextReview)}.</p>
-              )}
-            </div>
-            <div className="exercise-actions">
-              {finished ? (
-                <>
-                  <button type="button" className="button" onClick={onNext}>
-                    Siguiente
-                  </button>
-                  <Link
-                    className="button button-secondary"
-                    to={`/games/${exercise.game_id}?ply=${exercise.ply}`}
-                  >
-                    Ver la partida
-                  </Link>
-                  <button type="button" className="button button-secondary" onClick={reset}>
-                    Repetir
-                  </button>
-                </>
-              ) : (
-                <>
-                  {result && (
-                    <button type="button" className="button" onClick={reset}>
-                      Probar otra
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className={`button ${result ? "button-secondary" : ""}`}
-                    onClick={() => showSolution()}
-                  >
-                    Ver la solución
-                  </button>
-                </>
-              )}
-            </div>
-            {finished && thought && (
-              <Link to="/teacher#memoria">Lo he apuntado en lo que recuerdo de ti</Link>
-            )}
-          </>
+            />
+          </div>
         )}
       </div>
     </section>
@@ -292,7 +255,7 @@ function Lesson({ exercise, thought }: { exercise: Exercise; thought: string | n
     <dl className="lesson">
       {thought && (
         <div>
-          <dt>Tu idea</dt>
+          <dt>Lo que te pasó</dt>
           <dd>{thought}</dd>
         </div>
       )}

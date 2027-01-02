@@ -13,7 +13,6 @@ import { ThoughtForm } from "../components/ThoughtForm";
 import { useDailyExercises } from "../exercises";
 import { PHASE_LABELS } from "../format";
 import { type AsyncState } from "../hooks";
-import { findingText } from "../progress";
 import { useSection } from "../sections";
 import { useStatus } from "../status";
 import { useTeacherChat } from "../teacherChat";
@@ -88,52 +87,66 @@ function Teacher({ user }: { user: string }) {
   );
 }
 
-/** Said, measured and supposed, side by side: they are not equally certain. */
+/**
+ * What is remembered, in a few sentences, each with how sure it is: measured, supposed or told.
+ * Everything told can still be read, changed and deleted below them.
+ */
 function Memory({ user, memory }: { user: string; memory: AsyncState<PlayerMemory> }) {
   const { data, error, reload } = memory;
+  const often = data && mostSaid(data.said);
   return (
     <section id="memoria" className="memory-section">
-      <div>
-        <h2>Lo que recuerdo de ti</h2>
-        <p className="muted">Puedes cambiarlo o borrarlo cuando quieras.</p>
-      </div>
+      <h2>Lo que recuerdo de ti</h2>
       {error && <Alert kind="error">{error}</Alert>}
       {!data ? (
         !error && <Loading />
       ) : (
-        <div className="memory">
-          <div className="memory-said">
-            <h3>Lo que me has dicho</h3>
-            {data.said.length === 0 && (
-              <p className="muted">Aún nada. Te preguntaré en cada ejercicio.</p>
-            )}
-            <SaidList said={data.said} onChange={reload} />
-          </div>
-          <div className="memory-measured">
-            <h3>Lo que mide Stockfish</h3>
-            {data.measured.length === 0 && (
-              <p className="muted">Necesito más partidas analizadas para ver patrones.</p>
-            )}
-            {data.measured.map((m) => (
-              <div key={m.kind} className="memory-item">
+        <>
+          <ul className="memory-phrases">
+            {data.measured.slice(0, PHRASES).map((m) => (
+              <li key={m.kind}>
+                <span className="memory-tag memory-tag-measured">Medido</span>
                 <strong>{m.title}</strong>
-                <p>{findingText(m.text)}</p>
-              </div>
+              </li>
             ))}
-          </div>
-          <div className="memory-supposed">
-            <h3>Lo que supongo yo</h3>
-            {data.supposed.length === 0 && (
-              <p className="muted">Todavía no tengo datos para suponer nada.</p>
-            )}
             {data.supposed.map((s) => (
-              <Supposed key={s.kind} user={user} supposition={s} onChange={reload} />
+              <li key={s.kind}>
+                <span className="memory-tag memory-tag-supposed">Supongo</span>
+                <Supposed user={user} supposition={s} onChange={reload} />
+              </li>
             ))}
-          </div>
-        </div>
+            {often && (
+              <li>
+                <span className="memory-tag memory-tag-said">Me dijiste</span>
+                <span>
+                  <strong>«{often.text}»</strong>, {often.times} veces.
+                </span>
+              </li>
+            )}
+          </ul>
+          {data.measured.length === 0 && data.supposed.length === 0 && data.said.length === 0 && (
+            <p className="muted">Aún nada: necesito más partidas analizadas.</p>
+          )}
+          {data.said.length > 0 && (
+            <details className="memory-told">
+              <summary>Ver y borrar lo que me has contado ({data.said.length})</summary>
+              <SaidList said={data.said} onChange={reload} />
+            </details>
+          )}
+        </>
       )}
     </section>
   );
+}
+
+const PHRASES = 3; // measured patterns: more than this is a report, and Progreso has it
+
+/** The thing told most often, once it has been told more than once. */
+function mostSaid(said: SaidThought[]): { text: string; times: number } | null {
+  const times = new Map<string, number>();
+  for (const { text } of said) times.set(text, (times.get(text) ?? 0) + 1);
+  const [top] = [...times].sort((a, b) => b[1] - a[1]);
+  return top && top[1] > 1 ? { text: top[0], times: top[1] } : null;
 }
 
 const SHOWN = 5;

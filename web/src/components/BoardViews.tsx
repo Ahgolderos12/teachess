@@ -7,7 +7,7 @@ import { MoveBadge } from "./MoveBadge";
 import { Moves } from "./Moves";
 
 /** The moves of an explanation: the board follows them one by one or jumps to any of them. */
-function LineSteps({ line, onStep }: { line: ShownLine; onStep: (at: number) => void }) {
+export function LineSteps({ line, onStep }: { line: ShownLine; onStep: (at: number) => void }) {
   return (
     <div className="line-steps" role="group" aria-label="Secuencia de la explicación">
       <button
@@ -46,6 +46,19 @@ function LineSteps({ line, onStep }: { line: ShownLine; onStep: (at: number) => 
 }
 
 /** Turns the sound of every board on or off. */
+export function useSoundAction() {
+  const muted = useSyncExternalStore(onMutedChange, isMuted);
+  return {
+    label: muted ? "Activar el sonido de las jugadas" : "Silenciar las jugadas",
+    onClick: () => setMuted(!muted),
+    icon: (
+      <svg className="arrow-icon" viewBox="0 0 16 16" aria-hidden="true">
+        <path d={`M2 6v4h2.5L8 13V3L4.5 6z${muted ? "M11 6l4 4M15 6l-4 4" : "M11 5.8a3.4 3.4 0 0 1 0 4.4M13 3.6a6.4 6.4 0 0 1 0 8.8"}`} />
+      </svg>
+    ),
+  };
+}
+
 function SoundButton() {
   const muted = useSyncExternalStore(onMutedChange, isMuted);
   return (
@@ -69,11 +82,13 @@ export function BoardViews({
   onChange,
   onStep,
   bestTitle = "Señala en el tablero la mejor jugada",
+  compact = false,
 }: {
   shown: Shown | null; // null: no judged move on the board
   onChange: (view: View) => void;
   onStep: (at: number) => void; // moves of the explanation to show
   bestTitle?: string;
+  compact?: boolean; // in the bar of a phone: sound goes to its menu and «Mejor» is only its badge
 }) {
   const toggle = (view: View) => () => onChange(shown?.view === view ? "game" : view);
   return (
@@ -107,10 +122,10 @@ export function BoardViews({
         }
       >
         <MoveBadge badge="best" size={18} />
-        Mejor
+        <span className={compact ? "sr-only" : undefined}>Mejor</span>
       </button>
-      <SoundButton />
-      {shown?.line && <LineSteps line={shown.line} onStep={onStep} />}
+      {!compact && <SoundButton />}
+      {shown?.line && !compact && <LineSteps line={shown.line} onStep={onStep} />}
     </>
   );
 }

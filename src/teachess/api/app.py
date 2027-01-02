@@ -4,6 +4,7 @@ import sqlite3
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import asdict, dataclass, field, replace
+from datetime import date, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -44,6 +45,8 @@ from teachess.db.repository import StoredGame
 from teachess.engine.models import QUICK_DEPTH
 from teachess.engine.position import position_problems
 from teachess.engine.shared import MAX_LENGTH, SharedGameError, unpack_game
+from teachess.ingest import chesscom
+from teachess.ingest.http import IngestError
 from teachess.ingest.models import Color, ImportedGame, Platform
 from teachess.ingest.pasted import PasteError, chesscom_game_id, has_moves, read_pasted_game
 from teachess.memory.models import MAX_THOUGHT
@@ -58,6 +61,7 @@ TeacherAIName = Literal["claude", "openrouter"]
 REFINED_GAMES = 100  # the latest ones get the full depth without being opened
 URGENT_GAMES = 20  # and these before the older games get their first analysis
 PLAYERS_KEY = "players"  # ui_state: the usernames typed in the web
+AVATAR_LASTS = timedelta(days=7)
 
 
 @dataclass(frozen=True)
@@ -102,7 +106,7 @@ class ApiConfig:
 class ImportRequest(BaseModel):
     platform: Literal["chesscom", "lichess", "pgn"]
     user: str | None = Field(default=None, max_length=100)
-    max_games: int = Field(default=50, ge=1, le=500)
+    max_games: int | None = Field(default=None, ge=1, le=500)  # None: every game
     pgn: str | None = Field(default=None, max_length=5_000_000)
     color: Literal["white", "black"] | None = None
     analyze: bool = False
@@ -692,6 +696,29 @@ def create_app(config: ApiConfig) -> FastAPI:
         except ToolInputError as exc:
             raise HTTPException(404, str(exc)) from None
 
+    @app.get("/api/users/{username}/avatar")
+    def avatar(username: str) -> dict[str, Any]:
+        """The player's picture on Chess.com, asked again once a week."""
+        with backend.connection() as conn:
+            stored = repo.get_avatar(conn, username)
+        today = date.today()
+        if stored and today - date.fromisoformat(stored["asked"]) < AVATAR_LASTS:
+            return {"url": stored["url"]}
+        if not _plays_on_chesscom(username):
+            return {"url": None}
+        try:
+            with config.http_client() as client:
+                url = chesscom.avatar(client, username)
+        except IngestError:
+            return {"url": stored["url"] if stored else None}  # ask again next time
+        with backend.connection() as conn:
+            repo.set_avatar(conn, username, url, today.isoformat())
+        return {"url": url}
+
+    def _plays_on_chesscom(username: str) -> bool:
+        own = default_users().get("chesscom")
+        return own is not None and own.lower() == username.lower()
+
     @app.get("/api/users/{username}/goal")
     def goal(username: str) -> dict[str, Any]:
         with backend.connection() as conn:
@@ -777,16 +804,27 @@ def create_app(config: ApiConfig) -> FastAPI:
         if request.platform == "pgn" and not (request.pgn or "").strip():
             raise HTTPException(400, "Pega o sube un PGN.")
 
+        # The player's own games: the latest now and the older ones in the background. Another
+        # name has no background download, so everything is fetched at once.
+        mine = (default_users().get(request.platform) or "").casefold() == username.casefold()
+        at_once = config.sync_max_games if mine else config.history_games or config.sync_max_games
+        limit = request.max_games or at_once
+
         def run(progress: Progress) -> dict[str, Any]:
             result = import_step(
                 request.platform,
                 username,
-                request.max_games,
+                limit,
                 request.pgn,
                 request.color,
                 progress,
                 names,
             )
+            if mine:
+                if config.history_games and result["new"] >= limit:
+                    again = partial(history.reopen, request.platform, username)
+                    config.once(("reopen", request.platform, username), again)
+                history.start()
             single = result["game_id"]
             if request.analyze:
                 pending = _pending_games(result["username"])

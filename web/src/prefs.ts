@@ -6,7 +6,7 @@ const DEFAULTS = {
   nextArrow: true, // the best next move, on the analysis board
   tactics: true, // what each move creates, drawn when passing over it
   celebrate: true, // light and chime on the brilliant moves
-  askThought: true, // "¿Qué estabas pensando?" before each exercise
+  askThought: true, // "¿Qué te pasó?", one tap, after each exercise
 };
 export type Pref = keyof typeof DEFAULTS;
 

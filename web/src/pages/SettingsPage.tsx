@@ -104,8 +104,8 @@ export function SettingsPage() {
                 ))}
               </select>
             </label>
-            <PrefSwitch name="askThought" label="Preguntar qué estabas pensando">
-              Antes de resolver cada ejercicio. Tus respuestas ayudan al Teacher a conocerte.
+            <PrefSwitch name="askThought" label="Preguntar qué te pasó">
+              Después de resolver cada ejercicio, con un toque. Ayuda al Teacher a conocerte.
             </PrefSwitch>
           </div>
 

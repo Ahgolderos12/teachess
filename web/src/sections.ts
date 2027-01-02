@@ -16,6 +16,7 @@ const SECTIONS = {
   lesson: (user: string) => () => api.lesson(user),
   goal: (user: string) => () => api.goal(user),
   memory: (user: string) => () => api.memory(user),
+  avatar: (user: string) => () => api.avatar(user),
 };
 type Section = keyof typeof SECTIONS;
 type Data<S extends Section> = Awaited<ReturnType<ReturnType<(typeof SECTIONS)[S]>>>;

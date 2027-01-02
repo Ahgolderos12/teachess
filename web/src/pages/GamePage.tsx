@@ -7,11 +7,12 @@ import { clocksAt } from "../clock";
 import { AnalysisReplay } from "../components/AnalysisReplay";
 import { EvalBar, LAST_MOVE, MoveList, WinChart } from "../components/analysis";
 import { Board } from "../components/Board";
-import { BoardViews } from "../components/BoardViews";
+import { ArrowIcon, BoardBar, usePhone } from "../components/BoardBar";
+import { LineSteps } from "../components/BoardViews";
 import { SHARED } from "../local/shared";
 import { Alert, JobProgress, Loading } from "../components/common";
 import { GameDepth } from "../components/GameDepth";
-import { GameHeader, turningLabel, PracticeLink } from "../components/GameHeader";
+import { GameHeader, turningLabel } from "../components/GameHeader";
 import { AccuracyDuel, BadgeCounts, GameRatings } from "../components/gameSummary";
 import { MoveStrip } from "../components/MoveStrip";
 import { ExplanationText, Moves } from "../components/Moves";
@@ -24,7 +25,7 @@ import type { Arrival } from "../opening";
 import { setPref, usePref } from "../prefs";
 import { useStatus } from "../status";
 import { useSync, useSyncProgress } from "../sync";
-import { useTeacherMove } from "../teacher";
+import { useTeacherGame, useTeacherMove } from "../teacher";
 import type {
   AnalysisResult,
   Color,
@@ -147,6 +148,7 @@ function GameView({
   const [orientation, setOrientation] = useState<Color>(game.user_color);
   const [jobError, setJobError] = useState<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  const phone = usePhone();
   const insights = useAsync<GameInsights | null>(
     () => (analyzed ? api.gameInsights(game.id) : Promise.resolve(null)),
     [game],
@@ -154,6 +156,7 @@ function GameView({
 
   const analysis = move?.analysis ?? null;
   useTeacherMove(game.id, analysis && !exploring ? current : null);
+  useTeacherGame(game.id, game.exercises ?? 0);
   const shown = useMemo(() => {
     if (!move) return null;
     const judged = judgedMove(move);
@@ -345,64 +348,53 @@ function GameView({
           </div>
           <PlayerBar game={game} color={orientation} fen={boardFen} clocks={clocks} />
 
-          <div className="board-controls">
-            <button type="button" className="icon-button" onClick={() => goTo(0)} disabled={!move} aria-label="Inicio">
-              ⏮
-            </button>
-            <button type="button" className="icon-button" onClick={() => show(back)} disabled={!move} aria-label="Jugada anterior">
-              ◀
-            </button>
-            <span className="ply-indicator">
-              {variation ? `Variante ${cursor.at}/${variation.moves.length}` : `${current}/${moves.length}`}
-            </span>
-            <button type="button" className="icon-button" onClick={() => show(forward)} disabled={atEnd} aria-label="Jugada siguiente">
-              ▶
-            </button>
-            <button type="button" className="icon-button" onClick={() => show(lineEnd)} disabled={atEnd} aria-label="Final">
-              ⏭
-            </button>
-            <button
-              type="button"
-              className="icon-button"
-              onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))}
-              aria-label="Girar el tablero"
-              title="Girar el tablero"
-            >
-              ⇅
-            </button>
-            {!SHARED && (
-              <Link
-                className="icon-button"
-                to={`/board?${new URLSearchParams({ fen: boardFen, side: orientation })}`}
-                aria-label="Llevar esta posición al tablero de análisis"
-                title="Llevar esta posición al tablero de análisis"
-              >
-                <NavIcon name="board" />
-              </Link>
-            )}
-            {(analyzed || exploring) && (
-              <>
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-pressed={bestArrow}
-                  aria-label="Ver siempre la mejor jugada"
-                  onClick={toggleBestArrow}
-                  title="Señala siempre la mejor jugada con una flecha. En las imprecisiones y los errores sale aunque esté apagado"
-                >
-                  <svg className="arrow-icon" viewBox="0 0 16 16" aria-hidden="true">
-                    <path d="M3 13 12 4M6 4h6v6" />
-                  </svg>
-                </button>
-                <BoardViews
-                  shown={shown}
-                  // Drawn on its own, the first press puts it into words instead of closing it.
-                  onChange={(next) => setView(next === "game" && shown?.view === "why" && !asked ? "why" : next)}
-                  onStep={setReasonStep}
-                />
-              </>
-            )}
-          </div>
+          <BoardBar
+            start={() => goTo(0)}
+            back={() => show(back)}
+            forward={() => show(forward)}
+            end={() => show(lineEnd)}
+            atStart={!move}
+            atEnd={atEnd}
+            position={variation ? `Variante ${cursor.at}/${variation.moves.length}` : `${current}/${moves.length}`}
+            actions={[
+              {
+                label: "Girar el tablero",
+                icon: "⇅",
+                onClick: () => setOrientation((o) => (o === "white" ? "black" : "white")),
+              },
+              ...(SHARED
+                ? []
+                : [
+                    {
+                      label: "Llevar esta posición al tablero de análisis",
+                      to: `/board?${new URLSearchParams({ fen: boardFen, side: orientation })}`,
+                      icon: <NavIcon name="board" />,
+                    },
+                  ]),
+              ...(analyzed || exploring
+                ? [
+                    {
+                      label: "Ver siempre la mejor jugada",
+                      title: "Señala siempre la mejor jugada con una flecha. En las imprecisiones y los errores sale aunque esté apagado",
+                      pressed: bestArrow,
+                      onClick: toggleBestArrow,
+                      icon: <ArrowIcon />,
+                    },
+                  ]
+                : []),
+            ]}
+            views={
+              analyzed || exploring
+                ? {
+                    shown,
+                    // Drawn on its own, the first press puts it into words instead of closing it.
+                    onChange: (next) => setView(next === "game" && shown?.view === "why" && !asked ? "why" : next),
+                    onStep: setReasonStep,
+                  }
+                : null
+            }
+          />
+          {phone && shown?.line && <LineSteps line={shown.line} onStep={setReasonStep} />}
           {asked === "why" && shown?.view === "why" && move?.analysis?.explanation && (
             <p className="why-text">
               <ExplanationText explanation={move.analysis.explanation} mover={move.color} />
@@ -416,7 +408,6 @@ function GameView({
               onExit={() => goTo(current)}
             />
           )}
-          <PracticeLink game={game} className="practice-below" />
         </div>
 
         <div className="game-now">

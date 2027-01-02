@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 
 import { api } from "../api";
 import { formatDay, TIME_CLASS_LABELS, timeClassOf } from "../format";
+import { useSeen } from "../motion";
 import { useSection } from "../sections";
 import type { GameRow, Goal, PlayerStats, TimeClass } from "../types";
 import { goalProgress, pointsPerWin, suggestedGoal } from "../week";
@@ -15,6 +16,7 @@ export function GoalCard({ user, stats, games }: { user: string; stats: PlayerSt
   const stored = useSection("goal", user);
   const [editing, setEditing] = useState(false);
   const [failed, setFailed] = useState(false);
+  const seen = useSeen();
   const ratings = stats.summary.ratings;
   const main = ratings[0];
   if (!main || !stored.data) return null;
@@ -36,11 +38,11 @@ export function GoalCard({ user, stats, games }: { user: string; stats: PlayerSt
   const suggestion = suggestedGoal(main.latest);
 
   return (
-    <section className="home-card goal">
+    <section className="home-card goal" {...seen}>
       <header>
         <h2>Tu meta</h2>
         {goal && !editing && (
-          <button type="button" className="link-button" onClick={() => setEditing(true)}>
+          <button type="button" className="button button-small button-secondary" onClick={() => setEditing(true)}>
             Cambiar
           </button>
         )}

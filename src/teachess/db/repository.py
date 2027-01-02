@@ -241,6 +241,15 @@ def set_favorite(conn: sqlite3.Connection, game_id: int, favorite: bool) -> None
     set_ui_state(conn, _FAVORITES_KEY, {"games": sorted(games)})
 
 
+def get_avatar(conn: sqlite3.Connection, username: str) -> dict[str, Any] | None:
+    """The stored answer about the player's picture: its `url` (or None) and when it was asked."""
+    return get_ui_state(conn, f"avatar:{username.lower()}")
+
+
+def set_avatar(conn: sqlite3.Connection, username: str, url: str | None, asked: str) -> None:
+    set_ui_state(conn, f"avatar:{username.lower()}", {"url": url, "asked": asked})
+
+
 def get_goal(conn: sqlite3.Connection, username: str) -> dict[str, Any] | None:
     """The rating the player wants to reach, and where they were when they chose it."""
     stored = get_ui_state(conn, _goal_key(username))

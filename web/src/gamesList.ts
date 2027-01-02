@@ -103,16 +103,3 @@ export function formHeadline(games: GameRow[]): string {
   if (last.length < FEW) return `Has ganado ${wins} de ${last.length}`;
   return `Has ganado ${wins} de las ${FEW} últimas`;
 }
-
-/**
- * The game worth a second look: the newest one of the last ten that the player let slip, or
- * else the newest loss, as long as a move of their own decided it. `games`: newest first.
- */
-export function gameToReview(games: GameRow[]): GameRow | null {
-  const own = (g: GameRow) => g.user_result !== "win" && g.moment?.by_user === true;
-  return (
-    games.slice(0, FEW).find((g) => g.slipped && own(g)) ??
-    games.find((g) => g.user_result === "loss" && own(g)) ??
-    null
-  );
-}
