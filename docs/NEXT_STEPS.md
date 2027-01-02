@@ -11,6 +11,11 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Progreso: dos cifras mal (2027-01-02)
+
+- [x] La duración de las partidas: en las antiguas de Chess.com (1316 de 1492 del usuario) la posición final de su PGN dice que es la jugada 1, 2 o 3. El número sale ahora de las jugadas. Las diarias de 1, 3 y 7 días ya se distinguen. Versión web 45.
+- [ ] Simplificar Progreso: maqueta enviada, el usuario decide qué se queda. No quitar nada hasta entonces.
+
 ## Aperturas: tablero gigante (2027-01-02)
 
 - [x] Al quitar de Partidas la partida para repasar se borraron estilos que también usaba Aperturas, y su tablero llenaba la pantalla. Ahora Aperturas tiene los suyos (`.opening-highlight`) y un test los vigila. Versión web 44.

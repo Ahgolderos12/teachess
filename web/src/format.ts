@@ -76,10 +76,13 @@ export function formatDay(iso: string | null): string {
   return date.toLocaleDateString("es-ES", { day: "numeric", month: "long" });
 }
 
-/** PGN TimeControl -> "10+5", "3 min", "Diaria"… */
+/** PGN TimeControl -> "10+5", "3 min", "Diaria 3 días"… */
 export function formatTimeControl(tc: string | null): string {
   if (!tc || tc === "-" || tc === "?") return "—";
-  if (tc.includes("/")) return "Diaria";
+  if (tc.includes("/")) {
+    const days = Number(tc.split("/")[1]) / 86400; // "1/259200": three days for each move
+    return days >= 1 ? `Diaria ${formatNumber(days, 0)} ${days === 1 ? "día" : "días"}` : "Diaria";
+  }
   const [baseText, incrementText] = tc.split("+");
   const base = Number(baseText);
   const increment = Number(incrementText ?? 0);
