@@ -320,7 +320,7 @@ Decisiones del tablero de análisis y el editor (2027-01-02, pedidos por el usua
 
 Decisiones de las correcciones sobre la maqueta (2027-01-02, 29 comentarios del usuario; **sustituyen a lo que digan las secciones anteriores**):
 - **Inicio**: foto de perfil de Chess.com (`GET /api/users/{u}/avatar`, se vuelve a pedir cada semana) o nada; ritmos con su símbolo; la curva abre en «Tu ELO»; «Por hoy, hecho» es una tarjeta clara; «Precisión» y «ELO» son cabeceras de columna; los enlaces de cabecera de las tarjetas son botones.
-- **Animaciones de entrada** (`web/src/motion.ts`): ELO que sube, curva que se dibuja, barras, escalones de la semana, meta y aperturas, al verse. Se ven aunque el sistema pida menos movimiento, como los números que ruedan.
+- **Animaciones de entrada** (`web/src/motion.ts`): ELO que sube, curva que se dibuja, barras (también la de partidas ganadas, ganadas/tablas/perdidas), escalones de la semana, meta y aperturas, al verse. Se ven aunque el sistema pida menos movimiento, como los números que ruedan.
 - **La lección de la última partida no salta sola**: la dama tiene un punto rojo y sale al abrir el panel. «Practicar N errores» también vive en ese panel, no en la cabecera de la partida.
 - **Tablero en el móvil** (`components/BoardBar.tsx`, ≤640 px): barra de ventaja horizontal bajo el tablero; barra de cristal abajo con las flechas en los extremos, «¿Por qué?», «Mejor», la dama y «⋯»; el menú principal se oculta.
 - **Ejercicios sin preguntas previas**: se resuelve directamente y después se puede marcar con un toque «¿Qué te pasó?» (elegido en una tarjeta de decisión). «Lo que recuerdo de ti» son unas pocas frases con su certeza (medido, supongo, me dijiste); lo contado se ve y borra desplegando.

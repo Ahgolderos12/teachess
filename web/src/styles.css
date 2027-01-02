@@ -6799,6 +6799,7 @@ button.story-moment:focus-visible {
 .performance-figures .result-bar {
   flex: 1;
   align-self: center;
+  animation: draw-right 1.1s cubic-bezier(0.33, 1, 0.68, 1) backwards;
 }
 
 .performance-curve {
