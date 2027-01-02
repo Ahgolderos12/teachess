@@ -2537,6 +2537,14 @@ textarea {
   gap: 8px 20px;
 }
 
+/* The star, the link to the site and «Compartir», in the top right corner. */
+.game-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .imported-actions {
   flex-basis: 100%;
   display: flex;
@@ -2591,6 +2599,11 @@ textarea {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* With a bar under the board, the star and the link to the site are in its menu. */
+  .app:has(.board-bar) .game-header :is(.favorite-button, .site-link) {
+    display: none;
   }
 
   .game-header .outside-link {
@@ -8337,7 +8350,14 @@ img.profile-avatar {
     border: 0;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.72);
-    font-size: 1.35rem;
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+
+  .board-bar .step-icon {
+    width: 22px;
+    height: 22px;
   }
 
   .board-bar-middle {
@@ -8346,15 +8366,15 @@ img.profile-avatar {
     display: flex;
     justify-content: center;
     align-items: center;
-    gap: 3px;
+    gap: 8px;
   }
 
   .board-bar-middle > .button,
   .board-bar-middle > .icon-button {
     flex: none;
     min-height: 40px;
-    padding: 0 6px;
-    font-size: 0.82rem;
+    padding: 0 12px;
+    font-size: 0.95rem;
   }
 
   .board-menu {
@@ -8395,21 +8415,29 @@ img.profile-avatar {
     height: 18px;
   }
 
-  .board-bar-teacher {
+  .board-menu svg:not(.nav-icon, .move-badge) {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  .board-menu .star {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  /* Every sign in a column of the same width, drawn or written. */
+  .board-menu-icon {
     flex: none;
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border: 2px solid var(--highlight);
-    border-radius: 50%;
-    background: var(--accent-strong);
+    width: 20px;
   }
 
-  .board-bar-teacher .teacher-icon {
-    width: 20px;
-    height: 16px;
+  .board-menu [aria-pressed="true"] .star {
+    fill: var(--highlight);
   }
 
   .game-header .opening-chip {
@@ -8572,25 +8600,23 @@ img.profile-avatar {
 
   .board-bar .step-button {
     width: 40px;
-    font-size: 1.15rem;
   }
 
   .board-bar-middle {
-    gap: 2px;
+    gap: 4px;
   }
 
   .board-bar-middle > .button,
   .board-bar-middle > .icon-button {
-    padding: 0 3px;
-    font-size: 0.74rem;
+    padding: 0 8px;
+    font-size: 0.85rem;
   }
+}
 
-  .board-bar-middle > .icon-button {
-    width: 28px;
-  }
-
-  .board-bar-teacher {
-    width: 32px;
-    height: 32px;
-  }
+.step-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 0 auto;
+  fill: currentColor;
 }

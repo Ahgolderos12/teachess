@@ -327,6 +327,8 @@ Decisiones de las correcciones sobre la maqueta (2027-01-02, 29 comentarios del 
 - **Tablero en el móvil** (`components/BoardBar.tsx`, ≤640 px): barra de ventaja horizontal bajo el tablero; barra de cristal abajo con las flechas en los extremos, «¿Por qué?», «Mejor», la dama y «⋯»; el menú principal se oculta.
 - **Ejercicios sin preguntas previas**: se resuelve directamente y después se puede marcar con un toque «¿Qué te pasó?» (elegido en una tarjeta de decisión). «Lo que recuerdo de ti» son unas pocas frases con su certeza (medido, supongo, me dijiste); lo contado se ve y borra desplegando.
 - **Tarjetas de Partidas sin texto sobre la jugada** (2027-01-02, segundo comentario sobre la maqueta): ni el motivo ni «Se decidió en…»; en ese hueco van las insignias, más grandes. Solo dice «Sin analizar» cuando toca.
+- **Barra del tablero en el móvil** (2027-01-02, pedido después por el usuario): sin «¿Por qué?» ni la dama; en medio solo «Mejor» y «⋯». La estrella y el enlace a Chess.com pasan a «⋯». Las flechas van dibujadas (`components/StepIcon.tsx`): como caracteres, iOS pinta algunas como emojis, así que no usar ⏮ ◀ ▶ ⏭ en la web.
+- **En el ordenador**, estrella, enlace a la partida y «Compartir» van arriba a la derecha del análisis.
 - **Quitado**: el motivo en las tarjetas de Partidas, «Para repasar», el máximo de partidas al importar (se traen todas; en el navegador se siguen analizando solas las 200 últimas), el FEN del editor (los enroques van plegados), «Lo que más te cuesta» en Progreso («Dónde pierdes puntos» los lista todos) y «Ver todos los datos» (salen siempre).
 - El enlace a la partida original es un peón (Chess.com) o un caballo (Lichess) con una flecha, dibujo propio, no sus logotipos.
 

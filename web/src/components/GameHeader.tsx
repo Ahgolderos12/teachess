@@ -44,9 +44,11 @@ export function GameHeader({
         record={insights?.opening.record ?? null}
       />
       <GameHeaderFacts game={game} />
-      {!SHARED && <FavoriteButton game={game} />}
-      {game.url && <SiteLink url={game.url} platform={game.platform === "pgn" ? "chesscom" : game.platform} />}
-      {!SHARED && game.analyzed_depth !== null && <ShareButton game={game} />}
+      <div className="game-actions">
+        {!SHARED && <FavoriteButton game={game} />}
+        {game.url && <SiteLink url={game.url} platform={game.platform === "pgn" ? "chesscom" : game.platform} />}
+        {!SHARED && game.analyzed_depth !== null && <ShareButton game={game} />}
+      </div>
       {/* It shares the line, so the board does not move when it goes away. */}
       {!SHARED && game.refining && game.analyzed_depth !== null && (
         <span
