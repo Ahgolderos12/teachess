@@ -730,3 +730,51 @@ def test_a_game_can_be_followed_while_it_is_analysed(config: ApiConfig, client: 
     done = ok(client.get("/api/games/1/live"))
     assert done["analyzed"] and not done["working"] and done["moves"] == []
     assert client.get("/api/games/99/live").status_code == 404
+
+
+PASTED = (
+    '[White "Bob"]\n[Black "Alice"]\n[Result "1-0"]\n[Date "2026.10.01"]\n'
+    '[Link "https://www.chess.com/analysis/game/live/191611199290?tab=review"]\n\n' + SCHOLAR_PGN
+)
+LINK = "https://www.chess.com/game/191611199290"
+
+
+def paste(client: TestClient, text: str) -> httpx.Response:
+    return client.post("/api/games/paste", json={"text": text})
+
+
+def test_a_pasted_game_is_analysed_at_once(client: TestClient) -> None:
+    waiting = ok(paste(client, LINK))
+    assert waiting == {"waiting_for": "191611199290", "game_id": None, "job": None}
+
+    assert ok(paste(client, "https://www.chess.com/game/900007"))["waiting_for"] == "900007"
+
+    first = ok(paste(client, PASTED))
+    assert first["job"]["status"] == "done" and first["job"]["result"]["analyzed"] == 1
+    game = ok(client.get(f"/api/games/{first['game_id']}"))
+    assert game["user_color"] == "black" and game["analyzed_depth"]
+    assert game["url"] == "https://www.chess.com/game/live/191611199290"
+
+    # Again, without its clock times or only its link: the same game.
+    other = PASTED.replace('[Date "2026.10.01"]\n', "")
+    for text in (other, LINK, f"mira {LINK}?username=alice"):
+        assert ok(paste(client, text)) == {
+            "waiting_for": None,
+            "game_id": first["game_id"],
+            "job": None,
+        }
+    import_and_analyse(client)  # the platform's copy of the game joins it
+    assert len(ok(client.get("/api/games"))["games"]) == 1
+
+
+def test_what_cannot_be_pasted(client: TestClient) -> None:
+    for text, reason in (
+        ("hola", "ninguna partida"),
+        ("https://www.chess.com/member/alice", "ninguna partida"),
+        (PASTED.replace("1-0", "*").replace("#", ""), "no ha terminado"),
+        (PASTED.replace("Alice", "Carol"), "ninguno es tu usuario"),
+        (PASTED + "\n\n" + PASTED, "varias partidas"),
+    ):
+        answer = paste(client, text)
+        assert answer.status_code == 400 and reason in answer.json()["detail"], text
+    assert ok(client.get("/api/games"))["games"] == []

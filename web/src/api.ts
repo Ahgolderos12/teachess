@@ -19,6 +19,7 @@ import type {
   MoveQuestions,
   OpeningList,
   OpeningTree,
+  PastedGame,
   Platform,
   PlayerMemory,
   PlayerStats,
@@ -190,6 +191,8 @@ export const api = {
     color?: Color | null;
     analyze?: boolean;
   }) => post<Job<ImportResult>>("/api/imports", body),
+  /** The PGN of a game just played, or its Chess.com link. */
+  pasteGame: (text: string) => post<PastedGame>("/api/games/paste", { text }),
   startAnalysis: (body: { game_id?: number; user?: string; reanalyze?: boolean }) =>
     post<Job<AnalysisResult>>("/api/analyses", body),
   evaluate: (fen: string, gameId?: number) =>

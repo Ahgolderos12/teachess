@@ -59,10 +59,11 @@ export function Game({ id: gameId }: { id: number }) {
   }, [refining, refresh]);
 
   const { reload: reloadStatus } = useStatus();
-  const [job, setJob] = useState<Job<AnalysisResult> | null>(null);
+  const { state } = useLocation() as { state: { job?: Job<AnalysisResult> | null } | null };
+  const [job, setJob] = useState(state?.job ?? null); // of a game just pasted
   // Whoever opens a game without analysis sees it being made, and to the end.
   const [replay, setReplay] = useState<"no" | "playing" | "seen">("no");
-  if (replay === "no" && game.data?.analyzed_depth === null && game.data.refining) setReplay("playing");
+  if (replay === "no" && game.data?.analyzed_depth === null && (game.data.refining || job)) setReplay("playing");
 
   if (game.error) {
     return (

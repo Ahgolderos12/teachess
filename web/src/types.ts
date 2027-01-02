@@ -172,7 +172,7 @@ export interface MarkSquare {
 }
 
 /** Whether the player could have seen a mistake; null when in between or without a rating. */
-export type Level = "visible" | "hard";
+export type Level = "visible" | "reach" | "hard";
 
 export interface MoveAnalysis {
   eval_before: Evaluation;
@@ -387,6 +387,13 @@ export interface Job<R = unknown> {
   result: R | null;
   error: string | null;
   created_at: number;
+}
+
+/** What came of a pasted game: it is stored, or Chess.com has to publish it first. */
+export interface PastedGame {
+  waiting_for: string | null; // its number on Chess.com
+  game_id: number | null;
+  job: Job<AnalysisResult> | null; // null: it was already analysed
 }
 
 export interface PositionEvaluation {

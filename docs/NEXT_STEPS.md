@@ -16,6 +16,16 @@
 - [x] Abrir una partida sin analizar la juega en el tablero mientras Stockfish la analiza (decisiones en `CLAUDE.md`). Probado con Stockfish real en el servidor local y en la versión web, en ordenador y móvil, con partidas simuladas.
 - [ ] Falta la opinión del usuario: ritmo y paradas (`web/src/replay.ts`).
 
+## Sonidos y jugadas brillantes (2027-01-02)
+
+- [x] Sonidos nuevos de las jugadas y destello con campanillas en las brillantes. Decisiones en `CLAUDE.md`. Versión web 25.
+- [ ] Que el usuario diga si le gusta cómo suena.
+
+## Pegar una partida recién jugada (2027-01-02)
+
+- [x] «Pegar partida» con el PGN copiado de Chess.com, y el enlace en espera. Decisiones en `CLAUDE.md`. Versión web 24.
+- [ ] Que el usuario lo pruebe en su móvil con una partida recién acabada.
+
 ## Previsualización de Partidas (2027-01-02)
 
 - [x] El tablero de cada partida (en Partidas y en Inicio) es el final, con la insignia de la última jugada más pequeña. Versión web 23.

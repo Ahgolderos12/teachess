@@ -22,7 +22,7 @@ from teachess.training.review import Attempt, group_attempts, next_review
 
 DAILY_EXERCISES = 10  # counting the ones already answered
 
-_LEVEL_ORDER: dict[Level | None, int] = {"visible": 0, None: 1, "hard": 2}
+_LEVEL_ORDER: dict[Level | None, int] = {"visible": 0, "reach": 1, None: 1, "hard": 2}
 
 
 def with_thoughts(

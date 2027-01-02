@@ -8,11 +8,13 @@ const WHOLE_MS = 7000;
 const FASTEST_MS = 55;
 const SLOWEST_MS = 160;
 const STOP_MS = 450;
+const BRILLIANT_MS = 1300; // its light and its chimes
 const WORTH_SEEING: ReadonlySet<Badge> = new Set(["brilliant", "great", "tricky", "miss", "blunder"]);
 
 /** How long a move stays on the board before the next one. */
 export function pace(plies: number, badge: Badge | undefined): number {
   const step = Math.min(SLOWEST_MS, Math.max(FASTEST_MS, WHOLE_MS / Math.max(1, plies)));
+  if (badge === "brilliant") return BRILLIANT_MS;
   return worthSeeing(badge) ? step + STOP_MS : step;
 }
 

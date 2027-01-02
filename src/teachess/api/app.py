@@ -26,7 +26,7 @@ from teachess.api.coach_sessions import (
 )
 from teachess.api.games_list import load_badges, load_games_list
 from teachess.api.history import History
-from teachess.api.jobs import JobError, JobManager, Progress
+from teachess.api.jobs import JobError, JobInterrupted, JobManager, Progress
 from teachess.api.live import moves_so_far
 from teachess.api.refine import Processor, Refiner, Work
 from teachess.api.services import EngineFactory, HttpClientFactory, analyse_games, import_games
@@ -43,6 +43,7 @@ from teachess.db.repository import StoredGame
 from teachess.engine.models import QUICK_DEPTH
 from teachess.engine.shared import MAX_LENGTH, SharedGameError, unpack_game
 from teachess.ingest.models import Color, ImportedGame, Platform
+from teachess.ingest.pasted import PasteError, chesscom_game_id, has_moves, read_pasted_game
 from teachess.memory.models import MAX_THOUGHT
 from teachess.patterns.filters import DAY_BLOCKS, GameFilter
 from teachess.patterns.ratings import FULL_IMPORT
@@ -103,6 +104,10 @@ class ImportRequest(BaseModel):
     pgn: str | None = Field(default=None, max_length=5_000_000)
     color: Literal["white", "black"] | None = None
     analyze: bool = False
+
+
+class PasteRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=200_000)
 
 
 class AnalysisRequest(BaseModel):
@@ -256,6 +261,8 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     quick_depth = min(QUICK_DEPTH, config.engine_depth)
 
+    in_hand: set[int] = set()  # games being analysed on their own, for a player who is waiting
+
     def background_work() -> list[Work]:
         """The latest games at full depth, then the older ones quickly, then the rest.
 
@@ -278,7 +285,7 @@ def create_app(config: ApiConfig) -> FastAPI:
         work += [(i, quick_depth) for i in pending]
         work += [(i, full) for i in outdated if i in latest[URGENT_GAMES:]]
         work += [(i, quick_depth) for i in old_version if i not in latest]
-        return list(dict.fromkeys(work))
+        return [w for w in dict.fromkeys(work) if w[0] not in in_hand]
 
     refiner = Refiner(
         jobs,
@@ -314,24 +321,23 @@ def create_app(config: ApiConfig) -> FastAPI:
                 config.analysis_workers,
             )
 
-    opened: set[int] = set()  # games without analysis being analysed because they were opened
-
-    def analyse_opened(game_id: int) -> None:
-        """The player is watching this one: it does not wait for the game being refined.
-
-        In a web page there are no positions to stop at, so the refiner takes it next.
-        """
-        if config.in_page or game_id in opened:
-            return
-        opened.add(game_id)
+    def analyse_soon(game_id: int) -> dict[str, Any]:
+        """A game the player is waiting for: it goes before the one being refined."""
 
         def run(progress: Progress) -> dict[str, Any]:
             try:
-                return quick_analysis([game_id], progress)
-            finally:
-                opened.discard(game_id)
+                result = quick_analysis([game_id], progress)
+            except JobInterrupted:  # it will go on: still in hand
+                raise
+            except BaseException:
+                in_hand.discard(game_id)
+                raise
+            in_hand.discard(game_id)
+            start_refining()
+            return result
 
-        jobs.submit("analysis", run)
+        in_hand.add(game_id)
+        return jobs.submit("analysis", run)
 
     history = History(
         jobs, config.db_path, config.http_client, sync_users, config.history_games, start_refining
@@ -505,8 +511,8 @@ def create_app(config: ApiConfig) -> FastAPI:
             refiner.prefer(game_id)
             waiting = to_analyse(game_id)
         if waiting:
-            if stored.analyzed_depth is None:
-                analyse_opened(game_id)
+            if stored.analyzed_depth is None and game_id not in in_hand:
+                analyse_soon(game_id)
             start_refining()
         return {
             **detail,
@@ -516,7 +522,9 @@ def create_app(config: ApiConfig) -> FastAPI:
         }
 
     def to_analyse(game_id: int) -> bool:
-        return any(work[0] == game_id and not refiner.failed(work) for work in background_work())
+        return game_id in in_hand or any(
+            work[0] == game_id and not refiner.failed(work) for work in background_work()
+        )
 
     @app.get("/api/games/{game_id}/live")
     def live_analysis(game_id: int, after: Annotated[int, Query(ge=0)] = 0) -> dict[str, Any]:
@@ -769,6 +777,32 @@ def create_app(config: ApiConfig) -> FastAPI:
             return result
 
         return jobs.submit("import", run)
+
+    @app.post("/api/games/paste")
+    def paste_game(request: PasteRequest) -> dict[str, Any]:
+        """One game just played. With its moves it is stored and analysed now; a link only says
+        which game to wait for, until Chess.com lists it (see `ingest/pasted.py`)."""
+        number = chesscom_game_id(request.text)
+        with backend.connection() as conn:
+            if has_moves(request.text):
+                try:
+                    game = read_pasted_game(request.text, own_names() or repo.list_usernames(conn))
+                except PasteError as exc:
+                    raise HTTPException(400, str(exc)) from None
+                stored = repo.find_same_game(conn, game)
+                if stored is None:
+                    repo.insert_game(conn, game)
+                    stored = repo.find_same_game(conn, game)
+            elif number:
+                stored = repo.find_chesscom_game(conn, number)
+            else:
+                raise HTTPException(400, "Ahí no hay ninguna partida de Chess.com.")
+        if stored is None:
+            return {"waiting_for": number, "game_id": None, "job": None}
+        job = None
+        if stored.analyzed_depth is None and config.stockfish_configured:
+            job = analyse_soon(stored.id)
+        return {"waiting_for": None, "game_id": stored.id, "job": job}
 
     @app.post("/api/analyses", status_code=202)
     def start_analysis(request: AnalysisRequest) -> dict[str, Any]:

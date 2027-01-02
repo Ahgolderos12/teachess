@@ -39,9 +39,12 @@ export function AnalysisReplay({
   const [ply, setPly] = useState(0);
   const callbacks = useRef({ onAnalyzed, onEnd });
   callbacks.current = { onAnalyzed, onEnd };
-  useJob(started, (finished) => {
+  const { error: lost } = useJob(started, (finished) => {
     if (finished.status === "error") callbacks.current.onEnd();
   });
+  useEffect(() => {
+    if (lost) callbacks.current.onEnd(); // e.g. Teachess was closed meanwhile
+  }, [lost]);
 
   // Ask for what is new until the analysis is saved.
   useEffect(() => {
