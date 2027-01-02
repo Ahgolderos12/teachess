@@ -1,6 +1,8 @@
 from dataclasses import replace
 from typing import Any
 
+import chess
+
 from teachess.api import games_list
 from teachess.api.games_list import load_games_list
 from teachess.db import repository as repo
@@ -34,11 +36,18 @@ def test_a_win_shows_the_rivals_error_but_only_counts_your_badges() -> None:
     assert "blunder" not in found["badges"]
 
 
+def test_the_preview_is_the_end_of_the_game_with_its_last_move() -> None:
+    found = card()
+    assert chess.Board(found["final_fen"]).is_checkmate()
+    assert found["last_move"] == {"uci": "h5f7", "badge": "best"}
+
+
 def test_without_analysis_there_is_only_the_final_position() -> None:
     found = card(moves=[])
     assert found["moment"] is None and found["badges"] == {} and not found["slipped"]
     assert found["final_fen"].split()[0].count("/") == 7
     assert found["termination"] == "checkmate"
+    assert found["last_move"] is None
 
 
 def test_an_advantage_slipped_only_if_the_game_was_not_won() -> None:

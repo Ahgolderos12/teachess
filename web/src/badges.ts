@@ -93,13 +93,20 @@ export function badgePlies(moves: GameMove[], color: Color, badge: Badge): numbe
 
 /**
  * Top-left corner (in % of the board) of a badge pinned to a square's top-right corner,
- * kept inside the board on the edges.
+ * kept inside the board on the edges. `clear`, for small boards: mostly out of the square, and
+ * of the board if need be, so that the piece can be told.
  */
-export function badgePosition(square: string, orientation: Color, size: number): { left: number; top: number } {
+export function badgePosition(
+  square: string,
+  orientation: Color,
+  size: number,
+  clear = false,
+): { left: number; top: number } {
   const file = square.charCodeAt(0) - 97;
   const rank = Number(square[1]) - 1;
   const column = orientation === "white" ? file : 7 - file;
   const row = orientation === "white" ? 7 - rank : rank;
+  if (clear) return { left: (column + 1) * 12.5 - size * 0.4, top: row * 12.5 - size * 0.6 };
   const clamp = (value: number) => Math.min(100 - size, Math.max(0, value));
   return { left: clamp((column + 1) * 12.5 - size * 0.65), top: clamp(row * 12.5 - size * 0.35) };
 }

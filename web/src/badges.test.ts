@@ -14,6 +14,16 @@ describe("badgePosition", () => {
     expect(badgePosition("h8", "white", 6)).toEqual({ left: 94, top: 0 });
     expect(badgePosition("a1", "black", 6)).toEqual({ left: 94, top: 0 });
   });
+
+  it("leaves most of the piece in sight on small boards, also on the edges", () => {
+    for (const square of ["e4", "d8", "h8"]) {
+      const { left, top } = badgePosition(square, "white", 10, true);
+      const right = (square.charCodeAt(0) - 96) * 12.5;
+      const upper = (8 - Number(square[1])) * 12.5;
+      expect(right - left).toBeLessThan(12.5 / 2);
+      expect(top + 10 - upper).toBeLessThan(12.5 / 2);
+    }
+  });
 });
 
 describe("BADGES", () => {

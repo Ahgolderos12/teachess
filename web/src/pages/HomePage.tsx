@@ -153,7 +153,7 @@ function LatestGames({ games }: { games: GameRow[] }) {
         {games.map((g) => (
           <li key={g.id}>
             <Link to={`/games/${g.id}`}>
-              <MiniBoard fen={g.moment?.fen ?? g.final_fen} orientation={g.user_color} lastMove={g.moment?.uci} />
+              <MiniBoard fen={g.final_fen} orientation={g.user_color} lastMove={g.last_move?.uci} />
               <span className="latest-who">
                 <span>
                   <span className={`outcome outcome-${g.user_result}`}>{RESULTS[g.user_result]}</span>{" "}

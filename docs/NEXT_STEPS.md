@@ -11,6 +11,10 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Previsualización de Partidas (2027-01-02)
+
+- [x] El tablero de cada partida (en Partidas y en Inicio) es el final, con la insignia de la última jugada más pequeña. Versión web 23.
+
 ## Filtros, favoritas, enlace y lección (2027-01-01)
 
 - [x] Filtros de Partidas, favoritas, compartir el análisis con un enlace y una lección por partida. Decisiones en `CLAUDE.md`. Versión web 20.
