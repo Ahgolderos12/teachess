@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
+import { PasteButton } from "../components/PasteGame";
 import { Alert, JobProgress, Loading } from "../components/common";
 import { Star } from "../components/FavoriteButton";
 import { DateRange, FilterPill } from "../components/FilterPill";
@@ -133,6 +134,7 @@ export function GamesPage() {
               Analizar pendientes ({pending.length})
             </button>
           )}
+          <PasteButton className="button" />
           <Link to="/import" className="button button-secondary">
             Importar
           </Link>

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 
+import { PasteButton } from "../components/PasteGame";
 import { ActivityMap } from "../components/ActivityMap";
 import { BadgedBoard } from "../components/BadgedBoard";
 import { Alert, Loading } from "../components/common";
@@ -147,7 +148,10 @@ function LatestGames({ games }: { games: GameRow[] }) {
     <section className="home-card latest">
       <header>
         <h2>Últimas partidas</h2>
-        <Link to="/games">Ver todas</Link>
+        <span className="latest-links">
+          <PasteButton className="link-button" />
+          <Link to="/games">Ver todas</Link>
+        </span>
       </header>
       <ul>
         {games.map((g) => (

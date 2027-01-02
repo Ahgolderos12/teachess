@@ -134,6 +134,22 @@ def _find_twin(conn: sqlite3.Connection, game: ImportedGame) -> StoredGame | Non
     return next((g for g in map(_row_to_game, rows) if same_game(g.game, game)), None)
 
 
+def find_same_game(conn: sqlite3.Connection, game: ImportedGame) -> StoredGame | None:
+    """This game as already stored, whichever way it came."""
+    rows = conn.execute(
+        "SELECT * FROM games WHERE white = ? COLLATE NOCASE AND black = ? COLLATE NOCASE",
+        (game.white, game.black),
+    ).fetchall()
+    return next((g for g in map(_row_to_game, rows) if same_game(g.game, game)), None)
+
+
+def find_chesscom_game(conn: sqlite3.Connection, number: str) -> StoredGame | None:
+    """The stored game that has this number on Chess.com, also if its PGN was pasted."""
+    urls = [f"https://www.chess.com/game/{kind}/{number}" for kind in ("live", "daily")]
+    row = conn.execute("SELECT * FROM games WHERE url IN (?, ?) LIMIT 1", urls).fetchone()
+    return _row_to_game(row) if row else None
+
+
 def _adopt(conn: sqlite3.Connection, twin: StoredGame, game: ImportedGame) -> None:
     known = conn.execute(
         "SELECT 1 FROM games WHERE platform = ? AND external_id = ?",

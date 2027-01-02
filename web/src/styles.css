@@ -7379,3 +7379,74 @@ button.story-moment:focus-visible {
     width: auto;
   }
 }
+
+/* --- a game copied on Chess.com --- */
+.paste {
+  width: min(100% - 24px, 480px);
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: 0; /* a click outside the body closes it */
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: inherit;
+}
+
+.paste::backdrop {
+  background: rgb(15 47 40 / 0.55);
+}
+
+.paste-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px 20px;
+}
+
+.paste-body header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.paste-body h2 {
+  flex: 1;
+  margin: 0;
+}
+
+.paste-body p {
+  margin: 0;
+}
+
+.paste-body textarea {
+  width: 100%;
+  font-size: 1rem; /* below 16px an iPhone zooms in */
+}
+
+.paste-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.paste-file {
+  position: relative;
+  overflow: hidden;
+}
+
+.paste-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.paste-file:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.latest-links {
+  display: flex;
+  gap: 20px;
+}

@@ -4,6 +4,7 @@ import { Navigate, NavLink, Route, Routes, useLocation, useParams } from "react-
 import { useAuth } from "./auth";
 import { Alert } from "./components/common";
 import { LessonNotice } from "./components/Lesson";
+import { PasteProvider, WaitingNotice } from "./components/PasteGame";
 import { NavIcon } from "./components/NavIcon";
 import { SyncIndicator } from "./components/SyncIndicator";
 import { CrownIcon } from "./components/TeacherIcon";
@@ -59,6 +60,7 @@ export function App() {
     else open();
   };
   return (
+    <PasteProvider>
     <div className={`app ${panelOpen ? "teacher-open" : ""} ${collapsed ? "rail-collapsed" : ""} ${/^\/games\/\d+$/.test(pathname) ? "on-game" : ""}`}>
       <header className="sidebar">
         <NavLink to="/" className="brand">
@@ -128,6 +130,7 @@ export function App() {
               abrirlo.
             </Alert>
           )}
+          <WaitingNotice />
           {status?.updates && <UpdateNotice />}
           {status && !status.stockfish && (
             <Alert kind="warning">
@@ -176,6 +179,7 @@ export function App() {
       <LessonNotice />
       <TeacherDock />
     </div>
+    </PasteProvider>
   );
 }
 
