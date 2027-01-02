@@ -1161,6 +1161,11 @@ textarea {
   white-space: nowrap;
 }
 
+.level-reach {
+  border-color: var(--highlight);
+  color: var(--text);
+}
+
 .level-hard {
   border-color: var(--muted);
   color: var(--muted);

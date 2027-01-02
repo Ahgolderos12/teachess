@@ -14,7 +14,7 @@ import chess
 from teachess.engine.explain import Explanation
 from teachess.engine.models import MoveAnalysis
 
-Level = Literal["visible", "hard"]
+Level = Literal["visible", "reach", "hard"]
 
 # Rating expected to see a point that arrives in that many moves.
 _RATING_BY_MOVES = {1: 400, 2: 900, 3: 1200, 4: 1600, 5: 2000}
@@ -27,19 +27,19 @@ _RATING_NOTHING_CONCRETE = 1900
 _NATURAL = 150  # a natural best move lowers the rating by this much; a quiet one raises it
 
 VISIBLE_MARGIN = 100  # "visible" up to this far above the player's rating
-HARD_MARGIN = 500  # "hard" from further than this above it
+HARD_MARGIN = 500  # "hard" further than this above it; "reach" in between
 
 
 def mistake_level(
     move: MoveAnalysis, explanation: Explanation | None, elo: int | None
 ) -> Level | None:
-    """None: not a mistake, in between, or the player's rating is unknown."""
+    """None only when it is not a mistake or the player's rating is unknown."""
     if explanation is None or elo is None:
         return None
     needed = rating_to_see(move, explanation)
     if needed <= elo + VISIBLE_MARGIN:
         return "visible"
-    return "hard" if needed > elo + HARD_MARGIN else None
+    return "hard" if needed > elo + HARD_MARGIN else "reach"
 
 
 def rating_to_see(move: MoveAnalysis, explanation: Explanation) -> int:

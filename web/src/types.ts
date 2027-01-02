@@ -172,7 +172,7 @@ export interface MarkSquare {
 }
 
 /** Whether the player could have seen a mistake; null when in between or without a rating. */
-export type Level = "visible" | "hard";
+export type Level = "visible" | "reach" | "hard";
 
 export interface MoveAnalysis {
   eval_before: Evaluation;
