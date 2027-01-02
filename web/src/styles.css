@@ -2207,8 +2207,7 @@ textarea {
   display: grid;
   grid-template:
     "board head curve figures" auto
-    "board moment curve figures" 1fr
-    "board moment curve badges" auto / 132px minmax(0, 1fr) minmax(0, 210px) 190px;
+    "board badges curve figures" 1fr / 132px minmax(0, 1fr) minmax(0, 210px) 190px;
   gap: 4px 22px;
   margin-bottom: 10px;
   padding: 12px 18px 12px 12px;
@@ -2354,12 +2353,6 @@ textarea {
   color: var(--muted);
 }
 
-.game-card-moment {
-  grid-area: moment;
-  margin-top: 4px;
-  text-wrap: pretty;
-}
-
 .game-card-curve {
   grid-area: curve;
   position: relative;
@@ -2432,12 +2425,14 @@ textarea {
 
 .game-card-badges {
   grid-area: badges;
+  align-self: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 8px 18px;
   margin: 0;
   padding: 0;
   list-style: none;
+  font-size: 1.15rem;
   font-weight: 700;
 }
 
@@ -2459,8 +2454,7 @@ textarea {
   .game-card {
     grid-template:
       "board head figures" auto
-      "board moment curve" 1fr
-      "board badges curve" auto / 132px minmax(0, 1fr) 190px;
+      "board badges curve" 1fr / 132px minmax(0, 1fr) 190px;
   }
 
   .game-card-curve {
@@ -2486,9 +2480,8 @@ textarea {
     grid-template:
       "board head" auto
       "board figures" 1fr
-      "moment moment" auto
-      "curve curve" auto
-      "badges badges" auto / 116px minmax(0, 1fr);
+      "badges badges" auto
+      "curve curve" auto / 116px minmax(0, 1fr);
     gap: 8px 14px;
     padding: 12px;
   }
@@ -2502,9 +2495,6 @@ textarea {
     height: 44px;
   }
 
-  .game-card-badges {
-    align-items: center;
-  }
 }
 
 .games-more {
