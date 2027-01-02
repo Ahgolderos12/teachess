@@ -57,6 +57,9 @@ export function SettingsPage() {
           <h2>Tablero</h2>
           <div className="card settings-group">
             <Switch label="Sonido de las jugadas" on={!muted} onChange={(on) => setMuted(!on)} />
+            <PrefSwitch name="celebrate" label="Celebrar las jugadas brillantes">
+              Un destello en el tablero y, con el sonido puesto, unas campanillas.
+            </PrefSwitch>
             <PrefSwitch name="tactics" label="Dibujar las tácticas">
               Al pasar las jugadas, señala el doble, la clavada o la amenaza que crea cada una.
             </PrefSwitch>

@@ -13,7 +13,12 @@
 
 ## ELO ganado o perdido en el análisis (2027-01-02)
 
-- [x] El mismo triángulo de Partidas, junto al ELO del jugador en el análisis. Versión web 25.
+- [x] El mismo triángulo de Partidas, junto al ELO del jugador en el análisis. Versión web 27.
+
+## Sonidos y jugadas brillantes (2027-01-02)
+
+- [x] Sonidos nuevos de las jugadas y destello con campanillas en las brillantes. Decisiones en `CLAUDE.md`. Versión web 25.
+- [ ] Que el usuario diga si le gusta cómo suena.
 
 ## Pegar una partida recién jugada (2027-01-02)
 
