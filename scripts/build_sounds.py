@@ -11,17 +11,21 @@ import numpy as np
 
 RATE = 44100
 OUT = Path(__file__).parents[1] / "web/src/sounds"
-DIE = "casino-audio/die-throw-"  # a die on a table: as crisp as a small piece
+WOOD = "impact-sounds/impactWood_medium_002"  # the heavy knock the player chose
+DIE = "casino-audio/die-throw-1"  # crisp: marks that a piece was taken
 
 # Name: [(recording, seconds in, loudness, speed), ...]
-# The player preferred these to light wood. Heavier: impactWood_medium_002 instead of die 1.
 MIXES: dict[str, list[tuple[str, float, float, float]]] = {
-    "move": [(DIE + "1", 0, 1, 1)],
-    "capture": [(DIE + "1", 0, 1, 1.25), (DIE + "4", 0.05, 0.8, 1)],
-    "castle": [(DIE + "1", 0, 1, 1), (DIE + "1", 0.13, 0.9, 0.9)],
-    "check": [(DIE + "1", 0, 1, 1), ("impact-sounds/impactGlass_light_003", 0.05, 0.5, 1)],
-    "promote": [(DIE + "1", 0, 1, 1), ("music-jingles/jingles_PIZZI16", 0.07, 1, 1)],
-    "end": [(DIE + "1", 0, 1, 1), ("impact-sounds/impactBell_heavy_000", 0.09, 0.6, 1)],
+    "move": [(WOOD, 0, 1, 1)],
+    "capture": [
+        (WOOD, 0, 1, 1.3),
+        (DIE, 0, 0.5, 1),
+        ("impact-sounds/impactWood_medium_000", 0.06, 0.7, 1),
+    ],
+    "castle": [(WOOD, 0, 1, 1), (WOOD, 0.13, 0.9, 0.9)],
+    "check": [(WOOD, 0, 1, 1), ("impact-sounds/impactGlass_light_003", 0.05, 0.5, 1)],
+    "promote": [(WOOD, 0, 1, 1), ("music-jingles/jingles_PIZZI16", 0.07, 1, 1)],
+    "end": [(WOOD, 0, 1, 1), ("impact-sounds/impactBell_heavy_000", 0.09, 0.6, 1)],
 }
 
 
