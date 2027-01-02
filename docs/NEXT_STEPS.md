@@ -23,7 +23,7 @@
 
 ## Aperturas en el iPhone: flecha gigante (2027-01-02)
 
-- [x] La flecha de cada fila no tenía tamaño y Safari la hacía de casi 340 px. Reproducido y corregido con WebKit; las 14 pantallas, medidas también en WebKit a tamaño de móvil y ordenador. De lo que borró la PR 84 no falta ningún otro estilo. Versión web 51.
+- [x] La flecha de cada fila no tenía tamaño y Safari la hacía de casi 340 px. Reproducido y corregido con WebKit; las 14 pantallas, medidas también en WebKit a tamaño de móvil y ordenador. De lo que borró la PR 84 no falta ningún otro estilo. Versión web 52.
 
 ## Aperturas: tablero gigante (2027-01-02)
 
