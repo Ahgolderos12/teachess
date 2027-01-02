@@ -16,6 +16,11 @@
 - [x] Sonidos nuevos de las jugadas y destello con campanillas en las brillantes. Decisiones en `CLAUDE.md`. Versión web 25.
 - [ ] Que el usuario diga si le gusta cómo suena.
 
+## Pegar una partida recién jugada (2027-01-02)
+
+- [x] «Pegar partida» con el PGN copiado de Chess.com, y el enlace en espera. Decisiones en `CLAUDE.md`. Versión web 24.
+- [ ] Que el usuario lo pruebe en su móvil con una partida recién acabada.
+
 ## Previsualización de Partidas (2027-01-02)
 
 - [x] El tablero de cada partida (en Partidas y en Inicio) es el final, con la insignia de la última jugada más pequeña. Versión web 23.

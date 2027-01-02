@@ -115,7 +115,7 @@ Decisiones del Teacher (plan en `docs/TEACHER_PLAN.md`):
 
 Decisiones de «Errores a tu nivel» (`engine/level.py`, aprobado por el usuario el 2026-12-30):
 - Cada fallo del jugador recibe el ELO desde el que se espera verlo: según las jugadas que tarda el motivo (1 → 400, 2 → 900, 3 → 1200, 4 → 1600, 5 → 2000, más → 2400), ±150 si la mejor jugada era natural (captura, jaque o coronación) o tranquila. Sin cuenta de jugadas: consejos posicionales 1300, tablas por jaque continuo 1800, sin motivo concreto 1900.
-- «Esta podías verla» si ese ELO no pasa del tuyo +100; «Difícil para tu nivel» si pasa del tuyo +500; entre medias, sin etiqueta. Usa el ELO del jugador en esa partida (cabecera del PGN); sin ELO no hay etiqueta. Los fallos del rival también la llevan, con su ELO y en tercera persona («Esta podía verla», «Difícil para su nivel»; pedido por el usuario el 2026-12-30).
+- «Esta podías verla» si ese ELO no pasa del tuyo +100; «Difícil para tu nivel» si pasa del tuyo +500; entre medias, «Difícil, pero a tu alcance» (2027-01-02: antes no salía nada y el usuario preguntó por qué). Así todo fallo lleva su comentario. Usa el ELO del jugador en esa partida (cabecera del PGN); sin ELO no hay etiqueta. Los fallos del rival también la llevan, con su ELO y en tercera persona («Esta podía verla», «Difícil para su nivel»; pedido por el usuario el 2026-12-30).
 - Los números son una regla práctica, no una medida: se ajustan en las constantes de `engine/level.py` con lo que diga el usuario. No se guardan en la base, así que cambiarlos no obliga a reanalizar.
 - Hoy: primero los repasos que tocan y después los nuevos, por nivel (podías verla, intermedio, difícil) y, dentro de cada nivel, la fase débil. Las estadísticas no usan el nivel.
 
@@ -291,6 +291,12 @@ Decisiones de filtros, favoritas, enlace y lección (2027-01-01, pedidas por el 
   - Quien lo abre (`/partida/`, `web/src/SharedApp.tsx`) usa el mismo Python en modo invitado (`guest`): base en memoria, sin tocar sus propias partidas aunque también use Teachess. Las explicaciones e insignias se recalculan, así que mejoran con el código.
   - **El formato no se puede cambiar sin más**: los enlaces enviados deben seguir abriéndose. Todo cambio en lo que se escribe o en su orden (también `LONG_LINE` y las listas de plataformas o resultados) necesita otro `VERSION` y seguir leyendo la anterior. El servidor del PC y la web deben publicarse a la vez, la web primero.
 - **Una lección por partida** (`coach/lesson.py`): reglas fijas sobre el análisis guardado, sin IA ni motor. Elige una sola cosa, por orden de importancia, y dice si se repite en las partidas recientes; si no hubo fallos, lo que salió bien. Sale en la partida, en Teacher y como aviso al llegar una partida nueva.
+
+Decisiones de «Pegar partida» (2027-01-02, el usuario pidió analizar una partida nada más acabarla, con su enlace; `ingest/pasted.py`, `POST /api/games/paste`, `web/src/components/PasteGame.tsx`):
+- **El enlace de Chess.com no trae las jugadas**: su API documentada no tiene partidas sueltas, `robots.txt` no deja a los programas abrir la página de una partida y sus condiciones (4C y 4D) prohíben leerla o copiarla de forma automática. Por eso tampoco se hace una extensión ni un botón que lea la página abierta: la cuenta en riesgo sería la del jugador. Lo que sí ofrece Chess.com es copiar el PGN desde «Compartir», en la web y en sus apps.
+- Con el PGN copiado, «Pegar partida» (Inicio y Partidas), Ctrl+V en cualquier pantalla o soltar el archivo `.pgn`: se analiza solo esa partida y se abre. Después se une a la de Chess.com como cualquier PGN importado a mano.
+- Con el enlace, la partida queda en espera (`teachess.waiting`, una hora): las listas se miran al ritmo de siempre y se abre sola al llegar, o avisa si el jugador ya está en otra pantalla.
+- Solo partidas terminadas y en las que juega el jugador. Nunca una en curso: sería ayudar durante la partida.
 
 ## Fuentes de datos
 
