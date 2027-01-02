@@ -291,6 +291,12 @@ Decisiones de filtros, favoritas, enlace y lección (2027-01-01, pedidas por el 
   - **El formato no se puede cambiar sin más**: los enlaces enviados deben seguir abriéndose. Todo cambio en lo que se escribe o en su orden (también `LONG_LINE` y las listas de plataformas o resultados) necesita otro `VERSION` y seguir leyendo la anterior. El servidor del PC y la web deben publicarse a la vez, la web primero.
 - **Una lección por partida** (`coach/lesson.py`): reglas fijas sobre el análisis guardado, sin IA ni motor. Elige una sola cosa, por orden de importancia, y dice si se repite en las partidas recientes; si no hubo fallos, lo que salió bien. Sale en la partida, en Teacher y como aviso al llegar una partida nueva.
 
+Decisiones de «Pegar partida» (2027-01-02, el usuario pidió analizar una partida nada más acabarla, con su enlace; `ingest/pasted.py`, `POST /api/games/paste`, `web/src/components/PasteGame.tsx`):
+- **El enlace de Chess.com no trae las jugadas**: su API documentada no tiene partidas sueltas, `robots.txt` no deja a los programas abrir la página de una partida y sus condiciones (4C y 4D) prohíben leerla o copiarla de forma automática. Por eso tampoco se hace una extensión ni un botón que lea la página abierta: la cuenta en riesgo sería la del jugador. Lo que sí ofrece Chess.com es copiar el PGN desde «Compartir», en la web y en sus apps.
+- Con el PGN copiado, «Pegar partida» (Inicio y Partidas), Ctrl+V en cualquier pantalla o soltar el archivo `.pgn`: se analiza solo esa partida y se abre. Después se une a la de Chess.com como cualquier PGN importado a mano.
+- Con el enlace, la partida queda en espera (`teachess.waiting`, una hora): las listas se miran al ritmo de siempre y se abre sola al llegar, o avisa si el jugador ya está en otra pantalla.
+- Solo partidas terminadas y en las que juega el jugador. Nunca una en curso: sería ayudar durante la partida.
+
 ## Fuentes de datos
 
 - **Chess.com** (API pública, sin autenticación): `https://api.chess.com/pub/player/{usuario}/games/archives` y `.../games/{YYYY}/{MM}`. Enviar un `User-Agent` identificable y respetar los límites de uso.

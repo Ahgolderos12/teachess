@@ -42,6 +42,7 @@ from teachess.db.repository import StoredGame
 from teachess.engine.models import QUICK_DEPTH
 from teachess.engine.shared import MAX_LENGTH, SharedGameError, unpack_game
 from teachess.ingest.models import Color, ImportedGame, Platform
+from teachess.ingest.pasted import PasteError, chesscom_game_id, has_moves, read_pasted_game
 from teachess.memory.models import MAX_THOUGHT
 from teachess.patterns.filters import DAY_BLOCKS, GameFilter
 from teachess.patterns.ratings import FULL_IMPORT
@@ -102,6 +103,10 @@ class ImportRequest(BaseModel):
     pgn: str | None = Field(default=None, max_length=5_000_000)
     color: Literal["white", "black"] | None = None
     analyze: bool = False
+
+
+class PasteRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=200_000)
 
 
 class AnalysisRequest(BaseModel):
@@ -730,6 +735,40 @@ def create_app(config: ApiConfig) -> FastAPI:
             return result
 
         return jobs.submit("import", run)
+
+    @app.post("/api/games/paste")
+    def paste_game(request: PasteRequest) -> dict[str, Any]:
+        """One game just played. With its moves it is stored and analysed now; a link only says
+        which game to wait for, until Chess.com lists it (see `ingest/pasted.py`)."""
+        number = chesscom_game_id(request.text)
+        with backend.connection() as conn:
+            if has_moves(request.text):
+                try:
+                    game = read_pasted_game(request.text, own_names() or repo.list_usernames(conn))
+                except PasteError as exc:
+                    raise HTTPException(400, str(exc)) from None
+                stored = repo.find_same_game(conn, game)
+                if stored is None:
+                    repo.insert_game(conn, game)
+                    stored = repo.find_same_game(conn, game)
+            elif number:
+                stored = repo.find_chesscom_game(conn, number)
+            else:
+                raise HTTPException(400, "Ahí no hay ninguna partida de Chess.com.")
+        if stored is None:
+            return {"waiting_for": number, "game_id": None, "job": None}
+        job = None
+        if stored.analyzed_depth is None and config.stockfish_configured:
+            job = _analyse_soon(stored.id)
+        return {"waiting_for": None, "game_id": stored.id, "job": job}
+
+    def _analyse_soon(game_id: int) -> dict[str, Any]:
+        def run(progress: Progress) -> dict[str, Any]:
+            result = quick_analysis([game_id], progress)
+            start_refining()
+            return result
+
+        return jobs.submit("analysis", run)
 
     @app.post("/api/analyses", status_code=202)
     def start_analysis(request: AnalysisRequest) -> dict[str, Any]:

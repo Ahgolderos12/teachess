@@ -381,6 +381,13 @@ export interface Job<R = unknown> {
   created_at: number;
 }
 
+/** What came of a pasted game: it is stored, or Chess.com has to publish it first. */
+export interface PastedGame {
+  waiting_for: string | null; // its number on Chess.com
+  game_id: number | null;
+  job: Job<AnalysisResult> | null; // null: it was already analysed
+}
+
 export interface PositionEvaluation {
   fen: string;
   side_to_move: Color;

@@ -46,8 +46,8 @@ export function GameHeader({
       <GameHeaderFacts game={game} />
       {!SHARED && <FavoriteButton game={game} />}
       {game.url && (
-        <a className="outside-link" title={`Verla en ${PLATFORM_LABELS[game.platform]}`} href={game.url} target="_blank" rel="noreferrer">
-          <span className="outside-link-name">{PLATFORM_LABELS[game.platform]}</span>
+        <a className="outside-link" title={`Verla en ${PLATFORM_LABELS[game.platform === "pgn" ? "chesscom" : game.platform]}`} href={game.url} target="_blank" rel="noreferrer">
+          <span className="outside-link-name">{PLATFORM_LABELS[game.platform === "pgn" ? "chesscom" : game.platform]}</span>
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M6 3H3v10h10v-3M9 2h5v5M14 2L7.5 8.5" />
           </svg>
