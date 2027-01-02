@@ -60,8 +60,6 @@ jobs:
           Start-Process (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Teachess.lnk')
           python -c "import json,time,urllib.request as u; time.sleep(20); s=json.load(u.urlopen('http://127.0.0.1:8765/api/status')); print(s); assert s['games_analyzed']==1"
           if ($LASTEXITCODE) { exit 1 }
-      # Twice in January 2027 the program stayed open without ever answering, while it usually
-      # takes 13-18 s. This tells where it was stuck.
       - name: Show where the program is stuck
         if: failure()
         run: |

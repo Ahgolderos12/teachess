@@ -3,7 +3,6 @@
 import json
 import sys
 import time
-import urllib.error
 import urllib.request
 from typing import Any
 
@@ -27,14 +26,15 @@ def call(path: str, body: dict[str, Any] | None = None) -> Any:
 
 def wait_for(what: str, seconds: float, ready: Any) -> Any:
     deadline = time.monotonic() + seconds
+    problem: OSError | None = None
     while time.monotonic() < deadline:
         try:
             if value := ready():
                 return value
-        except (urllib.error.URLError, OSError):
-            pass
+        except OSError as exc:  # also an error 500, which is not the same as no answer
+            problem = exc
         time.sleep(0.5)
-    raise SystemExit(f"Timed out: {what}")
+    raise SystemExit(f"Timed out: {what} ({problem})")
 
 
 def analysed() -> Any:

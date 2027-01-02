@@ -79,7 +79,7 @@ Decisiones de la Fase 1:
 - La puntuación pura vive en `engine/scoring.py`, sin dependencias de BD, para que las migraciones puedan recalcular filas guardadas (la v2 reclasificó los análisis existentes sin volver a llamar al motor).
 - Fase de la partida por heurística: final si ambos bandos tienen ≤ 13 puntos de material sin peones; si no, apertura hasta la jugada 10 y medio juego después.
 - Caché de Stockfish persistente en SQLite (`position_evals`, clave `(FEN, profundidad)`).
-- Esquema versionado con `PRAGMA user_version` (`db/schema.py`).
+- Esquema versionado con `PRAGMA user_version` (`db/schema.py`). Las migraciones pendientes van en una sola transacción con la base bloqueada (2027-01-02): al abrir una base nueva, la página y la sincronización la creaban a la vez y alguna quedaba rota para siempre. Un paso nuevo va en `_STEPS` y no puede confirmar la transacción ni usar `executescript`.
 - **Un jugador, una forma de escribirlo** (2027-01-01): `insert_game` y `set_player` guardan el nombre como ya estaba o, en su primera partida, como lo escribe la plataforma; la migración v10 juntó las existentes. SQLite ya ignoraba las mayúsculas, pero la web no: «ahgolderos» y «Ahgolderos» salían como dos.
 - Los tests de CLI sustituyen `cli._http_client` y `cli._open_engine` por dobles (`tests/fakes.py`).
 

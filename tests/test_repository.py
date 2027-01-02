@@ -1,12 +1,15 @@
 import sqlite3
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 
 from teachess.db import repository as repo
+from teachess.db import schema
 from teachess.db.schema import _SCHEMA_V1, SCHEMA_VERSION
 from teachess.engine.models import MoveAnalysis, PositionEval
 from teachess.ingest.models import ImportedGame
@@ -147,6 +150,39 @@ def test_only_the_first_attempt_of_the_day_is_kept(conn: sqlite3.Connection) -> 
     assert repo.record_attempt(conn, later, None) is True
     assert repo.list_attempts(conn, "ALICE") == [failed, later]
     assert repo.list_attempts(conn, "nobody") == []
+
+
+def test_several_connections_can_create_the_database_at_once(tmp_path: Path) -> None:
+    together = Barrier(4)
+
+    def open_database(path: Path) -> int:
+        together.wait()
+        connection = repo.connect(path)
+        version: int = connection.execute("PRAGMA user_version").fetchone()[0]
+        connection.close()
+        return version
+
+    with ThreadPoolExecutor(4) as pool:
+        for number in range(10):
+            paths = [tmp_path / f"{number}.sqlite"] * 4
+            assert list(pool.map(open_database, paths)) == [SCHEMA_VERSION] * 4
+
+
+def test_a_migration_that_fails_leaves_the_database_as_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(conn: sqlite3.Connection) -> None:
+        raise RuntimeError("power cut")
+
+    path = tmp_path / "games.sqlite"
+    with monkeypatch.context() as patch:
+        patch.setattr(schema, "_STEPS", (*schema._STEPS[:-1], fail))
+        with pytest.raises(RuntimeError):
+            repo.connect(path)
+    untouched = sqlite3.connect(path)
+    assert untouched.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()[0] == 0
+    untouched.close()
+    repo.connect(path).close()
 
 
 def test_migration_from_v1_rescores_stored_moves(tmp_path: Path) -> None:
