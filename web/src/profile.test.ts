@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activity, activityLevel, mainOpenings, monthChange, ratingCurve, latestGames } from "./profile";
+import { activity, activityLevel, estimateCurve, latestGames, mainOpenings, monthChange, ratingCurve, recentForm } from "./profile";
 import type { GameRow, PlayerStats } from "./types";
 
 type Game = PlayerStats["timeline"][number];
@@ -65,5 +65,35 @@ describe("latestGames", () => {
   it("leaves out the games that do not count, and fills their place", () => {
     const games = [game(1, "2026-12-01", true), game(3, "2026-12-03", false), game(2, "2026-12-02", true)];
     expect(latestGames(games, 2).map((g) => g.id)).toEqual([2, 1]);
+  });
+});
+
+describe("recentForm", () => {
+  const played = (outcomes: string, time_class = "rapid") =>
+    [...outcomes].map(
+      (o, i) =>
+        ({
+          played_at: `2026-12-${String(i + 1).padStart(2, "0")}`,
+          time_class,
+          outcome: { V: "win", T: "draw", D: "loss" }[o],
+          accuracy: o === "T" ? null : 70,
+          game_rating: o === "T" ? null : 1000 + 10 * i,
+        }) as Game,
+    );
+
+  it("counts the latest games of the time class and finds the longest run of wins", () => {
+    const form = recentForm([...played("DVVVDVVVVTV"), ...played("DD", "blitz")], "rapid");
+    expect(form).toMatchObject({ wins: 8, draws: 1, losses: 2, accuracy: 70, streak: [5, 8] });
+  });
+
+  it("gives no run under three wins and no rating with few games", () => {
+    expect(recentForm(played("VVD"), "rapid")).toMatchObject({ streak: null, estimate: null });
+  });
+
+  it("ends the estimated curve at the rating shown", () => {
+    const games = played("VDVTDVV");
+    const curve = estimateCurve(games, "rapid");
+    expect(curve.map((p) => p.day)).toEqual(["2026-12-06", "2026-12-07"]); // from the fifth analysed game
+    expect(curve.at(-1)!.rating).toBe(recentForm(games, "rapid").estimate);
   });
 });

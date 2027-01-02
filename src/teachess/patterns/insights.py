@@ -12,13 +12,15 @@ import chess
 from teachess.engine.explain import explain_analysis
 from teachess.engine.models import MoveAnalysis, Phase
 from teachess.engine.scoring import ACCEPTABLE_WIN, accuracy, played_loss
-from teachess.patterns.diagnosis import (
+from teachess.patterns.diagnosis import SERIOUS
+from teachess.patterns.facts import (
     HASTY_MIN_CLOCK_FRACTION,
-    SERIOUS,
     TIME_TROUBLE_FRACTION,
+    GameFacts,
+    UserMove,
+    moves_of,
     quick_seconds,
 )
-from teachess.patterns.facts import GameFacts, UserMove, moves_of
 from teachess.patterns.openings import line_json, opening_line, opening_record
 from teachess.report.builder import PHASES
 

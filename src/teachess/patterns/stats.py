@@ -14,16 +14,22 @@ from teachess.patterns.cards import NOTABLE_BADGES
 from teachess.patterns.diagnosis import (
     EARLY_MOVE,
     SERIOUS,
-    TIME_TROUBLE_FRACTION,
     error_rates_by_clock,
     phase_error_rates,
     recent_games,
     record,
     seconds_by_phase,
+)
+from teachess.patterns.facts import (
+    DECISIVE_WIN,
+    TIME_CLASSES,
+    TIME_TROUBLE_FRACTION,
+    GameFacts,
+    UserMove,
     sustained_advantage,
 )
-from teachess.patterns.facts import DECISIVE_WIN, GameFacts, UserMove
 from teachess.patterns.filters import day_block, local_time
+from teachess.patterns.skills import skill_ratings
 from teachess.patterns.trends import compare_periods, sessions
 
 LOSING_WIN = 100.0 - DECISIVE_WIN  # 20 %: a clearly lost position
@@ -39,7 +45,6 @@ DAY_BLOCKS = (
 RATING_BUCKETS = ((-10_000, "rival 100+ por debajo"), (-99, "rival 26-99 por debajo"),
                   (-25, "rival parecido (±25)"), (26, "rival 26-99 por encima"),
                   (100, "rival 100+ por encima"))  # fmt: skip
-TIME_CLASSES = ("bullet", "blitz", "rapid", "daily")
 THINK_BUCKETS = ((0, "< 2 s"), (2, "2-5 s"), (5, "5-15 s"), (15, "15-60 s"), (60, "> 60 s"))
 DECISIVE_BUCKETS = ((1, "1-10"), (11, "11-20"), (21, "21-30"), (31, "31-40"), (41, "41+"))
 MAX_OPENINGS = 25
@@ -94,6 +99,7 @@ def player_stats(facts: list[GameFacts], badges: GameBadges | None = None) -> di
         "monthly": _monthly(finished, badges or {}),
         "timeline": [_timeline_point(f) for f in reversed(finished)],
         "worst_games": _worst_games(analysed),
+        "skills": skill_ratings(analysed),
         "periods": compare_periods(finished),
         "sessions": sessions(finished),
     }
@@ -362,6 +368,7 @@ def _timeline_point(f: GameFacts) -> dict[str, Any]:
         "time_control": f.stored.game.time_control,
         "time_class": f.time_class,
         "accuracy": _round(game_accuracy(f)),
+        "game_rating": f.worth,
         "acpl": _round(game_acpl(f)),
         "blunders": counts["blunder"] if f.analysed else None,
         "mistakes": counts["mistake"] if f.analysed else None,

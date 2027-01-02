@@ -18,12 +18,22 @@ import chess.pgn
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
 from teachess.engine.models import MoveAnalysis
-from teachess.engine.scoring import SERIOUS_WIN, accuracy, played_loss, win_percent
+from teachess.engine.scoring import (
+    ACCEPTABLE_WIN,
+    MISTAKE_WIN,
+    SERIOUS_WIN,
+    accuracy,
+    game_rating,
+    game_rating_losses,
+    played_loss,
+    win_percent,
+)
 from teachess.patterns.opening_names import opening_family
 from teachess.report.builder import mover, opening_name, pgn_headers
 
 Outcome = Literal["win", "draw", "loss"]
 TimeClass = Literal["bullet", "blitz", "rapid", "daily"]
+TIME_CLASSES: tuple[TimeClass, ...] = ("bullet", "blitz", "rapid", "daily")
 Termination = Literal[
     "checkmate", "resignation", "time", "abandoned", "agreement", "repetition",
     "stalemate", "insufficient", "other",
@@ -35,6 +45,9 @@ SCORE: dict[Outcome, float] = {"win": 1.0, "draw": 0.5, "loss": 0.0}
 LOST_BELOW_WIN = 50.0
 # Advantage considered decisive (win probability >= 80 % is about +3.8 pawns).
 DECISIVE_WIN = 80.0
+TIME_TROUBLE_FRACTION = 0.10  # less than 10 % of the base time left
+# An error is hasty when played in `quick_seconds` with at least this share of the time left.
+HASTY_MIN_CLOCK_FRACTION = 0.25
 
 
 @dataclass(frozen=True)
@@ -45,6 +58,19 @@ class UserMove:
     move_number: int
     win_after: float  # player's win probability after the move (0-100)
     seconds_spent: float | None  # thinking time, from consecutive %clk values
+
+
+@dataclass(frozen=True)
+class SideCounts:
+    """What one side did in a game, to compare both players area by area (see skills.py)."""
+
+    opening_errors: int  # mistakes or worse in the opening
+    blunders: int
+    chances: int  # serious errors of the other side that it could answer
+    taken: int  # of those, the ones answered well
+    winning: bool  # it had a clearly won position...
+    converted: bool  # ...and won the game
+    clock_errors: int | None  # serious errors rushed or in time trouble, and losing on time
 
 
 @dataclass(frozen=True)
@@ -67,6 +93,8 @@ class GameFacts:
     opponent_elo_before: int | None = None
     final_fen: str = chess.STARTING_FEN
     accuracy: float | None = None  # of the player, 0-100
+    worth: int | None = None  # rating the player's moves were worth (scoring.game_rating)
+    sides: tuple[SideCounts, SideCounts] | None = None  # the player and the rival, if analysed
 
     @property
     def game_id(self) -> int:
@@ -127,10 +155,24 @@ def build_game_facts(stored: StoredGame, moves: list[MoveAnalysis] | None) -> Ga
     user_elo = _int_or_none(headers.get(elo_keys[0]))
     opponent_elo = _int_or_none(headers.get(elo_keys[1]))
     pre_game_in_pgn = game.platform != "chesscom"  # Lichess PGNs carry pre-game ratings
+    outcome = outcome_for(game.result, game.user_color)
+    termination = parse_termination(headers.get("Termination", ""), final_board)
+    sides = None
+    if analysed:
+        rival_moves = _user_moves(moves or [], not user_color, base, increment)
+        lost_on_time = termination == "time"
+        sides = (
+            _side_counts(
+                user_moves, rival_moves, base, outcome == "win", lost_on_time and outcome == "loss"
+            ),
+            _side_counts(
+                rival_moves, user_moves, base, outcome == "loss", lost_on_time and outcome == "win"
+            ),
+        )
     return GameFacts(
         stored=stored,
-        outcome=outcome_for(game.result, game.user_color),
-        termination=parse_termination(headers.get("Termination", ""), final_board),
+        outcome=outcome,
+        termination=termination,
         base_seconds=base,
         increment=increment,
         opening=opening,
@@ -145,7 +187,73 @@ def build_game_facts(stored: StoredGame, moves: list[MoveAnalysis] | None) -> Ga
         opponent_elo_before=opponent_elo if pre_game_in_pgn else None,
         final_fen=final_board.fen(),
         accuracy=accuracy(played_loss(um.move) for um in user_moves),
+        worth=game_rating(
+            accuracy(game_rating_losses(um.move for um in user_moves)),
+            user_elo,
+            len(user_moves),
+            SCORE[outcome] if outcome else None,
+        ),
+        sides=sides,
     )
+
+
+def _side_counts(
+    moves: tuple[UserMove, ...],
+    rival_moves: tuple[UserMove, ...],
+    base_seconds: int | None,
+    won: bool,
+    lost_on_time: bool,
+) -> SideCounts:
+    serious = [um for um in moves if um.move.win_loss >= SERIOUS_WIN]
+    answers = {um.move.ply: um.move.win_loss for um in moves}
+    chances = [
+        answers[um.move.ply + 1]
+        for um in rival_moves
+        if um.move.win_loss >= SERIOUS_WIN and um.move.ply + 1 in answers
+    ]
+    winning = sustained_advantage(moves) is not None
+    timed = base_seconds is not None and any(um.move.clock_seconds is not None for um in moves)
+    return SideCounts(
+        opening_errors=sum(
+            um.move.phase == "opening" and um.move.win_loss >= MISTAKE_WIN for um in moves
+        ),
+        blunders=len(serious),
+        chances=len(chances),
+        taken=sum(loss < ACCEPTABLE_WIN for loss in chances),
+        winning=winning,
+        converted=winning and won,
+        clock_errors=sum(_blames_clock(um, base_seconds) for um in serious) + lost_on_time
+        if timed and base_seconds
+        else None,
+    )
+
+
+def _blames_clock(um: UserMove, base_seconds: int | None) -> bool:
+    """A move played in time trouble, or in a moment with plenty of time left."""
+    if not base_seconds or um.move.clock_seconds is None:
+        return False
+    left = um.move.clock_seconds / base_seconds
+    if left < TIME_TROUBLE_FRACTION:
+        return True
+    spent = um.seconds_spent
+    return (
+        spent is not None
+        and spent <= quick_seconds(base_seconds)
+        and left >= HASTY_MIN_CLOCK_FRACTION
+    )
+
+
+def quick_seconds(base_seconds: int) -> float:
+    """Longest thinking time that counts as playing without thinking."""
+    return max(2.0, base_seconds / 100)
+
+
+def sustained_advantage(moves: tuple[UserMove, ...]) -> UserMove | None:
+    """First of two consecutive own moves leaving a decisive advantage."""
+    for current, following in zip(moves, moves[1:], strict=False):
+        if current.win_after >= DECISIVE_WIN and following.win_after >= DECISIVE_WIN:
+            return current
+    return None
 
 
 def moves_of(
