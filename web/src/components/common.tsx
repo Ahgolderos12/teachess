@@ -50,10 +50,12 @@ export function ResultBadge({ result }: { result: UserResult }) {
 export function JobProgress<R>({
   job: initial,
   onProgress,
+  onGame,
   onFinish,
   renderResult,
 }: {
   job: Job<R>;
+  onGame?: (gameId: number, job: Job<R>) => void; // it brought a single game
   onProgress?: () => void;
   onFinish?: (job: Job<R>) => void;
   renderResult?: (result: R) => ReactNode;
@@ -63,6 +65,11 @@ export function JobProgress<R>({
   useEffect(() => {
     if (current > 0) onProgress?.();
   }, [current, onProgress]);
+  const found = job?.game_id ?? null;
+  useEffect(() => {
+    if (job && found !== null) onGame?.(found, job);
+    // Once per game, not each time the job advances.
+  }, [found]);
   if (error) return <Alert kind="error">{error}</Alert>;
   if (!job) return null;
   if (job.status === "error") return <Alert kind="error">{job.error}</Alert>;

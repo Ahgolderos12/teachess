@@ -1,4 +1,5 @@
 import json
+import re
 from collections.abc import Callable, Iterator
 from concurrent.futures import Future
 from contextlib import AbstractContextManager, closing, nullcontext
@@ -12,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from teachess.api.app import ApiConfig, create_app
-from teachess.api.jobs import JobManager
+from teachess.api.jobs import JobManager, Progress
 from teachess.api.serializers import game_detail
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
@@ -138,6 +139,43 @@ def test_import_then_analyse_in_one_job(client: TestClient) -> None:
     assert game["moment"]["move"] == "3...Nf6" and game["moment"]["badge"] == "blunder"
     assert ok(client.get("/api/games", params={"user": "nobody"}))["games"] == []
     assert ok(client.get("/api/status"))["users"] == ["alice"]
+
+
+def test_an_import_says_which_game_to_open(client: TestClient) -> None:
+    job = import_and_analyse(client)
+    assert job["game_id"] == job["result"]["game_id"] == 1
+
+    mine = f'[White "Me"]\n[Black "Eve"]\n[Date "2020.01.05"]\n[Result "1-0"]\n\n{SCHOLAR_PGN}'
+    body = {"platform": "pgn", "user": "Me", "pgn": mine, "color": "white", "analyze": True}
+    added = ok(client.post("/api/imports", json=body), 202)
+    assert added["result"]["new"] == 1 and added["game_id"] == added["result"]["game_id"] == 2
+    again = ok(client.post("/api/imports", json=body), 202)  # the same file: the same game
+    assert again["result"]["new"] == 0 and again["result"]["game_id"] == 2
+
+    several = "\n\n".join(
+        re.sub(r'\[Date "[^"]*"\]', f'[Date "2020.01.0{day}"]', mine) for day in (1, 2)
+    )
+    many = ok(client.post("/api/imports", json={**body, "pgn": several}), 202)
+    assert many["result"]["new"] == 2
+    assert many["game_id"] is None and many["result"]["game_id"] is None
+
+
+def test_opening_the_game_being_imported_does_not_analyse_it_twice(
+    config: ApiConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[Any] = []
+    found = Progress.found
+
+    def open_it(progress: Progress, game_id: int) -> None:
+        found(progress, game_id)
+        game = ok(client.get(f"/api/games/{game_id}"))
+        live = ok(client.get(f"/api/games/{game_id}/live"))
+        seen.append((game["analyzed_depth"], game["refining"], live["working"]))
+
+    monkeypatch.setattr(Progress, "found", open_it)
+    for client in make_client(config):
+        job = import_and_analyse(client)
+        assert seen == [(None, True, True)] and job["result"]["analysis"]["analyzed"] == 1
 
 
 def test_import_validation_and_failures(config: ApiConfig, client: TestClient) -> None:
@@ -514,6 +552,7 @@ def test_sync_imports_and_analyses_new_games(config: ApiConfig) -> None:
         job = ok(client.post("/api/sync"), 202)
         assert job["kind"] == "sync" and job["status"] == "done"
         assert job["result"]["new"] == 1 and job["result"]["analyzed"] == 1
+        assert job["game_id"] == 1
         assert ok(client.get("/api/sync"))["job"]["id"] == job["id"]
         again = ok(client.post("/api/sync"), 202)
         assert again["result"]["new"] == 0 and again["result"]["analyzed"] == 0

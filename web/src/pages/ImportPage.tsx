@@ -1,11 +1,12 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { Alert, JobProgress } from "../components/common";
 import { PLATFORM_LABELS } from "../format";
 import { IN_BROWSER } from "../local/client";
+import { openNewGame } from "../opening";
 import { useStatus } from "../status";
 import { useSync } from "../sync";
 import type { Color, ImportResult, Job, Platform } from "../types";
@@ -16,6 +17,7 @@ const MAX_PGN_BYTES = 5_000_000;
 export function ImportPage() {
   const { status, reload: reloadStatus } = useStatus();
   const { refresh: refreshSync } = useSync();
+  const navigate = useNavigate();
   const { user: account } = useAuth().session;
   const [platform, setPlatform] = useState<Platform>("chesscom");
   const [user, setUser] = useState("");
@@ -166,9 +168,13 @@ export function ImportPage() {
       {job && (
         <JobProgress
           job={job}
-          onFinish={() => {
+          onGame={(gameId, running) => openNewGame(navigate, gameId, running)}
+          onFinish={(finished) => {
             reloadStatus();
             refreshSync();
+            // Not being analysed now: already stored, or the player did not ask for it.
+            const single = finished.result?.game_id;
+            if (single && finished.game_id === null) openNewGame(navigate, single, null);
           }}
           renderResult={(result) => <ImportSummary result={result} />}
         />

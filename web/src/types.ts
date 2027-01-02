@@ -363,6 +363,7 @@ export interface BookExit {
 export type JobStatus = "queued" | "running" | "done" | "error";
 
 export interface ImportResult {
+  game_id: number | null; // when it is a single game
   username: string;
   new: number;
   existing: number;
@@ -386,6 +387,7 @@ export interface Job<R = unknown> {
   message: string;
   result: R | null;
   error: string | null;
+  game_id: number | null; // the one game it brought, known before it is analysed
   created_at: number;
 }
 

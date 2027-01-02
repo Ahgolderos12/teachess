@@ -7,9 +7,11 @@ import {
   useRef,
   useState,
 } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { api } from "./api";
 import { nextSyncPollMs, syncProgressKey } from "./format";
+import { openNewGame } from "./opening";
 import { useStatus } from "./status";
 import type { SyncStatus } from "./types";
 
@@ -17,7 +19,7 @@ interface SyncContextValue {
   sync: SyncStatus | null;
   error: string | null;
   running: boolean;
-  syncNow: () => void;
+  syncNow: (open?: boolean) => void; // `open`: if it brings one new game, go to it
   refresh: () => void; // look now: an analysis just left games to refine
 }
 
@@ -58,14 +60,31 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     // `polls` changes after every answer, also after a failed one: that schedules the next poll.
   }, [polls, refresh]);
 
-  const syncNow = useCallback(() => {
+  const navigate = useNavigate();
+  const askedFrom = useRef<string | null>(null); // the page where the player asked for new games
+  const syncNow = useCallback((open = false) => {
+    const page = open ? window.location.pathname : null;
     api
       .syncNow()
-      .then(refresh)
+      .then(() => {
+        askedFrom.current = page; // not before: the job known until now is the previous one
+        refresh();
+      })
       .catch((err: unknown) => setError(messageOf(err)));
   }, [refresh]);
 
   useKeyChange(syncProgressKey(sync, LIST_EVERY), reloadStatus);
+
+  // The new game opens by itself, unless the player has gone elsewhere meanwhile.
+  const job = sync?.job;
+  useEffect(() => {
+    if (!job || askedFrom.current === null) return;
+    const stayed = askedFrom.current === window.location.pathname;
+    const ended = job.status === "done" || job.status === "error";
+    if (job.game_id === null && !ended) return;
+    askedFrom.current = null;
+    if (job.game_id !== null && stayed) openNewGame(navigate, job.game_id, job);
+  }, [job, navigate]);
 
   const running = sync?.job?.status === "running" || sync?.job?.status === "queued";
   return (

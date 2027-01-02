@@ -47,10 +47,17 @@ def import_games(
     fetched = _fetch(http_client, platform, username, max_games, pgn, color, own_names)
     with closing(repo.connect(db_path)) as conn:
         new = 0
+        last = None
         for index, game in enumerate(fetched.games, start=1):
-            new += repo.insert_game(conn, game)
+            stored_now = repo.insert_game(conn, game)
+            new += stored_now
             progress(index, len(fetched.games), "Guardando partidas…")
+            if stored_now or (platform == "pgn" and len(fetched.games) == 1):
+                last = game
+        single = last if new == 1 or len(fetched.games) == 1 else None
+        stored = repo.find_same_game(conn, single) if single else None
     return {
+        "game_id": stored.id if stored else None,  # when it is a single game: to open it
         "username": fetched.games[0].username if fetched.games else username,
         "new": new,
         "existing": len(fetched.games) - new,

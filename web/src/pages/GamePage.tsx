@@ -19,6 +19,7 @@ import { PlayerBar } from "../components/PlayerBar";
 import { scrollWithin, uciSquares } from "../format";
 import { useAsync } from "../hooks";
 import { firstView, type JudgedMove, showMove, type View, withBestArrow } from "../marks";
+import type { Arrival } from "../opening";
 import { setPref, usePref } from "../prefs";
 import { useStatus } from "../status";
 import { useSync, useSyncProgress } from "../sync";
@@ -59,11 +60,13 @@ export function Game({ id: gameId }: { id: number }) {
   }, [refining, refresh]);
 
   const { reload: reloadStatus } = useStatus();
-  const { state } = useLocation() as { state: { job?: Job<AnalysisResult> | null } | null };
+  const { state } = useLocation() as { state: Arrival | null };
+  const navigate = useNavigate();
   const [job, setJob] = useState(state?.job ?? null); // of a game just pasted
   // Whoever opens a game without analysis sees it being made, and to the end.
   const [replay, setReplay] = useState<"no" | "playing" | "seen">("no");
   if (replay === "no" && game.data?.analyzed_depth === null && (game.data.refining || job)) setReplay("playing");
+  if (replay === "no" && game.data && state?.play) setReplay("playing");
 
   if (game.error) {
     return (
@@ -83,7 +86,11 @@ export function Game({ id: gameId }: { id: number }) {
           reloadStatus();
           refresh();
         }}
-        onEnd={() => setReplay("seen")}
+        onEnd={() => {
+          setReplay("seen");
+          // Once: not again when reloading the page or coming back to it.
+          if (state?.play) navigate(".", { replace: true, state: null });
+        }}
       />
     );
   }

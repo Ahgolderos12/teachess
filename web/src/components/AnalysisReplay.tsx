@@ -39,7 +39,9 @@ export function AnalysisReplay({
   const [ply, setPly] = useState(0);
   const callbacks = useRef({ onAnalyzed, onEnd });
   callbacks.current = { onAnalyzed, onEnd };
+  const over = useRef(false);
   const { error: lost } = useJob(started, (finished) => {
+    over.current = true;
     if (finished.status === "error") callbacks.current.onEnd();
   });
   useEffect(() => {
@@ -56,7 +58,7 @@ export function AnalysisReplay({
         const live = await api.liveAnalysis(game.id, known);
         if (stopped) return;
         if (live.analyzed) return callbacks.current.onAnalyzed();
-        if (!live.working && !started) return callbacks.current.onEnd();
+        if (!live.working && (!started || over.current)) return callbacks.current.onEnd();
         if (live.start_eval) setStart(live.start_eval);
         if (live.moves.length) {
           known = live.moves[live.moves.length - 1]!.ply;
