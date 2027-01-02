@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { PasteButton } from "../components/PasteGame";
@@ -5,7 +6,6 @@ import { ActivityMap } from "../components/ActivityMap";
 import { BadgedBoard } from "../components/BadgedBoard";
 import { Alert, Loading } from "../components/common";
 import { DayTally } from "../components/DayTally";
-import { FigureList, playFigures } from "../components/Figures";
 import { RatingChange } from "../components/GameCard";
 import { GameFacts } from "../components/GameFacts";
 import { GoalCard } from "../components/GoalCard";
@@ -13,6 +13,7 @@ import { MiniBoard } from "../components/MiniBoard";
 import { openingPath } from "../components/OpeningChip";
 import { ProfileBand } from "../components/ProfileBand";
 import { RecordBar } from "../components/RecordBar";
+import { SkillsCard } from "../components/SkillsCard";
 import { TeacherIcon } from "../components/TeacherIcon";
 import { WeekCard } from "../components/WeekCard";
 import { Welcome } from "../components/Welcome";
@@ -22,10 +23,11 @@ import { examplePath, findingCost, findingExamples, findingText } from "../progr
 import { useSection } from "../sections";
 import { useStatus } from "../status";
 import { useSync, useSyncFinished, useSyncProgress } from "../sync";
-import type { Diagnosis, GameRow, PlayerStats, Today } from "../types";
+import type { Diagnosis, GameRow, PlayerStats, TimeClass, Today } from "../types";
 
 const LATEST = 6;
 const OPENINGS_EACH = 2;
+const RATINGS = 3;
 const RESULTS = { win: "Victoria", loss: "Derrota", draw: "Tablas", unknown: "Sin acabar" };
 
 export function HomePage() {
@@ -53,9 +55,13 @@ function Home({ user }: { user: string }) {
   const latest = latestGames(own, LATEST);
   const errors = new Set([games, today, stats, diagnosis].map((section) => section.error).filter(Boolean));
   const s = stats.data;
+  const [timeClass, setTimeClass] = useState<TimeClass | null>(null);
+  const ratings = s?.summary.ratings.slice(0, RATINGS) ?? [];
+  const rating = ratings.find((r) => r.time_class === timeClass) ?? ratings[0];
+  const skills = s?.skills.find((row) => row.time_class === rating?.time_class);
   return (
     <div className="home">
-      <ProfileBand user={user} stats={s} games={own} />
+      <ProfileBand user={user} stats={s} games={own} ratings={ratings} shown={rating} onChoose={setTimeClass} />
       {[...errors].map((error) => (
         <Alert key={error} kind="error">
           {error}
@@ -73,11 +79,11 @@ function Home({ user }: { user: string }) {
       </div>
       {s ? (
         <>
+          {skills && <SkillsCard key={skills.time_class} skills={skills} />}
           <div className="home-aims">
             <WeekCard stats={s} />
             <GoalCard user={user} stats={s} games={own} />
           </div>
-          <Figures stats={s} />
           <div className="home-more">
             <ActivityMap stats={s} />
             {s.openings.length > 0 && <Openings stats={s} />}
@@ -179,25 +185,6 @@ function LatestGames({ games }: { games: GameRow[] }) {
         ))}
       </ul>
     </section>
-  );
-}
-
-function Figures({ stats }: { stats: PlayerStats }) {
-  const { record, streaks } = stats.summary;
-  const { current, longest_win } = streaks;
-  const outcome = current && { win: ["victoria", "victorias"], draw: ["tablas", "tablas"], loss: ["derrota", "derrotas"] }[current.outcome];
-  return (
-    <FigureList
-      figures={[
-        { label: "Partidas ganadas", value: record.games ? `${winPct(record)} %` : "—", note: <RecordBar record={record} /> },
-        ...playFigures(stats),
-        {
-          label: "Mejor racha de victorias",
-          value: String(longest_win),
-          note: current && outcome ? `ahora llevas ${current.games} ${outcome[current.games === 1 ? 0 : 1]}` : "",
-        },
-      ]}
-    />
   );
 }
 

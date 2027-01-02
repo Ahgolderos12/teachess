@@ -586,10 +586,12 @@ export interface PlayerStats {
     time_control: string | null;
     time_class: TimeClass;
     accuracy: number | null;
+    game_rating: number | null; // rating the player's moves were worth
     acpl: number | null;
     blunders: number | null;
     mistakes: number | null;
   }[];
+  skills: SkillRatings[];
   periods: Periods;
   sessions: Sessions;
   worst_games: {
@@ -603,6 +605,24 @@ export interface PlayerStats {
     accuracy: number | null;
     acpl: number | null;
   }[];
+}
+
+export type SkillKey = "openings" | "blunders" | "tactics" | "conversion" | "clock";
+
+/** An area of the game as a rating, against the rivals of the same games. */
+export interface Skill {
+  key: SkillKey;
+  rating: number | null; // null without enough data
+  you: number | null; // errors per game, or percentage of the chances taken
+  rivals: number | null;
+  cases: number | null; // the player's chances, for the percentages
+}
+
+export interface SkillRatings {
+  time_class: TimeClass;
+  games: number;
+  rating: number; // the player's own
+  areas: Skill[];
 }
 
 /** The rating the player wants to reach. */

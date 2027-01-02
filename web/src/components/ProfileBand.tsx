@@ -1,29 +1,32 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { type ReactNode, useState } from "react";
 
 import { formatDay, formatNumber, PLATFORM_LABELS, TIME_CLASS_LABELS } from "../format";
-import { monthChange, ratingCurve, type RatingPoint } from "../profile";
+import { estimateCurve, monthChange, ratingCurve, type RatingPoint, recentForm } from "../profile";
 import type { GameRow, PlayerStats, TimeClass } from "../types";
+import { FormStrip } from "./FormStrip";
+import { RatingGauge } from "./RatingGauge";
 
-const FORM_GAMES = 10;
-const RATINGS = 3;
-const OUTCOMES = { win: ["V", "Victoria"], draw: ["T", "Tablas"], loss: ["D", "Derrota"] } as const;
+type Rating = PlayerStats["summary"]["ratings"][number];
 
 const className = (timeClass: TimeClass) => TIME_CLASS_LABELS[timeClass] ?? timeClass;
 
-/** Who the player is: name, latest results and the rating of each time class with its curve. */
-export function ProfileBand({ user, stats, games }: { user: string; stats: PlayerStats | null; games: GameRow[] }) {
-  const [chosen, setChosen] = useState<TimeClass | null>(null);
+interface Props {
+  user: string;
+  stats: PlayerStats | null;
+  games: GameRow[];
+  ratings: Rating[]; // those to choose from
+  shown: Rating | undefined;
+  onChoose: (timeClass: TimeClass) => void;
+}
+
+/** Who the player is and how they are doing in one time class: everything from its latest games. */
+export function ProfileBand({ user, stats, games, ratings, shown, onChoose }: Props) {
   const platforms = [...new Set(games.map((g) => g.platform))].filter((p) => p !== "pgn");
   const facts = [
     ...platforms.map((p) => PLATFORM_LABELS[p]),
     stats && `${formatNumber(stats.games_total)} ${stats.games_total === 1 ? "partida" : "partidas"}`,
     stats?.options.first_date && `desde el ${formatDay(stats.options.first_date)} de ${stats.options.first_date.slice(0, 4)}`,
   ].filter(Boolean);
-  const form = stats?.timeline.slice(-FORM_GAMES) ?? [];
-  const ratings = stats?.summary.ratings.slice(0, RATINGS) ?? [];
-  const shown = ratings.find((r) => r.time_class === chosen) ?? ratings[0];
-  const curve = stats && shown ? ratingCurve(stats.timeline, shown.time_class) : [];
 
   return (
     <section className="profile">
@@ -35,56 +38,87 @@ export function ProfileBand({ user, stats, games }: { user: string; stats: Playe
           <h1>{user}</h1>
           <p>{facts.join(" · ")}</p>
         </div>
-        {form.length > 0 && (
-          <div className="profile-form">
-            <p>Últimas {form.length > 1 ? form.length : ""} partidas</p>
-            <ol>
-              {form.map((g) => {
-                const [letter, name] = OUTCOMES[g.outcome];
-                return (
-                  <li key={g.game_id}>
-                    <Link
-                      to={`/games/${g.game_id}`}
-                      className={`form-chip form-chip-${g.outcome}`}
-                      title={`${name} ${g.outcome === "draw" ? "con" : "contra"} ${g.opponent}`}
-                      aria-label={`${name} ${g.outcome === "draw" ? "con" : "contra"} ${g.opponent}`}
-                    >
-                      {letter}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        )}
-      </div>
-      {shown && (
-        <div className="profile-rating">
+        {ratings.length > 0 && (
           <div className="profile-classes" role="group" aria-label="ELO de cada ritmo">
             {ratings.map((r) => (
-              <button
-                key={r.time_class}
-                type="button"
-                aria-pressed={r === shown}
-                onClick={() => setChosen(r.time_class)}
-              >
-                <span>{className(r.time_class)}</span>
-                <strong>{r.latest}</strong>
-                <span className="profile-class-note">
-                  <MonthChange change={monthChange(ratingCurve(stats!.timeline, r.time_class), new Date())} />
-                  <span>máximo {r.peak}</span>
-                </span>
+              <button key={r.time_class} type="button" aria-pressed={r === shown} onClick={() => onChoose(r.time_class)}>
+                <span>{className(r.time_class)}</span> <strong>{r.latest}</strong>
               </button>
             ))}
           </div>
+        )}
+      </div>
+      {stats && shown && <Performance key={shown.time_class} stats={stats} rating={shown} />}
+    </section>
+  );
+}
+
+function Performance({ stats, rating }: { stats: PlayerStats; rating: Rating }) {
+  const [line, setLine] = useState<"estimate" | "rating">("estimate");
+  const form = recentForm(stats.timeline, rating.time_class);
+  const curves = {
+    estimate: estimateCurve(stats.timeline, rating.time_class),
+    rating: ratingCurve(stats.timeline, rating.time_class),
+  };
+  const both = curves.estimate.length > 1 && curves.rating.length > 1;
+  const shown = both ? line : curves.rating.length > 1 ? "rating" : "estimate";
+  const curve = curves[shown];
+  const name = className(rating.time_class).toLowerCase();
+  return (
+    <>
+      <div className="performance">
+        <RatingGauge estimate={form.estimate} rating={rating.latest} />
+        <dl className="performance-figures">
+          <Figure label="Partidas ganadas" value={`${Math.round((100 * form.wins) / form.games.length)} %`}>
+            <span className="result-bar" aria-hidden="true">
+              {(["win", "draw", "loss"] as const).map((outcome) => {
+                const count = { win: form.wins, draw: form.draws, loss: form.losses }[outcome];
+                return count > 0 && <span key={outcome} className={`form-chip-${outcome}`} style={{ flexGrow: count }} />;
+              })}
+            </span>
+          </Figure>
+          <Figure label="Precisión" value={formatNumber(form.accuracy)} />
+          <Figure label={`Tu ELO en ${name}`} value={String(rating.latest)}>
+            <MonthChange change={monthChange(curves.rating, new Date())} />
+            <span>máximo {rating.peak}</span>
+          </Figure>
+        </dl>
+        <div className="performance-curve">
+          {both && (
+            <div className="curve-choice" role="group" aria-label="Qué enseña la gráfica">
+              <button type="button" aria-pressed={shown === "estimate"} onClick={() => setLine("estimate")}>
+                ELO estimado
+              </button>
+              <button type="button" aria-pressed={shown === "rating"} onClick={() => setLine("rating")}>
+                Tu ELO
+              </button>
+            </div>
+          )}
           {curve.length > 1 ? (
-            <RatingChart key={shown.time_class} curve={curve} name={className(shown.time_class)} />
+            <RatingChart key={shown} curve={curve} name={`${shown === "estimate" ? "ELO estimado" : "ELO"} en ${name}`} />
           ) : (
             <p className="profile-no-curve">Cuando juegues más días verás aquí cómo cambia tu ELO.</p>
           )}
         </div>
-      )}
-    </section>
+      </div>
+      <FormStrip form={form} />
+      <p className="performance-note">
+        El ELO estimado es lo que valieron tus jugadas en esas partidas, según Stockfish. La marca blanca es tu ELO de
+        verdad.
+      </p>
+    </>
+  );
+}
+
+function Figure({ label, value, children }: { label: string; value: string; children?: ReactNode }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        <strong>{value}</strong>
+        {children}
+      </dd>
+    </div>
   );
 }
 
@@ -120,7 +154,7 @@ function RatingChart({ curve, name }: { curve: RatingPoint[]; name: string }) {
       <div
         className="rating-plot"
         role="img"
-        aria-label={`ELO en ${name.toLowerCase()}: ${first.rating} el ${fullDay(first.day)} y ${last.rating} el ${fullDay(last.day)}. Mínimo ${low}, máximo ${high}.`}
+        aria-label={`${name}: ${first.rating} el ${fullDay(first.day)} y ${last.rating} el ${fullDay(last.day)}. Mínimo ${low}, máximo ${high}.`}
         onPointerMove={(event) => {
           const box = event.currentTarget.getBoundingClientRect();
           const at = (event.clientX - box.left) / box.width;

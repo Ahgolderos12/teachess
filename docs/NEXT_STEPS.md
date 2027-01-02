@@ -13,8 +13,13 @@
 
 ## Tablero de análisis y editor (2027-01-02)
 
-- [x] Sección «Tablero»: analizar desde cualquier posición y montar una a mano. Decisiones en `CLAUDE.md`. Versión web 37.
+- [x] Sección «Tablero»: analizar desde cualquier posición y montar una a mano. Decisiones en `CLAUDE.md`. Versión web 38.
 - [ ] Que el usuario lo pruebe en su PC y en su móvil.
+
+## Inicio: cómo estás jugando y ELO por áreas (2027-01-02)
+
+- [x] ELO estimado, últimas 30 partidas y ELO por áreas en Inicio. Decisiones en `CLAUDE.md`. Probado con una copia de las partidas del usuario. Versión web 37.
+- [ ] Que el usuario diga si las notas de cada área le cuadran (constantes en `patterns/skills.py`).
 
 ## Análisis animado (2027-01-02)
 
