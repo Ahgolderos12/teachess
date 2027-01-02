@@ -200,14 +200,14 @@ function Highlights({ openings }: { openings: PlayerOpening[] }) {
   const best = bestOpening(openings);
   if (!work && !best) return null;
   return (
-    <div className={work && best ? "games-form" : "games-form games-form-single"}>
+    <div className={work && best ? "opening-highlights" : "opening-highlights opening-highlights-single"}>
       {work && (
-        <Link to={`${gamesPath(work)}&show=losses`} className="featured-game">
+        <Link to={`${gamesPath(work)}&show=losses`} className="opening-highlight">
           <MiniBoard fen={work.line.at(-1)?.fen ?? START} lastMove={work.line.at(-1)?.uci} orientation={work.color} />
-          <span className="featured-game-text">
+          <span className="opening-highlight-text">
             <span className="story-label">Para trabajar</span>
             <strong>{openingName(work.opening)}</strong>
-            <span className="featured-game-why">
+            <span className="opening-highlight-why">
               {SIDES[work.color]} has perdido {work.losses} de {work.games}.{" "}
               {work.decided_early > 0 &&
                 `${work.decided_early === 1 ? "Una se torció" : `${work.decided_early} se torcieron`} por un error tuyo antes de la jugada 16.`}
@@ -217,12 +217,12 @@ function Highlights({ openings }: { openings: PlayerOpening[] }) {
         </Link>
       )}
       {best && (
-        <Link to={gamesPath(best)} className="featured-game featured-opening-best">
+        <Link to={gamesPath(best)} className="opening-highlight opening-highlight-best">
           <MiniBoard fen={best.line.at(-1)?.fen ?? START} lastMove={best.line.at(-1)?.uci} orientation={best.color} />
-          <span className="featured-game-text">
+          <span className="opening-highlight-text">
             <span className="story-label">La que mejor te va</span>
             <strong>{openingName(best.opening)}</strong>
-            <span className="featured-game-why">
+            <span className="opening-highlight-why">
               {SIDES[best.color]} ganas el {winPct(best)}&nbsp;% de {gamesText(best.games)}.
             </span>
             <span className="story-go">Ver esas partidas</span>

@@ -11,6 +11,10 @@
 - **Chess.com probado con datos reales** (2026-10-28, Mac personal, usuario `ahgolderos`): 10 partidas importadas, reimportar no duplica, color/rival/resultado coinciden con la API, análisis a profundidad 14 en ~1 min. Falta comparar los errores graves con el análisis de Chess.com.
 - **Lichess sigue sin probar con datos reales.** Desde el equipo de trabajo no había conexión con las APIs (error SSL de la red corporativa).
 
+## Aperturas: tablero gigante (2027-01-02)
+
+- [x] Al quitar de Partidas la partida para repasar se borraron estilos que también usaba Aperturas, y su tablero llenaba la pantalla. Ahora Aperturas tiene los suyos (`.opening-highlight`) y un test los vigila. Versión web 44.
+
 ## Correcciones sobre la maqueta (2027-01-02)
 
 - [x] Las 29 del usuario (decisiones en `CLAUDE.md`). Versión web 43.
