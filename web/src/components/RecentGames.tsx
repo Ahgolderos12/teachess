@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-import { formatDate } from "../format";
+import { formatWhen } from "../format";
 import type { GameLink } from "../types";
 
 const OUTCOMES = { win: "Victoria", draw: "Tablas", loss: "Derrota" };
@@ -14,7 +14,7 @@ export function RecentGames({ games }: { games: GameLink[] }) {
         Últimas
       </li>
       {[...games].reverse().map((g) => {
-        const title = `${OUTCOMES[g.outcome]} contra ${g.opponent}, ${formatDate(g.played_at)}`;
+        const title = `${OUTCOMES[g.outcome]} contra ${g.opponent}, ${g.played_at ? formatWhen(g.played_at, new Date()).toLowerCase() : "sin fecha"}`;
         return (
           <li key={g.game_id}>
             <Link to={`/games/${g.game_id}`} className={`last-${g.outcome}`} title={title} aria-label={title}>

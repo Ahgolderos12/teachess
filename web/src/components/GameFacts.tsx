@@ -1,4 +1,4 @@
-import { formatDate, formatShortDate, formatTimeControl, openingName, timeClassOf } from "../format";
+import { formatFullDate, formatTimeControl, formatWhen, openingName, timeClassOf } from "../format";
 import type { GameDetail, GameRow, TimeClass } from "../types";
 
 const SPEEDS: Record<TimeClass, string> = { bullet: "Bala", blitz: "Blitz", rapid: "Rápida", daily: "Diaria" };
@@ -83,9 +83,9 @@ function Speed({ game }: { game: Facts }) {
 function PlayedOn({ game }: { game: Facts }) {
   if (!game.played_at) return null;
   return (
-    <span className="fact-plain" title={`Fecha: ${formatDate(game.played_at)}`}>
+    <span className="fact-plain" title={formatFullDate(game.played_at)}>
       <Icon name="date" />
-      {formatShortDate(game.played_at, new Date())}
+      {formatWhen(game.played_at, new Date())}
     </span>
   );
 }

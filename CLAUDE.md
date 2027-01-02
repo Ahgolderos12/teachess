@@ -337,6 +337,9 @@ Decisiones de Progreso más sencillo (2027-01-02, el usuario: «son tantas que n
 - Quitado, también de la API: las seis cifras de arriba, las últimas sesiones, tiempo por jugada (engaña: se piensa más en las posiciones difíciles y por eso se falla más), cuándo se decide, aperturas, mes a mes, día de la semana, control de tiempo, ACPL y las listas de partidas.
 - El diagnóstico va dentro de las estadísticas (`diagnosis`) y respeta sus filtros; el de Inicio y el Teacher sigue siendo el de todas las partidas recientes.
 
+Fechas de las partidas (2027-01-02, pedido por el usuario): relativas como en Notion, con la hora en la zona del jugador («Hoy, 14:20», «Ayer, 21:05», «24 dic, 14:20»; el año solo si no es obvio) y la fecha completa al pasar el ratón (`formatWhen` y `formatFullDate` en `web/src/format.ts`). La hora ya estaba guardada: la de fin en Chess.com y la de inicio en Lichess. Un PGN sin hora enseña solo el día.
+
+
 ## Fuentes de datos
 
 - **Chess.com** (API pública, sin autenticación): `https://api.chess.com/pub/player/{usuario}/games/archives` y `.../games/{YYYY}/{MM}`. Enviar un `User-Agent` identificable y respetar los límites de uso.

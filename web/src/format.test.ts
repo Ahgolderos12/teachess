@@ -17,6 +17,8 @@ import {
   uciSquares,
   pieceAt,
   formatShortDate,
+  formatFullDate,
+  formatWhen,
   timeClassOf,
 } from "./format";
 import type { Job, SyncResult, SyncStatus } from "./types";
@@ -207,4 +209,35 @@ it("writes short dates, with the year only when it is not obvious", () => {
   expect(formatShortDate("2027-01-03", now)).toBe("3 ene");
   expect(formatShortDate("2026-12-24", now)).toBe("24 dic");
   expect(formatShortDate("2026-01-24", now)).toBe("24 ene 2026");
+});
+
+describe("when a game was played", () => {
+  const now = new Date("2027-01-02T18:00:00"); // local time, like what the player reads
+
+  it("says today and yesterday with the time", () => {
+    expect(formatWhen("2027-01-02T14:20:00", now)).toBe("Hoy, 14:20");
+    expect(formatWhen("2027-01-01T21:05:00", now)).toBe("Ayer, 21:05");
+  });
+
+  it("gives the date and the time of older games, with the year when needed", () => {
+    expect(formatWhen("2026-12-24T09:07:00", now)).toBe("24 dic, 09:07");
+    expect(formatWhen("2025-03-05T23:59:00", now)).toBe("5 mar 2025, 23:59");
+  });
+
+  it("gives no time to a game known only by its day", () => {
+    expect(formatWhen("2027-01-02", now)).toBe("Hoy");
+    expect(formatWhen("2027-01-01", now)).toBe("Ayer");
+    expect(formatWhen("2026-12-24", now)).toBe("24 dic");
+  });
+
+  it("reads the stored UTC time in the player's zone", () => {
+    const local = new Date("2026-12-24T13:30:31+00:00");
+    const clock = local.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    expect(formatWhen("2026-12-24T13:30:31+00:00", now)).toBe(`24 dic, ${clock}`);
+  });
+
+  it("writes the whole date for the tooltip", () => {
+    expect(formatFullDate("2026-12-24T09:07:00")).toBe("jueves, 24 de diciembre de 2026, 09:07");
+    expect(formatFullDate("2026-12-24")).toBe("jueves, 24 de diciembre de 2026");
+  });
 });
