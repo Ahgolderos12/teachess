@@ -285,6 +285,7 @@ function GameView({
           {job ? (
             <JobProgress
               job={job}
+              onProgress={reload} // it may be analysing other games after this one
               onFinish={(finished) => {
                 if (finished.status === "done") {
                   reload();

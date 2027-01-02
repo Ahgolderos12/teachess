@@ -125,6 +125,7 @@ describe("sync polling", () => {
     message: "",
     result: null,
     error: null,
+    game_id: null,
     created_at: 1000,
   });
   const sync = (over: Partial<SyncStatus>): SyncStatus => ({

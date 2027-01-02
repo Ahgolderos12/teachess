@@ -386,6 +386,7 @@ export interface Job<R = unknown> {
   message: string;
   result: R | null;
   error: string | null;
+  game_id: number | null; // the one game it brought, known before it is analysed
   created_at: number;
 }
 

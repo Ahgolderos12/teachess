@@ -140,6 +140,22 @@ def test_import_then_analyse_in_one_job(client: TestClient) -> None:
     assert ok(client.get("/api/status"))["users"] == ["alice"]
 
 
+def test_an_import_says_which_game_to_open(client: TestClient) -> None:
+    def pgn(rival: str) -> str:
+        return f'[White "Alice"]\n[Black "{rival}"]\n[Result "1-0"]\n\n{SCHOLAR_PGN}\n\n'
+
+    def imported(text: str) -> Any:
+        body = {"platform": "pgn", "pgn": text, "analyze": True}
+        return ok(client.post("/api/imports", json=body), 202)["game_id"]
+
+    first = imported(pgn("Bob"))
+    assert ok(client.get(f"/api/games/{first}"))["opponent"] == "Bob"
+    assert imported(pgn("Bob")) == first  # already here: it opens all the same
+    added = imported(pgn("Bob") + pgn("Carol"))  # only one of the two is new
+    assert ok(client.get(f"/api/games/{added}"))["opponent"] == "Carol"
+    assert imported(pgn("Dan") + pgn("Eve")) is None
+
+
 def test_import_validation_and_failures(config: ApiConfig, client: TestClient) -> None:
     assert client.post("/api/imports", json={"platform": "chesscom"}).status_code == 400
     assert client.post("/api/imports", json={"platform": "pgn", "user": "x"}).status_code == 400

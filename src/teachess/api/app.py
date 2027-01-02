@@ -365,6 +365,7 @@ def create_app(config: ApiConfig) -> FastAPI:
                 report["new"] += imported["new"]
                 if imported["new"]:
                     sync.announce()
+                    progress.brought(imported["game_id"])
                 if config.history_games and imported["new"] >= config.sync_max_games:
                     config.once(("reopen", platform, user), partial(history.reopen, platform, user))
                 # The older ones wait for their turn in the background.
@@ -769,8 +770,10 @@ def create_app(config: ApiConfig) -> FastAPI:
                 progress,
                 names,
             )
+            progress.brought(result["game_id"])
             if request.analyze:
                 pending = _pending_games(result["username"])
+                pending.sort(key=lambda i: i != result["game_id"])  # the one being watched first
                 if pending:
                     try:
                         result["analysis"] = quick_analysis(pending, progress)

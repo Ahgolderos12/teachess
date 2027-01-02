@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -14,6 +14,7 @@ const PLATFORMS: Platform[] = ["chesscom", "lichess", "pgn"];
 const MAX_PGN_BYTES = 5_000_000;
 
 export function ImportPage() {
+  const navigate = useNavigate();
   const { status, reload: reloadStatus } = useStatus();
   const { refresh: refreshSync } = useSync();
   const { user: account } = useAuth().session;
@@ -166,6 +167,11 @@ export function ImportPage() {
       {job && (
         <JobProgress
           job={job}
+          onGame={(gameId, importing) => {
+            reloadStatus();
+            refreshSync();
+            navigate(`/games/${gameId}`, { state: { job: analyze ? importing : null } });
+          }}
           onFinish={() => {
             reloadStatus();
             refreshSync();

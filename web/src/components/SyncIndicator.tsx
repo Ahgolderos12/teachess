@@ -1,3 +1,6 @@
+import { useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+
 import { useSync } from "../sync";
 
 /** "2 h", "15 min", "unos segundos". */
@@ -14,6 +17,20 @@ const REFINING_TITLE = "Puedes seguir usando Teachess: lo que tú pidas va prime
 /** Menu footer: last automatic sync with Chess.com/Lichess and a button to sync now. */
 export function SyncIndicator() {
   const { sync: status, error, running, syncNow } = useSync();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // Who asks for their new game wants to see it, unless they have gone elsewhere meanwhile.
+  const asked = useRef<{ from: string; before: string | undefined } | null>(null);
+  const latest = status?.job;
+  useEffect(() => {
+    if (!asked.current) return;
+    if (pathname !== asked.current.from) asked.current = null;
+    else if (!latest || latest.id === asked.current.before) return;
+    else if (latest.game_id !== null) {
+      asked.current = null;
+      navigate(`/games/${latest.game_id}`, { state: { job: latest } });
+    } else if (latest.status === "done" || latest.status === "error") asked.current = null;
+  }, [latest, pathname, navigate]);
   if (!status) return null;
   const refining =
     status.history !== null
@@ -62,7 +79,10 @@ export function SyncIndicator() {
       <button
         type="button"
         className="icon-button"
-        onClick={syncNow}
+        onClick={() => {
+          asked.current = { from: pathname, before: latest?.id };
+          syncNow();
+        }}
         disabled={running}
         aria-label="Sincronizar ahora"
         title="Sincronizar ahora"

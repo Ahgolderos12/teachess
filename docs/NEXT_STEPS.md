@@ -15,6 +15,7 @@
 
 - [x] Abrir una partida sin analizar la juega en el tablero mientras Stockfish la analiza (decisiones en `CLAUDE.md`). Probado con Stockfish real en el servidor local y en la versión web, en ordenador y móvil, con partidas simuladas.
 - [ ] Falta la opinión del usuario: ritmo y paradas (`web/src/replay.ts`).
+- [x] Importar una partida (página «Importar» o botón ↻) lleva a ella mientras se analiza. Versión web 33.
 
 ## ELO ganado o perdido en el análisis (2027-01-02)
 

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 import { CLASS_PLURALS, ERROR_CLASSES, RESULT_LABELS } from "../format";
 import { useJob } from "../hooks";
@@ -50,11 +50,13 @@ export function ResultBadge({ result }: { result: UserResult }) {
 export function JobProgress<R>({
   job: initial,
   onProgress,
+  onGame,
   onFinish,
   renderResult,
 }: {
   job: Job<R>;
   onProgress?: () => void;
+  onGame?: (gameId: number, job: Job<R>) => void; // it brought one game: it can be opened
   onFinish?: (job: Job<R>) => void;
   renderResult?: (result: R) => ReactNode;
 }) {
@@ -63,6 +65,14 @@ export function JobProgress<R>({
   useEffect(() => {
     if (current > 0) onProgress?.();
   }, [current, onProgress]);
+  const gameId = job?.game_id ?? null;
+  const arrived = useRef(() => {});
+  arrived.current = () => {
+    if (gameId !== null && job) onGame?.(gameId, job);
+  };
+  useEffect(() => {
+    arrived.current();
+  }, [gameId]);
   if (error) return <Alert kind="error">{error}</Alert>;
   if (!job) return null;
   if (job.status === "error") return <Alert kind="error">{job.error}</Alert>;
