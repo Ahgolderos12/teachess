@@ -172,11 +172,6 @@ export function movingAverage(values: (number | null)[], size: number): (number 
   });
 }
 
-/** An explanation cut to one short line: the closing detail in brackets is left out. */
-export function shortExplanation(text: string): string {
-  return text.replace(/ \([^()]*\)(?=\.$)/, "");
-}
-
 /** Marker in the move list: "Con 6... h6 te sales del libro". */
 export function bookExitLabel(book: BookExit, move: { label: string; san: string }): string {
   const who = book.exit_by_user ? "te sales" : "tu rival se sale";

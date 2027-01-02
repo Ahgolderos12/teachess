@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { shortExplanation } from "./format";
 import {
   formHeadline,
   gameToReview,
@@ -58,15 +57,6 @@ describe("games list", () => {
     expect(parseSort("opponent", null)).toEqual(["opponent", "asc"]);
     expect(parseSort("accuracy", "asc")).toEqual(["accuracy", "asc"]);
     expect(parseSort("toString", "sideways")).toEqual(["date", "desc"]);
-  });
-});
-
-describe("shortExplanation", () => {
-  it("leaves out the closing detail only", () => {
-    expect(shortExplanation("Deja el alfil de e7 suelto: cae con Rxe7+ (al final, un peón).")).toBe(
-      "Deja el alfil de e7 suelto: cae con Rxe7+.",
-    );
-    expect(shortExplanation("Permite mate en una jugada.")).toBe("Permite mate en una jugada.");
   });
 });
 
