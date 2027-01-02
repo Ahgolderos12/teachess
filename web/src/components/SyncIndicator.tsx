@@ -62,7 +62,7 @@ export function SyncIndicator() {
       <button
         type="button"
         className="icon-button"
-        onClick={syncNow}
+        onClick={() => syncNow(true)}
         disabled={running}
         aria-label="Sincronizar ahora"
         title="Sincronizar ahora"

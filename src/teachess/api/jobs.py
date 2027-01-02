@@ -33,6 +33,7 @@ class Job:
     message: str = ""
     result: dict[str, Any] | None = None
     error: str | None = None
+    game_id: int | None = None  # the one game it brought, known before it is analysed
     created_at: float = field(default_factory=time.time)
 
     def snapshot(self) -> dict[str, Any]:
@@ -51,6 +52,10 @@ class Progress:
             self._job.current = current
             self._job.total = total
             self._job.message = message
+
+    def found(self, game_id: int) -> None:
+        with self._lock:
+            self._job.game_id = game_id
 
 
 JobFunction = Callable[[Progress], dict[str, Any]]

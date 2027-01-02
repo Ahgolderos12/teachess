@@ -11,6 +11,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { api } from "../api";
 import { phoneOf } from "../install";
+import { openNewGame } from "../opening";
 import { gaveUp, linkOf, looksLikeGame, readWaiting, saveWaiting, type Waiting } from "../paste";
 import { useStatus } from "../status";
 import { useSync } from "../sync";
@@ -66,7 +67,7 @@ export function PasteProvider({ children }: { children: ReactNode }) {
       close();
       reloadStatus();
       refreshSync();
-      navigate(`/games/${gameId}`, { state: { job } }); // played on the board as it is analysed
+      openNewGame(navigate, gameId, job);
     },
     [close, navigate, refreshSync, reloadStatus],
   );

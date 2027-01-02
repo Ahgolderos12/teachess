@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 
 import { isNews, readSeen, saveSeen } from "../lesson";
 import { otherColor } from "../moves";
+import { type Arrival } from "../opening";
 import { useSection } from "../sections";
 import { useStatus } from "../status";
 import { useSyncFinished } from "../sync";
@@ -25,6 +26,8 @@ export function LessonText({ lesson, color }: { lesson: GameLesson; color?: Colo
     </>
   );
 }
+
+const PLAY_IT: Arrival = { play: true }; // it has just arrived: on the board, move by move
 
 /** On any screen, when the player's last game has just arrived with its analysis. */
 export function LessonNotice() {
@@ -64,9 +67,16 @@ function Notice({ user }: { user: string }) {
         </button>
       </header>
       <LessonText lesson={lesson} color={game.user_color} />
-      <Link to={lessonPath(game.id, lesson)} className="button button-small">
-        {lesson.ply ? "Ver la jugada" : "Ver la partida"}
-      </Link>
+      <div className="lesson-links">
+        <Link to={`/games/${game.id}`} state={PLAY_IT} className="button button-small">
+          Ver la partida
+        </Link>
+        {lesson.ply && (
+          <Link to={lessonPath(game.id, lesson)} className="button button-small">
+            Ver la jugada
+          </Link>
+        )}
+      </div>
     </aside>
   );
 }

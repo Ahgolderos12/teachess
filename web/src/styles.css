@@ -7553,6 +7553,12 @@ button.story-moment:focus-visible {
   stroke-linecap: round;
 }
 
+.lesson-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .lesson-notice .lesson-habit {
   color: var(--muted);
   font-size: 0.92rem;

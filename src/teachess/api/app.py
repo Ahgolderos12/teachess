@@ -1,8 +1,8 @@
 """FastAPI application: JSON API under /api and the compiled web app at /."""
 
 import sqlite3
-from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from functools import partial
 from pathlib import Path
@@ -321,18 +321,28 @@ def create_app(config: ApiConfig) -> FastAPI:
                 config.analysis_workers,
             )
 
+    @contextmanager
+    def held(game_id: int | None) -> Iterator[None]:
+        """This job analyses the game: opening it meanwhile must not start another one."""
+        if game_id is None:
+            yield
+            return
+        in_hand.add(game_id)
+        try:
+            yield
+        except JobInterrupted:  # it will go on: still in hand
+            raise
+        except BaseException:
+            in_hand.discard(game_id)
+            raise
+        in_hand.discard(game_id)
+
     def analyse_soon(game_id: int) -> dict[str, Any]:
         """A game the player is waiting for: it goes before the one being refined."""
 
         def run(progress: Progress) -> dict[str, Any]:
-            try:
+            with held(game_id):
                 result = quick_analysis([game_id], progress)
-            except JobInterrupted:  # it will go on: still in hand
-                raise
-            except BaseException:
-                in_hand.discard(game_id)
-                raise
-            in_hand.discard(game_id)
             start_refining()
             return result
 
@@ -370,7 +380,10 @@ def create_app(config: ApiConfig) -> FastAPI:
                 # The older ones wait for their turn in the background.
                 pending = _pending_games(user, config.sync_max_games)
                 if pending:
-                    analysed = quick_analysis(pending, progress)
+                    with held(imported["game_id"]):
+                        if imported["game_id"]:
+                            progress.found(imported["game_id"])
+                        analysed = quick_analysis(pending, progress)
                     entry["analyzed"] = analysed["analyzed"]
                     report["analyzed"] += analysed["analyzed"]
             except JobError as exc:
@@ -769,11 +782,17 @@ def create_app(config: ApiConfig) -> FastAPI:
                 progress,
                 names,
             )
+            single = result["game_id"]
             if request.analyze:
                 pending = _pending_games(result["username"])
+                # The game the player will be watching goes first.
+                pending = sorted(pending, key=lambda i: i != single)
                 if pending:
                     try:
-                        result["analysis"] = quick_analysis(pending, progress)
+                        with held(single if single in pending else None):
+                            if single:
+                                progress.found(single)
+                            result["analysis"] = quick_analysis(pending, progress)
                         start_refining()
                     except JobError as exc:  # the import itself did succeed
                         result["analysis_error"] = str(exc)
