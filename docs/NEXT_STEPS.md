@@ -62,6 +62,7 @@
 - [x] Golpes de madera grave, elegidos por el usuario entre dos muestras. Versión web 36.
 - [x] Tras oírlos puestos, prefirió los secos. Versión web 43.
 - [ ] Sonido en el iPhone, también en silencio. Versión web 50; falta que el usuario lo pruebe.
+- [x] El sonido vuelve a estar encendido en todos los dispositivos. Versión web 53.
 - [ ] Que el usuario cargue los suyos y diga si le vale así.
 
 ## Pegar una partida recién jugada (2027-01-02)
