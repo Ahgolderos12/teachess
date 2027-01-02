@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activity, activityLevel, estimateCurve, latestGames, mainOpenings, monthChange, ratingCurve, recentForm } from "./profile";
+import { activity, activityLevel, estimateCurve, latestGames, mainOpenings, formChange, ratingCurve, recentForm } from "./profile";
 import type { GameRow, PlayerStats } from "./types";
 
 type Game = PlayerStats["timeline"][number];
@@ -9,35 +9,26 @@ const game = (played_at: string | null, rating: number | null = null, time_class
 const NOW = new Date(2027, 0, 1, 16); // a Friday
 
 describe("ratingCurve", () => {
-  it("keeps the last rating of each day, of one time class, placed in time", () => {
-    const curve = ratingCurve(
-      [game("2026-12-01T12:00", 800), game("2026-12-01T13:00", 810), game("2026-12-02", 500, "blitz"), game("2026-12-06", 790), game("2026-12-11", 820), game(null, 999)],
-      "rapid",
-    );
-    expect(curve).toEqual([
-      { day: "2026-12-01", rating: 810, at: 0 },
-      { day: "2026-12-06", rating: 790, at: 0.5 },
-      { day: "2026-12-11", rating: 820, at: 1 },
+  it("places the games one after another, whatever their dates, in one time class", () => {
+    const games = [game("2024-12-01", 800), game("2026-12-02", 500, "blitz"), game("2026-12-06", null), game(null, 820)];
+    expect(ratingCurve(games, "rapid").map(({ rating, at }) => [rating, at])).toEqual([
+      [800, 0],
+      [820, 1],
     ]);
+    expect(ratingCurve([], "rapid")).toEqual([]);
   });
 
-  it("goes back one year from the latest game, and may be empty", () => {
-    expect(ratingCurve([game("2024-01-01", 700), game("2026-06-01", 800)], "rapid").map((p) => p.day)).toEqual(["2026-06-01"]);
-    expect(ratingCurve([game("2026-06-01")], "rapid")).toEqual([]);
+  it("keeps the last 30 games", () => {
+    const games = Array.from({ length: 40 }, (_, i) => game("2026-12-01", 800 + i));
+    const curve = ratingCurve(games, "rapid");
+    expect([curve.length, curve[0]!.rating, curve.at(-1)!.rating]).toEqual([30, 810, 839]);
   });
 });
 
-describe("monthChange", () => {
-  const change = (...games: Game[]) => monthChange(ratingCurve(games, "rapid"), NOW);
-
-  it("compares with the rating before the last 30 days", () => {
-    expect(change(game("2026-10-01", 700), game("2026-11-20", 750), game("2026-12-20", 790), game("2026-12-30", 780))).toBe(30);
-  });
-
-  it("says nothing without recent games or without earlier ones", () => {
-    expect(change(game("2026-10-01", 700))).toBeNull();
-    expect(change(game("2026-12-20", 790), game("2026-12-30", 780))).toBeNull();
-  });
+it("formChange compares with the rating before the last 30 games", () => {
+  const games = Array.from({ length: 31 }, (_, i) => game("2026-12-01", 800 + i));
+  expect(formChange(games, "rapid")).toBe(30);
+  expect(formChange(games.slice(1), "rapid")).toBeNull();
 });
 
 it("counts the games of each day in weeks from Monday, up to today", () => {
@@ -93,7 +84,7 @@ describe("recentForm", () => {
   it("ends the estimated curve at the rating shown", () => {
     const games = played("VDVTDVV");
     const curve = estimateCurve(games, "rapid");
-    expect(curve.map((p) => p.day)).toEqual(["2026-12-06", "2026-12-07"]); // from the fifth analysed game
+    expect(curve.map((p) => p.game.played_at)).toEqual(["2026-12-06", "2026-12-07"]); // from the fifth analysed game
     expect(curve.at(-1)!.rating).toBe(recentForm(games, "rapid").estimate);
   });
 });
