@@ -7412,7 +7412,7 @@ button.story-moment:focus-visible {
     padding-left: 0;
   }
 
-  .skills-own > * {
+  .skills-own :is(span, strong) {
     display: none;
   }
 
