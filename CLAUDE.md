@@ -327,6 +327,15 @@ Decisiones de las correcciones sobre la maqueta (2027-01-02, 29 comentarios del 
 - **Quitado**: el motivo en las tarjetas de Partidas, «Para repasar», el máximo de partidas al importar (se traen todas; en el navegador se siguen analizando solas las 200 últimas), el FEN del editor (los enroques van plegados), «Lo que más te cuesta» en Progreso («Dónde pierdes puntos» los lista todos) y «Ver todos los datos» (salen siempre).
 - El enlace a la partida original es un peón (Chess.com) o un caballo (Lichess) con una flecha, dibujo propio, no sus logotipos.
 
+Decisiones de Progreso más sencillo (2027-01-02, el usuario: «son tantas que ni yo le presto atencion a todas»; eligió la maqueta; **sustituyen a lo que digan las secciones anteriores sobre Progreso**):
+- Solo se queda lo que dice si mejora o qué entrenar. De unas 10 pantallas a 2 en el ordenador y de 15 a 3 en el móvil. Antes de añadir otra cifra, comprobar que no está ya en Inicio, Partidas o Aperturas.
+- **Un ritmo cada vez**, de entrada el que más juega (`mainStats` en `web/src/sections.ts`). Ver todos juntos es elegir «Todas» en los filtros (`all=1`).
+- Tres preguntas: «¿Estás mejorando?» (`components/Improving.tsx`: curva de ELO o precisión de 100 partidas, y los 3 meses con cinco cifras y una respuesta escrita, `trends.ts`), «Qué te conviene entrenar» (los hallazgos, con los errores por fase dentro del suyo) y «Cuándo rindes mejor» (`web/src/when.ts`, `components/WhenPanel.tsx`: hora, color, partidas seguidas y rival, en las 100 últimas, clave `form` de las estadísticas).
+- «Cuándo rindes mejor» solo dice que algo va mejor con 20 partidas o más por caso y si la diferencia supera dos veces su margen de error; si no, «parecido» o «aún no hay partidas suficientes».
+- Cerrado en «Ver más»: cómo terminan las partidas y las insignias de cada mes.
+- Quitado, también de la API: las seis cifras de arriba, las últimas sesiones, tiempo por jugada (engaña: se piensa más en las posiciones difíciles y por eso se falla más), cuándo se decide, aperturas, mes a mes, día de la semana, control de tiempo, ACPL y las listas de partidas.
+- El diagnóstico va dentro de las estadísticas (`diagnosis`) y respeta sus filtros; el de Inicio y el Teacher sigue siendo el de todas las partidas recientes.
+
 ## Fuentes de datos
 
 - **Chess.com** (API pública, sin autenticación): `https://api.chess.com/pub/player/{usuario}/games/archives` y `.../games/{YYYY}/{MM}`. Enviar un `User-Agent` identificable y respetar los límites de uso.

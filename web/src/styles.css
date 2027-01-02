@@ -619,11 +619,6 @@ textarea {
   color: var(--blunder);
 }
 
-.count-badges {
-  display: inline-flex;
-  gap: 0.25rem;
-}
-
 .count {
   min-width: 1.6rem;
   text-align: center;
@@ -646,10 +641,6 @@ textarea {
 .count-inaccuracy {
   background: var(--inaccuracy-soft);
   color: var(--inaccuracy);
-}
-
-.count-zero {
-  opacity: 0.35;
 }
 
 .result {
@@ -815,11 +806,6 @@ textarea {
   color: var(--inaccuracy);
 }
 
-.legend-swatch {
-  display: inline-block;
-  height: 100%;
-}
-
 .seg-blunder {
   background: var(--blunder);
 }
@@ -837,13 +823,6 @@ textarea {
   gap: 1rem;
   flex-wrap: wrap;
   margin: 0.25rem 0 0;
-}
-
-.legend-swatch {
-  width: 0.8rem;
-  height: 0.8rem;
-  border-radius: 3px;
-  vertical-align: middle;
 }
 
 /* --- sync ------------------------------------------------------------------------------ */
@@ -1247,30 +1226,6 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-}
-
-.phase-bar-label {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 5px;
-}
-
-.phase-bar-track,
-.phase-bar-fill {
-  height: 12px;
-  border-radius: 3px;
-}
-
-.phase-bar-track {
-  background: var(--surface-2);
-}
-
-.phase-bar-fill {
-  background: var(--accent);
-}
-
-.phase-bar-hot {
-  background: var(--blunder);
 }
 
 .spinner-small {
@@ -1859,15 +1814,7 @@ textarea {
 .progress-page {
   display: flex;
   flex-direction: column;
-  gap: 28px;
-}
-
-.progress-page > h1 {
-  margin: 0;
-}
-
-.label-bars .link-button {
-  text-align: left;
+  gap: 40px;
 }
 
 /* --- statistics ------------------------------------------------------------------------ */
@@ -1901,20 +1848,6 @@ textarea {
   font-weight: 600;
   color: var(--muted);
   margin: 0.9rem 0 0.4rem;
-}
-
-.stats-inline .stat {
-  box-shadow: none;
-  background: var(--surface-2);
-  border-color: transparent;
-}
-
-.stat-tone-good .stat-value {
-  color: var(--win);
-}
-
-.stat-tone-bad .stat-value {
-  color: var(--loss);
 }
 
 .result-row {
@@ -1986,15 +1919,6 @@ textarea {
 
 .seg-accent {
   background: var(--accent);
-}
-
-.cell-bar {
-  min-width: 220px;
-}
-
-.cell-bar .result-row {
-  grid-template-columns: 0 2fr minmax(70px, auto);
-  gap: 0.4rem;
 }
 
 .line-chart {
@@ -2123,12 +2047,6 @@ textarea {
 .choice-plain {
   border-color: transparent;
   text-decoration: underline;
-}
-
-.label-bars {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
 }
 
 /* --- games list --------------------------------------------------------------------------- */
@@ -5842,11 +5760,6 @@ button.story-moment:focus-visible {
   align-self: flex-start;
 }
 
-.form-chart .phase-bar-track,
-.progress-panels .phase-bar-track {
-  background: var(--surface);
-}
-
 .day-done {
   padding: 28px;
   border-radius: 12px;
@@ -6112,170 +6025,13 @@ button.story-moment:focus-visible {
   container: progress / inline-size;
 }
 
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 24px 40px;
-  align-items: center;
-  margin-top: -36px;
-  padding: 32px 0;
-  background: var(--highlight);
-  box-shadow: 0 0 0 100vmax var(--highlight);
-  clip-path: inset(0 -100vmax);
-}
-
-.hero p {
-  margin: 0 0 12px;
-  max-width: 58ch;
-  font-size: 1.12rem;
-  text-wrap: pretty;
-}
-
-.hero .hero-label {
-  margin-bottom: 4px;
-  font-weight: 700;
-}
-
-.hero-example {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 250px;
-  color: var(--text);
-  text-decoration: none;
-}
-
-.hero-example:hover span {
-  text-decoration: underline;
-}
-
-.figures {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
-}
-
-.figures > div {
-  padding: 16px 18px;
-  border-radius: 12px;
-  background: var(--surface-2);
-}
-
-.figures dt {
-  min-height: 2.5em; /* two lines, so the numbers line up */
-  line-height: 1.25;
-  font-weight: 700;
-}
-
-.figures dd {
-  margin: 0;
-}
-
-.figure-value {
-  margin: 4px 0 !important;
-  font-size: 2.3rem;
-  line-height: 1.1;
-  font-weight: 800;
-}
-
-.figure-note {
-  color: var(--muted);
-  font-size: 0.94rem;
-}
-
-.figure-change {
-  display: block;
-  font-weight: 700;
-}
-
 .progress-title {
   margin: 0 0 12px;
   font-size: 1.45rem;
 }
 
-.findings {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  gap: 12px;
-}
-
-.finding {
-  position: relative;
-  display: grid;
-  grid-template-columns: 148px minmax(0, 1fr);
-  gap: 16px;
-  padding: 14px;
-  border-radius: 12px;
-  background: var(--surface-2);
-}
-
-.finding-plain {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.finding:not(.finding-plain):hover {
-  background: var(--accent-soft);
-}
-
-.finding :is(h3, p) {
-  margin: 0 0 6px;
-}
-
-.finding h3 {
-  font-size: 1.2rem;
-  line-height: 1.2;
-}
-
-.finding h3 a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.finding h3 a::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 12px;
-}
-
-.finding h3 a:focus-visible {
-  outline: none;
-}
-
-.finding h3 a:focus-visible::after {
-  outline: 2px solid var(--accent);
-}
-
 .finding-cost {
   font-weight: 700;
-}
-
-.progress-panels {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  gap: 12px;
-}
-
-.progress-panels > section {
-  min-width: 0;
-  padding: 18px 20px;
-  border-radius: 12px;
-  background: var(--surface-2);
-}
-
-.progress-charts > section {
-  background: none;
-  border: 2px solid var(--surface-2);
-}
-
-.progress-panels h2 {
-  margin: 0;
-  font-size: 1.3rem;
-}
-
-.progress-panels p {
-  margin: 2px 0 14px;
 }
 
 .badge-legend {
@@ -6315,22 +6071,123 @@ button.story-moment:focus-visible {
   }
 }
 
-/* The last months against the ones before. */
-.periods {
-  display: grid;
-  gap: 12px;
-  padding: 18px 20px;
+.progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+
+.progress-head h1 {
+  margin: 0;
+}
+
+.progress-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 24px;
+  margin-bottom: 14px;
+}
+
+.progress-section-head :is(h2, p) {
+  margin: 0;
+}
+
+.progress-section-head h2 {
+  font-size: 1.6rem;
+}
+
+.progress-section-head p {
+  max-width: 68ch;
+  margin-top: 4px;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.progress-card,
+.finding,
+.terminations > div {
+  min-width: 0;
+  padding: 20px 22px;
   border-radius: 12px;
   background: var(--surface-2);
 }
 
-.periods > p {
+.improving {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 14px;
+}
+
+.curve-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
+.curve-head p {
   margin: 0;
 }
 
-.periods-verdict {
+.curve-head p strong {
+  font-size: 2.1rem;
+  line-height: 1;
+  font-weight: 800;
+}
+
+.curve-ends {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0 0;
+  padding-left: 7%; /* where the line starts, after the figures */
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pills button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pills button:hover:not(:disabled, [aria-pressed="true"]) {
+  background: var(--accent-soft);
+}
+
+.pills button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pills button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* The last months against the ones before. */
+.periods h3 {
+  margin: 0;
   font-size: 1.15rem;
-  font-weight: 700;
+}
+
+.periods > p {
+  margin: 2px 0 10px;
 }
 
 .periods table {
@@ -6340,7 +6197,7 @@ button.story-moment:focus-visible {
 }
 
 .periods :is(th, td) {
-  padding: 8px 0 8px 16px;
+  padding: 10px 0 10px 12px;
   text-align: right;
   font-weight: 400;
 }
@@ -6348,136 +6205,188 @@ button.story-moment:focus-visible {
 .periods tr > :first-child {
   padding-left: 0;
   text-align: left;
+  font-weight: 500;
+}
+
+.periods thead :is(th, td) {
+  padding-block: 0 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .periods tbody tr {
   border-top: 1px solid var(--border);
 }
 
-.periods thead :is(th, td) {
-  vertical-align: bottom;
-  font-weight: 700;
-}
-
-.periods thead .muted {
-  display: block;
-  font-size: 0.88rem;
-  font-weight: 400;
+.periods tbody tr:last-child > * {
+  padding-bottom: 0;
 }
 
 .periods td > strong {
-  font-size: 1.15rem;
+  font-size: 1.2rem;
 }
 
-.period-same {
+.periods .period-same {
   color: var(--muted);
 }
 
-.period-better,
-.period-worse {
-  font-weight: 700 !important;
-}
-
-.period-better {
+.periods .period-better,
+.periods .period-worse {
   color: var(--win);
+  font-weight: 700;
 }
 
-.period-worse {
+.periods .period-worse {
   color: var(--loss);
 }
 
-.sessions .sessions-note {
-  margin: 16px 0 0;
+.findings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
 }
 
-.session-list {
-  margin: 0 0 14px;
+.finding {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.finding :is(h3, p) {
+  margin: 0;
+}
+
+.finding-top {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.finding h3 {
+  margin-top: 4px;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.finding .finding-cost {
+  color: var(--loss);
+  font-size: 0.94rem;
+  line-height: 1.3;
+}
+
+.phase-rates {
+  display: grid;
+  gap: 7px;
+}
+
+.phase-rates > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 2.2em;
+  align-items: center;
+  gap: 10px;
+}
+
+.phase-rates strong,
+.when li > strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rate-track {
+  height: 12px;
+  border-radius: 3px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.rate-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transform-origin: left;
+}
+
+.rate-track > .rate-worst {
+  background: var(--blunder);
+}
+
+.rate-track > .rate-few {
+  opacity: 0.35; /* too few games to say anything */
+}
+
+.when {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 20px 48px;
+  align-items: center;
+}
+
+.when p {
+  margin: 0;
+}
+
+.when .when-verdict {
+  margin: 16px 0 6px;
+  font-size: 1.35rem;
+  line-height: 1.3;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.when ul {
+  display: grid;
+  gap: 14px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.session-list li {
+.when li {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(96px, 130px) minmax(0, 1fr) 3.4em;
   align-items: center;
   gap: 12px;
-  padding: 8px 0;
 }
 
-.session-list li + li {
-  border-top: 1px solid var(--border);
+.when small {
+  display: block;
+  color: var(--muted);
 }
 
-.session-games {
+.when .rate-track {
+  height: 18px;
+}
+
+.when[data-seen="false"] .rate-track > span {
+  transform: scaleX(0);
+}
+
+.when[data-seen="true"] .rate-track > span {
+  animation: widen 0.7s cubic-bezier(0.33, 1, 0.68, 1) backwards;
+}
+
+.progress-more {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-direction: column;
+  gap: 24px;
 }
 
-.session-games .form-chip {
-  width: 26px;
-  height: 26px;
+.progress-more > .button {
+  align-self: flex-start;
 }
 
-.session-change .rating-change {
-  margin: 0;
+.terminations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
 }
 
-@container progress (max-width: 640px) {
-  .periods {
-    padding: 14px;
-  }
-
-  .periods :is(th, td) {
-    padding-left: 8px;
-  }
-
-  .periods td > span {
-    display: none; /* the colour and the sentence above say it */
-  }
-}
-
-.progress-panels .link-button {
-  color: inherit;
-  text-decoration: none;
-}
-
-.progress-panels .link-button:hover {
-  text-decoration: underline;
-}
-
-@container progress (max-width: 1100px) {
-  .figures {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@container progress (max-width: 640px) {
-  .figures {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .figures > div {
-    padding: 14px;
-  }
-
-  .hero {
-    grid-template-columns: minmax(0, 1fr);
-    margin-top: -1rem;
-    padding: 24px 0;
-  }
-
-  .hero-example {
-    display: grid;
-    grid-template-columns: 148px minmax(0, 1fr);
-    align-items: center;
-    width: auto;
-  }
-
-  .finding {
-    grid-template-columns: 116px minmax(0, 1fr);
-    gap: 14px;
-  }
+.terminations h3 {
+  margin: 0 0 10px;
+  font-size: 1.1rem;
 }
 
 /* --- offering to install it on the phone --- */
@@ -8302,6 +8211,12 @@ img.profile-avatar {
   }
 }
 
+@keyframes widen {
+  from {
+    transform: scaleX(0);
+  }
+}
+
 @keyframes drop {
   from {
     opacity: 0;
@@ -8578,12 +8493,6 @@ img.profile-avatar {
 
 .editor-rare .editor-castling {
   margin-top: 8px;
-}
-
-.all-data {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
 }
 
 /* --- what happened, in one tap, and what is remembered ------------------------------- */
