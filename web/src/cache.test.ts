@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from "vitest";
 
-import { cached, clearCache, fetchCached, refreshCached } from "./cache";
+import { cached, clearCache, fetchCached, refreshCached, stillGood } from "./cache";
 
 beforeEach(clearCache);
 
@@ -43,4 +43,13 @@ it("keeps nothing of the previous person, not even what was on its way", async (
   slow(1);
   await pending;
   expect(cached("a")).toBeNull();
+});
+
+it("shows what was kept only if this version made it, and the exercises only on their day", () => {
+  const build = new URL("./cache.ts", import.meta.url).href;
+  const now = new Date().toDateString();
+  expect(stillGood(["stats:a", { value: 1, build, day: "Mon Jan 01 2001" }])).toBe(true);
+  expect(stillGood(["stats:a", { value: 1, build: "other", day: now }])).toBe(false);
+  expect(stillGood(["today:a", { value: 1, build, day: now }])).toBe(true);
+  expect(stillGood(["today:a", { value: 1, build, day: "Mon Jan 01 2001" }])).toBe(false);
 });

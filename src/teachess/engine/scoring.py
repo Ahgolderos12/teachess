@@ -5,7 +5,7 @@ No database or engine dependencies, so schema migrations can reuse it to rescore
 
 import math
 from collections.abc import Iterable
-from statistics import mean, pstdev
+from statistics import fmean, mean
 
 import chess
 
@@ -120,9 +120,12 @@ def _chance_before(move: MoveAnalysis) -> float:
     return white if " w " in move.fen_before else 100 - white
 
 
+# Chance of winning at the clamped score.
+_LOWEST_WIN = 100 / (1 + math.exp(_WIN_K * EVAL_CLAMP_CP))
+
+
 def _flatter(win: float) -> float:
-    lowest = win_percent(PositionEval(cp=-EVAL_CLAMP_CP, mate=None, best_move=None, pv=(), depth=0))
-    win = max(lowest, min(100 - lowest, win)) / 100
+    win = max(_LOWEST_WIN, min(100 - _LOWEST_WIN, win)) / 100
     return float(100 / (1 + ((1 - win) / win) ** _FLATTER))
 
 
@@ -136,7 +139,9 @@ def accuracy(losses: Iterable[float]) -> float | None:
     values = [move_accuracy(loss) for loss in losses]
     if not values:
         return None
-    game = _GAME_MEAN * mean(values) + _GAME_DEVIATION * pstdev(values) + _GAME_BASE
+    average = fmean(values)  # `mean` and `pstdev` are exact, and far slower over every game
+    deviation = math.sqrt(fmean((value - average) ** 2 for value in values))
+    game = _GAME_MEAN * average + _GAME_DEVIATION * deviation + _GAME_BASE
     return max(0.0, min(100.0, game))
 
 

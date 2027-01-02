@@ -5,6 +5,7 @@ import sqlite3
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, fields, replace
 from datetime import UTC, date, datetime
+from itertools import zip_longest
 from pathlib import Path
 from typing import Any
 
@@ -399,18 +400,9 @@ def save_move_analysis(
 
 def get_move_analysis(conn: sqlite3.Connection, game_id: int) -> list[MoveAnalysis]:
     rows = conn.execute(
-        "SELECT * FROM move_analysis WHERE game_id = ? ORDER BY ply", (game_id,)
+        f"SELECT {_MOVE_COLUMNS} FROM move_analysis WHERE game_id = ? ORDER BY ply", (game_id,)
     ).fetchall()
-    moves = [_row_to_move(row) for row in rows]
-    # The second-best reply is stored once, with the move that answers it.
-    for index, (move, following) in enumerate(zip(moves, moves[1:], strict=False)):
-        reply = following.eval_before
-        if following.ply == move.ply + 1 and reply.depth == move.eval_after.depth:
-            after = replace(
-                move.eval_after, second_cp=reply.second_cp, second_mate=reply.second_mate
-            )
-            moves[index] = replace(move, eval_after=after)
-    return moves
+    return [_row_to_move(row, after) for row, after in zip_longest(rows, rows[1:])]
 
 
 def list_analysis_versions(conn: sqlite3.Connection) -> dict[int, int]:
@@ -465,44 +457,39 @@ def _move_to_row(game_id: int, m: MoveAnalysis) -> tuple[Any, ...]:
     )
 
 
-def _row_to_move(row: sqlite3.Row) -> MoveAnalysis:
+def _row_to_move(row: sqlite3.Row, following: sqlite3.Row | None) -> MoveAnalysis:
+    """`following`: the next move of the game, if any.
+
+    Positional and without intermediate copies: the home page reads every move of every game.
+    """
+    (_, ply, san, uci, fen, cp, mate, best, pv, depth,
+     after_cp, after_mate, after_best, after_pv, after_depth,
+     best_san, cp_loss, win_loss, classification, phase, clock,
+     second_cp, second_mate) = row  # fmt: skip
+    # The second-best reply is stored once, with the move that answers it.
+    reply = (None, None)
+    if following and following["ply"] == ply + 1 and following["before_depth"] == after_depth:
+        reply = (following["before_second_cp"], following["before_second_mate"])
     return MoveAnalysis(
-        ply=row["ply"],
-        san=row["san"],
-        uci=row["uci"],
-        fen_before=row["fen_before"],
-        eval_before=_columns_to_eval(
-            row, "before", row["before_second_cp"], row["before_second_mate"]
+        ply,
+        san,
+        uci,
+        fen,
+        PositionEval(cp, mate, best, tuple(pv.split()), depth, second_cp, second_mate),
+        PositionEval(
+            after_cp, after_mate, after_best, tuple(after_pv.split()), after_depth, *reply
         ),
-        eval_after=_columns_to_eval(row, "after"),
-        best_move_san=row["best_move_san"],
-        cp_loss=row["cp_loss"],
-        win_loss=row["win_loss"],
-        classification=row["classification"],
-        phase=row["phase"],
-        clock_seconds=row["clock_seconds"],
+        best_san,
+        cp_loss,
+        win_loss,
+        classification,
+        phase,
+        clock,
     )
 
 
 def _eval_to_columns(e: PositionEval) -> tuple[Any, ...]:
     return (e.cp, e.mate, e.best_move, " ".join(e.pv), e.depth)
-
-
-def _columns_to_eval(
-    row: sqlite3.Row,
-    prefix: str,
-    second_cp: int | None = None,
-    second_mate: int | None = None,
-) -> PositionEval:
-    return PositionEval(
-        cp=row[f"{prefix}_cp"],
-        mate=row[f"{prefix}_mate"],
-        best_move=row[f"{prefix}_best"],
-        pv=tuple(row[f"{prefix}_pv"].split()),
-        depth=row[f"{prefix}_depth"],
-        second_cp=second_cp,
-        second_mate=second_mate,
-    )
 
 
 # --- UI state shared between processes ---------------------------------------------

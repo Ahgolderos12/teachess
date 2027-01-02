@@ -7,22 +7,22 @@ import time
 from collections.abc import Collection, Sequence
 from functools import lru_cache
 from pathlib import Path
+from statistics import fmean
 from typing import Any
 
 import teachess
 from teachess.api import serializers
 from teachess.db import repository as repo
 from teachess.db.repository import StoredGame
-from teachess.engine.scoring import average_accuracy
 from teachess.patterns.cards import game_card
-from teachess.patterns.facts import build_game_facts
+from teachess.patterns.facts import build_game_facts, load_facts
 from teachess.patterns.ratings import rating_changes
 from teachess.patterns.story import MIN_GAMES_FOR_AVERAGE
 from teachess.report.builder import build_game_report
 
 # After an update every row has to be made again. The newest ones first; when this time is over,
 # the others are shown as they were until the next request.
-REFRESH_SECONDS = 1.0
+REFRESH_SECONDS = 0.4
 _rows_lock = threading.Lock()
 
 
@@ -112,8 +112,5 @@ def _average(conn: sqlite3.Connection, games: list[StoredGame]) -> float | None:
     users = {g.game.username for g in games}
     if len(users) != 1:
         return None
-    losses = repo.list_user_accuracy_losses(conn, users.pop())
-    if len(losses) < MIN_GAMES_FOR_AVERAGE:
-        return None
-    average = average_accuracy(losses.values())
-    return None if average is None else round(average, 1)
+    values = [f.accuracy for f in load_facts(conn, users.pop()) if f.accuracy is not None]
+    return round(fmean(values), 1) if len(values) >= MIN_GAMES_FOR_AVERAGE else None
