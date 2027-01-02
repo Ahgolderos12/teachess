@@ -17,6 +17,7 @@ from teachess.engine.created import tactics_to_draw
 from teachess.engine.explain import explain_analysis, explain_move
 from teachess.engine.lines import VALUES, piece_name
 from teachess.engine.models import Classification, Engine, MoveAnalysis
+from teachess.engine.position import position_problems
 from teachess.engine.scoring import (
     ACCEPTABLE_WIN,
     accuracy_loss,
@@ -473,8 +474,8 @@ def _parse_fen(fen: str) -> chess.Board:
         board = chess.Board(fen.strip())
     except ValueError as exc:
         raise ToolInputError(f"FEN no válido: {exc}.") from None
-    if not board.is_valid():
-        raise ToolInputError(f"La posición no es legal ({board.status()!r}).")
+    if problems := position_problems(board):
+        raise ToolInputError(f"La posición no es legal. {' '.join(problems)}")
     return board
 
 

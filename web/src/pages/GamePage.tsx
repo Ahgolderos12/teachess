@@ -15,10 +15,11 @@ import { GameHeader, turningLabel, PracticeLink } from "../components/GameHeader
 import { AccuracyDuel, BadgeCounts, GameRatings } from "../components/gameSummary";
 import { MoveStrip } from "../components/MoveStrip";
 import { ExplanationText, Moves } from "../components/Moves";
+import { NavIcon } from "../components/NavIcon";
 import { PlayerBar } from "../components/PlayerBar";
 import { scrollWithin, uciSquares } from "../format";
 import { useAsync } from "../hooks";
-import { firstView, type JudgedMove, showMove, type View, withBestArrow } from "../marks";
+import { firstView, judgedMove, showMove, type View, withBestArrow } from "../marks";
 import type { Arrival } from "../opening";
 import { setPref, usePref } from "../prefs";
 import { useStatus } from "../status";
@@ -369,6 +370,16 @@ function GameView({
             >
               ⇅
             </button>
+            {!SHARED && (
+              <Link
+                className="icon-button"
+                to={`/board?${new URLSearchParams({ fen: boardFen, side: orientation })}`}
+                aria-label="Llevar esta posición al tablero de análisis"
+                title="Llevar esta posición al tablero de análisis"
+              >
+                <NavIcon name="board" />
+              </Link>
+            )}
             {(analyzed || exploring) && (
               <>
                 <button
@@ -460,20 +471,6 @@ function GameView({
 function linkedPly(game: GameDetail, text: string | null): number | null {
   const ply = Number(text);
   return Number.isInteger(ply) && ply > 0 && ply <= game.moves.length ? ply : null;
-}
-
-/** Without analysis there is no verdict, but what the move creates can still be drawn. */
-function judgedMove(move: GameMove): JudgedMove {
-  const { analysis } = move;
-  return {
-    fenBefore: move.fen_before,
-    fenAfter: move.fen_after,
-    uci: move.uci,
-    bestUci: analysis?.best_move_uci ?? null,
-    failed: analysis !== null && analysis.classification !== "ok" && analysis.badge !== "tricky",
-    explanation: analysis?.explanation ?? null,
-    created: move.created,
-  };
 }
 
 function messageOf(err: unknown): string {

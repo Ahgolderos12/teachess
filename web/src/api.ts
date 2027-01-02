@@ -195,8 +195,11 @@ export const api = {
   pasteGame: (text: string) => post<PastedGame>("/api/games/paste", { text }),
   startAnalysis: (body: { game_id?: number; user?: string; reanalyze?: boolean }) =>
     post<Job<AnalysisResult>>("/api/analyses", body),
-  evaluate: (fen: string, gameId?: number) =>
-    post<PositionEvaluation>("/api/engine/evaluate", { fen, game_id: gameId ?? null }),
+  evaluate: (fen: string, gameId?: number, quick = false) =>
+    post<PositionEvaluation>("/api/engine/evaluate", { fen, game_id: gameId ?? null, quick }),
+  /** What stops a position from being analysed; empty if nothing does. */
+  checkPosition: (fen: string) =>
+    post<{ problems: string[] }>("/api/positions/check", { fen }).then((r) => r.problems),
   /** `quick`: a shallow answer at once, to be followed by the full one. */
   evaluateMove: (fen: string, move: string, gameId?: number, quick = false) =>
     post<MoveEvaluation>("/api/engine/move", { fen, move, game_id: gameId ?? null, quick }),

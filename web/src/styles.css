@@ -262,7 +262,7 @@ code,
   padding: 36px clamp(16px, 4vw, 48px) 24px;
 }
 
-.on-game .main {
+:is(.on-game, .on-board) .main {
   max-width: 1780px; /* board, verdicts and moves side by side */
   padding-top: 16px;
 }
@@ -3711,6 +3711,222 @@ textarea {
   flex-wrap: wrap;
 }
 
+/* --- analysis board and position editor ------------------------------------------------ */
+
+.free-board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+
+.free-board-head h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.free-board-head .tabs {
+  margin: 0;
+}
+
+.free-board .board {
+  position: relative; /* the choice of a promotion goes over it */
+}
+
+.board-controls a.icon-button {
+  display: inline-grid;
+  place-items: center;
+}
+
+.board-controls a.icon-button .nav-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.promotion {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  z-index: 25;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 30px rgba(15, 47, 40, 0.4);
+}
+
+.promotion button:not(.link-button) {
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.promotion button:not(.link-button):hover {
+  background: var(--highlight);
+}
+
+.promotion .piece-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0;
+}
+
+.promotion .link-button {
+  grid-column: 1 / -1;
+  min-height: 32px;
+}
+
+.engine-box {
+  gap: 12px;
+}
+
+.engine-box h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.engine-box p {
+  margin: 0;
+}
+
+.engine-eval {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.engine-eval > span {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+/* Two lines from the start: what follows stays still when the answer arrives. */
+.engine-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: baseline;
+  gap: 2px 6px;
+  min-height: 3.8rem;
+}
+
+.free-moves-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.exchange form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.exchange .field {
+  width: 100%;
+}
+
+.exchange p {
+  margin: 0;
+}
+
+.palette {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 56px));
+  justify-content: center;
+  gap: 6px;
+}
+
+.palette-piece {
+  aspect-ratio: 1;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.palette-piece:hover {
+  background: var(--accent-soft);
+}
+
+.palette-piece[aria-pressed="true"] {
+  border-color: var(--highlight);
+  background: var(--highlight);
+}
+
+/* The two rows of pieces also have to fit in the window. */
+@container game (min-width: 1100px) {
+  .game-layout:has(.editor-board) {
+    --around-board: 300px;
+    grid-template: "board chart" auto / var(--board-width) minmax(280px, 460px);
+  }
+}
+
+.free-board .editor-options {
+  grid-area: chart;
+}
+
+.editor-board .board-controls {
+  justify-content: center;
+}
+
+.editor-options {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 460px;
+  min-width: 0;
+}
+
+.editor-options :is(p, ul) {
+  margin: 0;
+}
+
+.editor-options fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.editor-options legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.editor-options .tabs {
+  margin: 0;
+}
+
+.editor-castling {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+  gap: 8px 24px;
+}
+
+.editor-done {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.editor-done ul {
+  padding-left: 1.2em;
+}
+
 /* --- coach -------------------------------------------------------------------------- */
 
 .command {
@@ -3806,7 +4022,7 @@ textarea {
 
   /* A floating bar of glass: the page shows through it, blurred and with livelier colours. */
   .nav {
-    --tabs: 5;
+    --tabs: 6;
     --glass-pad: 5px;
     position: fixed;
     inset: auto 0 var(--bar-gap);
@@ -3829,8 +4045,8 @@ textarea {
       0 8px 26px rgba(15, 47, 40, 0.24);
   }
 
-  .nav:has(a:nth-of-type(6)) {
-    --tabs: 6;
+  .nav:has(a:nth-of-type(7)) {
+    --tabs: 7;
   }
 
   /* The drop under the active tab. It slides from one to another. */
@@ -3869,14 +4085,18 @@ textarea {
     --tab: 3;
   }
 
-  .nav:has(a:nth-of-type(6).active) {
-    --tab: 5;
+  .nav:has(a:nth-of-type(5).active) {
+    --tab: 4;
+  }
+
+  .nav:has(a:nth-of-type(7).active) {
+    --tab: 6;
   }
 
   /* While the Teacher's sheet is open, its tab is the active one. */
   .nav:has(.nav-teacher.active),
   .teacher-open .nav.nav.nav {
-    --tab: 4;
+    --tab: 5;
   }
 
   .sidebar .nav :focus-visible {
@@ -4009,6 +4229,12 @@ textarea {
     min-height: 0;
   }
 
+}
+
+@media (max-width: 900px) {
+  .free-board .move-list {
+    min-height: 160px;
+  }
 }
 
 @media (max-width: 900px) and (prefers-reduced-transparency: reduce) {

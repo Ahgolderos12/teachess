@@ -19,7 +19,7 @@ const BADGE_SIZE = 6; // % of the board
 const LANDING = 0.15; // seconds the piece takes to arrive
 const YELLOW = "#fccb43";
 
-const SELECTED: CSSProperties = { boxShadow: `inset 0 0 0 4px ${YELLOW}` };
+export const SELECTED: CSSProperties = { boxShadow: `inset 0 0 0 4px ${YELLOW}` };
 const TARGET: CSSProperties = {
   backgroundImage: "radial-gradient(circle, rgba(23, 32, 28, 0.35) 18%, transparent 20%)",
 };
@@ -92,7 +92,7 @@ export function PieceIcon({ code }: { code: string }) {
   return <span className="piece-icon">{PIECES[code]?.()}</span>;
 }
 
-const LOOK: BoardOptions = {
+export const LOOK: BoardOptions = {
   // The player's own arrows (right button), on every board. `OwnArrows` draws them.
   allowDrawingArrows: true,
   arrowOptions: {
@@ -164,10 +164,10 @@ export function Board({
     setBurst(celebrated ? { fen } : null);
     if (celebrated) play("brilliant", sound ? LANDING : 0);
   }, [fen, brilliant, silent]);
-  // A new position or drawing starts afresh, without the piece picked before.
-  const scene = `${fen} ${JSON.stringify(options.arrows ?? [])}`;
-  const [picked, setPicked] = useState<{ square: string; scene: string } | null>(null);
-  const selected = picked?.scene === scene ? picked.square : null;
+  // A new position starts afresh, without the piece picked before. An arrow that arrives while
+  // the player is about to move does not take it from their hand.
+  const [picked, setPicked] = useState<{ square: string; fen: string } | null>(null);
+  const selected = picked?.fen === fen ? picked.square : null;
   const turn = sideToMove(fen);
   const squareStyles = useMemo(() => {
     const styles = { ...options.squareStyles };
@@ -177,7 +177,7 @@ export function Board({
     }
     return styles;
   }, [options.squareStyles, fen, selected]);
-  const pick = (square: string | null) => setPicked(square ? { square, scene } : null);
+  const pick = (square: string | null) => setPicked(square ? { square, fen } : null);
 
   const orientation = options.boardOrientation ?? "white";
   const position = badge && badgePosition(badge.square, orientation, BADGE_SIZE);
