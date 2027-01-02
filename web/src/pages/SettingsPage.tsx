@@ -58,6 +58,11 @@ export function SettingsPage() {
           <h2>Tablero</h2>
           <div className="card settings-group">
             <Switch label="Sonido de las jugadas" on={!muted} onChange={(on) => setMuted(!on)} />
+            {!muted && "audioSession" in navigator && (
+              <PrefSwitch name="ignoreSilent" label="Sonar también con el móvil en silencio">
+                Mientras suena así, se para la música de otras apps.
+              </PrefSwitch>
+            )}
             <OwnSounds />
             <PrefSwitch name="celebrate" label="Celebrar las jugadas brillantes">
               Un destello en el tablero y, con el sonido puesto, unas campanillas.

@@ -1,6 +1,7 @@
 import { Chess } from "chess.js";
 
 import { type Action, onOwnSounds, ownSounds, readOwnSounds } from "./ownSounds";
+import { getPref } from "./prefs";
 import captureUrl from "./sounds/capture.mp3?url";
 import castleUrl from "./sounds/castle.mp3?url";
 import checkUrl from "./sounds/check.mp3?url";
@@ -58,6 +59,7 @@ export const isMuted = () => muted;
 export function setMuted(next: boolean) {
   muted = next;
   localStorage.setItem(MUTED_KEY, next ? "1" : "0");
+  if (next) claimSession(); // gives the speaker back to other apps
   for (const listener of listeners) listener();
 }
 
@@ -81,9 +83,39 @@ onOwnSounds((changed) => {
   for (const sound of changed) buffers.delete(sound);
 });
 
+/**
+ * An iPhone silences a web page along with its ringer, unless the page says its sound is "playback"
+ * (Safari 16.4). Nothing else gets through the silent mode, and it stops the music of other apps.
+ */
+function claimSession() {
+  const session = (globalThis.navigator as { audioSession?: { type: string } } | undefined)?.audioSession;
+  if (session) session.type = !muted && getPref("ignoreSilent") ? "playback" : "auto";
+}
+
+let listening = false;
+
+/**
+ * An iPhone only starts sound from a touch, and a move is heard after it, not within it. It also
+ * stops it while the app is in the background, and may go on calling it "running".
+ */
+function unlockOnTouch() {
+  if (listening || typeof window === "undefined") return;
+  listening = true;
+  const unlock = () => {
+    if (!muted && context?.state !== "running") wake();
+  };
+  for (const gesture of ["touchend", "click", "keydown"]) window.addEventListener(gesture, unlock, true);
+  document.addEventListener("visibilitychange", () => {
+    // Suspended here, so that the next touch really starts it again.
+    if (document.visibilityState === "visible" && "audioSession" in navigator) void context?.suspend();
+  });
+}
+
 /** Downloads the recordings, so that the first move is heard on time. */
 export function prepareSounds() {
-  if (muted || typeof AudioContext === "undefined") return;
+  if (typeof AudioContext === "undefined") return;
+  unlockOnTouch();
+  if (muted) return;
   void readOwnSounds();
   for (const sound of Object.keys(RECORDINGS) as Action[]) {
     if (files.has(sound)) continue;
@@ -129,6 +161,7 @@ export function tryOut(sound: Action) {
 }
 
 function wake(): AudioContext {
+  claimSession();
   context ??= new AudioContext();
   // "suspended", or "interrupted" on an iPhone after a call or another app.
   if (context.state !== "running") void context.resume();
