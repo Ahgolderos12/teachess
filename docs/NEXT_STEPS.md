@@ -16,6 +16,10 @@
 - [x] La duración de las partidas: en las antiguas de Chess.com (1316 de 1492 del usuario) la posición final de su PGN dice que es la jugada 1, 2 o 3. El número sale ahora de las jugadas. Las diarias de 1, 3 y 7 días ya se distinguen. Versión web 45.
 - [ ] Simplificar Progreso: maqueta enviada, el usuario decide qué se queda. No quitar nada hasta entonces.
 
+## Aperturas en el iPhone: flecha gigante (2027-01-02)
+
+- [x] La flecha de cada fila no tenía tamaño y Safari la hacía de casi 340 px. Reproducido y corregido con WebKit; las 14 pantallas, medidas también en WebKit a tamaño de móvil y ordenador. De lo que borró la PR 84 no falta ningún otro estilo. Versión web 51.
+
 ## Aperturas: tablero gigante (2027-01-02)
 
 - [x] Al quitar de Partidas la partida para repasar se borraron estilos que también usaba Aperturas, y su tablero llenaba la pantalla. Ahora Aperturas tiene los suyos (`.opening-highlight`) y un test los vigila. Versión web 44.
