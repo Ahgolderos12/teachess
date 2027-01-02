@@ -14,7 +14,7 @@ import { GameDepth } from "../components/GameDepth";
 import { GameHeader, turningLabel, PracticeLink } from "../components/GameHeader";
 import { AccuracyDuel, BadgeCounts, GameRatings } from "../components/gameSummary";
 import { MoveStrip } from "../components/MoveStrip";
-import { Moves } from "../components/Moves";
+import { ExplanationText, Moves } from "../components/Moves";
 import { PlayerBar } from "../components/PlayerBar";
 import { scrollWithin, uciSquares } from "../format";
 import { useAsync } from "../hooks";
@@ -376,10 +376,20 @@ function GameView({
                     <path d="M3 13 12 4M6 4h6v6" />
                   </svg>
                 </button>
-                <BoardViews shown={shown} onChange={setView} onStep={setReasonStep} />
+                <BoardViews
+                  shown={shown}
+                  // Drawn on its own, the first press puts it into words instead of closing it.
+                  onChange={(next) => setView(next === "game" && shown?.view === "why" && !asked ? "why" : next)}
+                  onStep={setReasonStep}
+                />
               </>
             )}
           </div>
+          {asked === "why" && shown?.view === "why" && move?.analysis?.explanation && (
+            <p className="why-text">
+              <ExplanationText explanation={move.analysis.explanation} mover={move.color} />
+            </p>
+          )}
           {variation && move && (
             <VariationBar
               move={move}
@@ -392,7 +402,7 @@ function GameView({
         </div>
 
         <div className="game-now">
-          <MoveStrip move={move} game={game} shown={shown} />
+          <MoveStrip move={move} game={game} />
           {analyzed && (
             <section className="game-chart" aria-label="Cómo cambió la partida">
               <WinChart

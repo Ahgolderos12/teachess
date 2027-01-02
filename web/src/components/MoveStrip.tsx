@@ -1,22 +1,18 @@
 import { BADGES } from "../badges";
 import { formatThinking, secondsSpent } from "../clock";
-import { bookExitText, shortExplanation } from "../format";
-import type { Shown } from "../marks";
 import type { GameDetail, GameMove } from "../types";
 import { LevelTag } from "./LevelTag";
 import { MoveBadge } from "./MoveBadge";
-import { ExplanationText, Moves } from "./Moves";
+import { Moves } from "./Moves";
 import { RollingNumber } from "./RollingNumber";
 
-/** The current move: its accuracy, the player's chances after it, and why it fails. */
+/** The current move: its accuracy, the player's chances after it, and how good it was. */
 export function MoveStrip({
   move,
   game,
-  shown,
 }: {
   move: GameMove | undefined;
   game: GameDetail;
-  shown: Shown | null; // what the board draws, to put it into words
 }) {
   const a = move?.analysis ?? null;
   const evaluation = move ? a?.eval_after : game.start_eval;
@@ -37,49 +33,30 @@ export function MoveStrip({
           </div>
         </div>
       )}
-      {move && <MoveText move={move} game={game} shown={shown} />}
+      {move && <MoveText move={move} game={game} />}
     </section>
   );
 }
 
-function MoveText({ move, game, shown }: { move: GameMove; game: GameDetail; shown: Shown | null }) {
+function MoveText({ move, game }: { move: GameMove; game: GameDetail }) {
   const a = move.analysis;
   const tried = game.moves[move.ply - 1] !== move; // in a variation: nobody spent time on it
   const spent = tried ? null : secondsSpent(game.moves, move.ply, game.time_control);
-  const created = shown?.view === "game" ? move.created?.text : undefined;
   return (
-    <>
-      <div className="move-strip-head">
-        {a && <MoveBadge badge={a.badge} size={32} />}
-        <div>
-          <div className="move-strip-name">
-            <h2>
-              <Moves text={`${move.label}${move.san}`} />
-            </h2>
-            <LevelTag level={a?.level} rival={!move.by_user} />
-          </div>
-          <span className="muted">
-            {a ? BADGES[a.badge].label : move.pending ? "Stockfish está pensando…" : "Sin análisis del motor"}
-            {spent !== null && ` en ${formatThinking(spent)}`}
-          </span>
+    <div className="move-strip-head">
+      {a && <MoveBadge badge={a.badge} size={32} />}
+      <div>
+        <div className="move-strip-name">
+          <h2>
+            <Moves text={`${move.label}${move.san}`} />
+          </h2>
+          <LevelTag level={a?.level} rival={!move.by_user} />
         </div>
+        <span className="muted">
+          {a ? BADGES[a.badge].label : move.pending ? "Stockfish está pensando…" : "Sin análisis del motor"}
+          {spent !== null && ` en ${formatThinking(spent)}`}
+        </span>
       </div>
-      <p title={a?.explanation?.text}>
-        {a?.explanation ? (
-          <ExplanationText
-            explanation={a.explanation}
-            mover={move.color}
-            text={shortExplanation(a.explanation.text)}
-          />
-        ) : created ? (
-          <Moves text={created} color={move.color} />
-        ) : (
-          !tried && game.book?.exit_ply === move.ply && (
-            <Moves text={bookExitText(game.book)} color={move.color} />
-          )
-        )}
-        {a?.explanation && created && <> <Moves text={created} color={move.color} /></>}
-      </p>
-    </>
+    </div>
   );
 }

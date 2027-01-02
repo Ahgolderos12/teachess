@@ -3145,7 +3145,7 @@ textarea {
   min-width: 0;
 }
 
-/* Always as tall as its longest usual text, so the chart below stays still from move to move. */
+/* Always as tall as with a level that takes its own line, so the chart below stays still from move to move. */
 .move-strip {
   display: flex;
   flex-direction: column;
@@ -3154,13 +3154,13 @@ textarea {
 
 .move-strip:has(.move-figures),
 .live-status {
-  min-height: 192px;
+  min-height: 142px;
 }
 
 @container now (min-width: 420px) {
   .move-strip:has(.move-figures),
   .live-status {
-    min-height: 169px;
+    min-height: 118px;
   }
 }
 
@@ -3184,9 +3184,9 @@ textarea {
   font-weight: 800;
 }
 
-.move-strip p {
+/* Under the buttons, with «¿Por qué?» open. */
+.why-text {
   margin: 0;
-  min-height: 1.45em;
   font-size: 0.95rem;
 }
 
@@ -3950,9 +3950,6 @@ textarea {
     min-height: 0;
   }
 
-  .move-strip p {
-    min-height: 2.9em; /* explanations take two lines */
-  }
 }
 
 @media (max-width: 900px) and (prefers-reduced-transparency: reduce) {
