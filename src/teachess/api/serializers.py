@@ -29,6 +29,7 @@ from teachess.report.builder import (
     best_line_san,
     format_eval,
     move_label,
+    mover,
     opening_name,
     ratings,
 )
@@ -146,6 +147,19 @@ def game_detail(
         "moves": moves,
         "book": _book(parsed, user_turn),
     }
+
+
+def live_analysis(stored: StoredGame, moves: list[MoveAnalysis], after: int) -> dict[str, Any]:
+    """The moves already judged in a game being analysed, from the one that follows `after`."""
+    row = game_row(stored, None)
+    own = stored.game.user_color == "white"
+    fresh = []
+    for index, move in enumerate(moves[after:], start=after):
+        by_user = (mover(move) == chess.WHITE) == own
+        elo = row["user_elo"] if by_user else row["opponent_elo"]
+        previous = moves[index - 1] if index else None
+        fresh.append({"ply": move.ply, "analysis": _move_analysis(move, previous, elo)})
+    return {"start_eval": _eval(moves[0].eval_before) if moves else None, "moves": fresh}
 
 
 def _game_ratings(row: dict[str, Any], report: GameReport | None) -> dict[str, int | None] | None:

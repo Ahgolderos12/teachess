@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+from collections.abc import Callable
+from concurrent.futures import Future
 from contextlib import nullcontext
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -191,6 +193,22 @@ def test_only_the_opened_game_goes_beyond_the_limits(
         assert client.get(f"/api/games/{last}").json()["refining"] is True
         assert client.get(f"/api/games/{last}").json()["refining"] is False
         assert depths() == [18, 18, 18, 12, 12, *[None] * 6, 18]
+
+
+def test_an_opened_game_does_not_wait_for_the_one_being_refined(
+    tmp_path: Path, site: ChessCom
+) -> None:
+    class Busy(InlineExecutor):
+        """The refiner never gets to the game."""
+
+        def submit(self, fn: Callable[..., Any], *args: Any) -> "Future[Any]":
+            return Future() if args[0].kind == "refine" else super().submit(fn, *args)
+
+    make_history(tmp_path, site).start()
+    config = web(tmp_path, site, job_manager=JobManager(Busy()))  # type: ignore[arg-type]
+    with TestClient(create_app(config)) as client:
+        assert client.get("/api/games/1").json()["refining"] is True
+        assert client.get("/api/games/1").json()["analyzed_depth"] == 12
 
 
 def test_a_game_that_cannot_be_analysed_is_not_waited_for(tmp_path: Path, site: ChessCom) -> None:

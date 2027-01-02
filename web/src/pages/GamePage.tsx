@@ -3,9 +3,10 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 
 import { api } from "../api";
 import { refreshCached } from "../cache";
-import { clocksAt, formatClock } from "../clock";
-import { EvalBar, MoveList, WinChart } from "../components/analysis";
-import { Board, PieceIcon } from "../components/Board";
+import { clocksAt } from "../clock";
+import { AnalysisReplay } from "../components/AnalysisReplay";
+import { EvalBar, LAST_MOVE, MoveList, WinChart } from "../components/analysis";
+import { Board } from "../components/Board";
 import { BoardViews } from "../components/BoardViews";
 import { SHARED } from "../local/shared";
 import { Alert, JobProgress, Loading } from "../components/common";
@@ -14,14 +15,10 @@ import { GameHeader, turningLabel, PracticeLink } from "../components/GameHeader
 import { AccuracyDuel, BadgeCounts, GameRatings } from "../components/gameSummary";
 import { MoveStrip } from "../components/MoveStrip";
 import { Moves } from "../components/Moves";
-import {
-  colorToMove,
-  scrollWithin,
-  uciSquares,
-} from "../format";
+import { PlayerBar } from "../components/PlayerBar";
+import { scrollWithin, uciSquares } from "../format";
 import { useAsync } from "../hooks";
 import { firstView, type JudgedMove, showMove, type View, withBestArrow } from "../marks";
-import { material } from "../material";
 import { setPref, usePref } from "../prefs";
 import { useStatus } from "../status";
 import { useSync, useSyncProgress } from "../sync";
@@ -38,11 +35,9 @@ import type {
 import { useVariations } from "../useVariations";
 import { type Cursor, currentMove, inGame, step } from "../variations";
 
-const LAST_MOVE: CSSProperties = { backgroundColor: "rgba(255, 210, 0, 0.38)" };
-
 export function GamePage() {
   const { id } = useParams();
-  return <Game id={Number(id)} />;
+  return <Game key={id} id={Number(id)} />;
 }
 
 export function Game({ id: gameId }: { id: number }) {
@@ -63,6 +58,12 @@ export function Game({ id: gameId }: { id: number }) {
     if (refining) refresh();
   }, [refining, refresh]);
 
+  const { reload: reloadStatus } = useStatus();
+  const [job, setJob] = useState<Job<AnalysisResult> | null>(null);
+  // Whoever opens a game without analysis sees it being made, and to the end.
+  const [replay, setReplay] = useState<"no" | "playing" | "seen">("no");
+  if (replay === "no" && game.data?.analyzed_depth === null && game.data.refining) setReplay("playing");
+
   if (game.error) {
     return (
       <Alert kind="error">
@@ -71,11 +72,46 @@ export function Game({ id: gameId }: { id: number }) {
     );
   }
   if (!game.data) return <Loading label="Cargando la partida…" />;
+  if (replay === "playing") {
+    return (
+      <AnalysisReplay
+        game={game.data}
+        job={job}
+        onAnalyzed={() => {
+          game.reload();
+          reloadStatus();
+          refresh();
+        }}
+        onEnd={() => setReplay("seen")}
+      />
+    );
+  }
   // A new side starts the view afresh: board, critical moments and all.
-  return <GameView key={`${game.data.id}-${game.data.user_color}`} game={game.data} reload={game.reload} />;
+  return (
+    <GameView
+      key={`${game.data.id}-${game.data.user_color}`}
+      game={game.data}
+      reload={game.reload}
+      job={job}
+      onAnalyse={(asked) => {
+        setJob(asked);
+        setReplay("playing");
+      }}
+    />
+  );
 }
 
-function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
+function GameView({
+  game,
+  reload,
+  job,
+  onAnalyse,
+}: {
+  game: GameDetail;
+  reload: () => void;
+  job: Job<AnalysisResult> | null;
+  onAnalyse: (job: Job<AnalysisResult>) => void;
+}) {
   const { status, reload: reloadStatus } = useStatus();
   const { refresh: refreshSync } = useSync();
   const moves = game.moves;
@@ -100,7 +136,6 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const bestArrow = usePref("bestArrow");
   const tactics = usePref("tactics");
   const [orientation, setOrientation] = useState<Color>(game.user_color);
-  const [job, setJob] = useState<Job<AnalysisResult> | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const insights = useAsync<GameInsights | null>(
@@ -230,7 +265,7 @@ function GameView({ game, reload }: { game: GameDetail; reload: () => void }) {
   const analyse = async () => {
     setJobError(null);
     try {
-      setJob(await api.startAnalysis({ game_id: game.id }));
+      onAnalyse(await api.startAnalysis({ game_id: game.id }));
     } catch (err) {
       setJobError(messageOf(err));
     }
@@ -487,50 +522,6 @@ function ImportedGameActions({ game, reload }: { game: GameDetail; reload: () =>
         </>
       )}
       {error && <Alert kind="error">{error}</Alert>}
-    </div>
-  );
-}
-
-/** A player next to the board: rating, material and clock in the position shown. */
-function PlayerBar({
-  game,
-  color,
-  fen,
-  clocks,
-}: {
-  game: GameDetail;
-  color: Color;
-  fen: string;
-  clocks: Record<Color, number | null> | null;
-}) {
-  const isUser = color === game.user_color;
-  const elo = isUser ? game.user_elo : game.opponent_elo;
-  const clock = clocks?.[color] ?? null;
-  const { points, captured } = material(fen);
-  const rival: Color = color === "white" ? "black" : "white";
-  const ahead = points[color] - points[rival];
-  return (
-    <div className="player-bar">
-      <span className="player-name">
-        <strong>{color === "white" ? game.white : game.black}</strong>
-        {elo !== null && <span className="muted"> {elo}</span>}
-      </span>
-      <span className="player-material" title="Piezas capturadas y ventaja de material">
-        <span className="player-captured" aria-hidden="true">
-          {captured[color].map((piece, i) => (
-            <PieceIcon key={i} code={`${rival[0]}${piece.toUpperCase()}`} />
-          ))}
-        </span>
-        {ahead > 0 && <strong>+{ahead}</strong>}
-      </span>
-      {clock !== null && (
-        <span className={colorToMove(fen) === color ? "clock clock-running" : "clock"} title="Tiempo restante">
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M8 2.2a5.8 5.8 0 1 0 .01 0zM8 4.8V8l2.2 1.5" />
-          </svg>
-          {formatClock(clock)}
-        </span>
-      )}
     </div>
   );
 }

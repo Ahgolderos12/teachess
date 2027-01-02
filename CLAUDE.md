@@ -291,6 +291,12 @@ Decisiones de filtros, favoritas, enlace y lección (2027-01-01, pedidas por el 
   - **El formato no se puede cambiar sin más**: los enlaces enviados deben seguir abriéndose. Todo cambio en lo que se escribe o en su orden (también `LONG_LINE` y las listas de plataformas o resultados) necesita otro `VERSION` y seguir leyendo la anterior. El servidor del PC y la web deben publicarse a la vez, la web primero.
 - **Una lección por partida** (`coach/lesson.py`): reglas fijas sobre el análisis guardado, sin IA ni motor. Elige una sola cosa, por orden de importancia, y dice si se repite en las partidas recientes; si no hubo fallos, lo que salió bien. Sale en la partida, en Teacher y como aviso al llegar una partida nueva.
 
+Decisiones del análisis animado (2027-01-02, pedido por el usuario en su Notion, como en Chess.com y Chessigma):
+- Al abrir una partida sin analizar (o pulsar «Analizar con Stockfish»), `components/AnalysisReplay.tsx` la juega en el tablero mientras se analiza: crecen la gráfica, las insignias y sus recuentos. Al acabar se abre el análisis normal, y un botón permite saltarla.
+- `GET /api/games/{id}/live?after=N` (`api/live.py`) no llama al motor: juzga las jugadas seguidas cuyas posiciones ya están en `position_evals`, con el mismo código que el análisis terminado. Por eso sirve igual en el PC y en la web sin servidor.
+- El ritmo está en `web/src/replay.ts`: unos 7 segundos por partida, más una parada en las jugadas destacadas y los errores graves. No suena (demasiadas jugadas por segundo) e ignora `prefers-reduced-motion`, como los números que ruedan: el Windows del usuario lo activa.
+- En el PC, la partida que se abre sin analizar se analiza en primer plano (`analyse_opened` en `api/app.py`): antes esperaba a que terminase la que se estaba afinando, más de medio minuto.
+
 ## Fuentes de datos
 
 - **Chess.com** (API pública, sin autenticación): `https://api.chess.com/pub/player/{usuario}/games/archives` y `.../games/{YYYY}/{MM}`. Enviar un `User-Agent` identificable y respetar los límites de uso.

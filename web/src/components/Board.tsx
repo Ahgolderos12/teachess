@@ -125,6 +125,7 @@ export function Board({
   badge,
   icons = [],
   onMove,
+  silent = false,
 }: {
   options: Omit<
     BoardOptions,
@@ -142,14 +143,15 @@ export function Board({
   icons?: MotifIcon[]; // seals of the tactics the arrows show
   /** Plays a move, by dragging or with two clicks; false if it cannot be. Without it, only a look. */
   onMove?: (from: string, to: string) => boolean;
+  silent?: boolean; // moves too fast to be heard
 }) {
   const fen = options.position;
   const heard = useRef(fen);
   useEffect(() => {
     const sound = soundOf(heard.current, fen);
     heard.current = fen;
-    if (sound) play(sound);
-  }, [fen]);
+    if (sound && !silent) play(sound);
+  }, [fen, silent]);
   // A new position or drawing starts afresh, without the piece picked before.
   const scene = `${fen} ${JSON.stringify(options.arrows ?? [])}`;
   const [picked, setPicked] = useState<{ square: string; scene: string } | null>(null);

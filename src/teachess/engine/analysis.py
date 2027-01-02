@@ -1,6 +1,7 @@
 """Per-move analysis of a game: losses, classification, phase and clock."""
 
 import sqlite3
+from collections.abc import Iterator
 
 import chess
 import chess.pgn
@@ -35,9 +36,13 @@ class PersistentCacheEngine:
 
 def analyse_game(game: chess.pgn.Game, engine: Engine, depth: int) -> list[MoveAnalysis]:
     """Analyse every mainline move. Each position is evaluated once."""
+    return list(iter_analysis(game, engine, depth))
+
+
+def iter_analysis(game: chess.pgn.Game, engine: Engine, depth: int) -> Iterator[MoveAnalysis]:
+    """The same, move by move: each one as soon as its two positions are evaluated."""
     board = game.board()
     before = engine.analyse(board, depth)
-    moves: list[MoveAnalysis] = []
     for ply, node in enumerate(game.mainline(), start=1):
         move = node.move
         mover = board.turn
@@ -51,24 +56,21 @@ def analyse_game(game: chess.pgn.Game, engine: Engine, depth: int) -> list[MoveA
         played_best = move.uci() == before.best_move
         loss = 0 if played_best else cp_loss(before, after, mover)
         win_drop = 0.0 if played_best else win_loss(before, after, mover)
-        moves.append(
-            MoveAnalysis(
-                ply=ply,
-                san=san,
-                uci=move.uci(),
-                fen_before=fen_before,
-                eval_before=before,
-                eval_after=after,
-                best_move_san=best_san,
-                cp_loss=loss,
-                win_loss=win_drop,
-                classification=classify(win_drop),
-                phase=phase,
-                clock_seconds=node.clock(),
-            )
+        yield MoveAnalysis(
+            ply=ply,
+            san=san,
+            uci=move.uci(),
+            fen_before=fen_before,
+            eval_before=before,
+            eval_after=after,
+            best_move_san=best_san,
+            cp_loss=loss,
+            win_loss=win_drop,
+            classification=classify(win_drop),
+            phase=phase,
+            clock_seconds=node.clock(),
         )
         before = after
-    return moves
 
 
 def game_phase(board: chess.Board) -> Phase:

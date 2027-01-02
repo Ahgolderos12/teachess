@@ -1,11 +1,12 @@
 import json
 from collections.abc import Callable, Iterator
 from concurrent.futures import Future
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import AbstractContextManager, closing, nullcontext
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import chess
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -21,7 +22,15 @@ from teachess.engine.shared import unpack_game
 from teachess.engine.stockfish import StockfishNotConfiguredError
 from teachess.ingest import http
 from teachess.ingest.models import ImportedGame
-from tests.fakes import SCHOLAR_PGN, FakeAnthropic, ScriptedEngine, api_message, read, text_block
+from tests.fakes import (
+    SCHOLAR_PGN,
+    SCRIPT,
+    FakeAnthropic,
+    ScriptedEngine,
+    api_message,
+    read,
+    text_block,
+)
 
 LICHESS_PGN = (
     '[Site "https://lichess.org/Abc12345"]\n[White "Bob"]\n[Black "alice"]\n[Result "1-0"]\n'
@@ -692,3 +701,32 @@ def test_favorites_link_and_lesson(client: TestClient, config: ApiConfig) -> Non
     with repo.connect(config.db_path) as conn:
         repo.delete_game(conn, game_id)
         assert repo.get_favorites(conn) == set()
+
+
+def test_a_game_can_be_followed_while_it_is_analysed(config: ApiConfig, client: TestClient) -> None:
+    ok(client.post("/api/imports", json={"platform": "lichess"}), 202)
+    live = ok(client.get("/api/games/1/live"))
+    assert (live["start_eval"], live["moves"]) == (None, [])
+    assert (live["analyzed"], live["working"]) == (False, False)  # nobody has asked for it
+
+    boards = [chess.Board()]
+    for san in ("e4", "e5", "Qh5", "Nc6", "Bc4", "Nf6", "Qxf7#"):
+        boards.append(boards[-1].copy())
+        boards[-1].push_san(san)
+    with closing(repo.connect(config.db_path)) as conn:
+        for ply in (0, 1, 2, 3, 5, 6):  # the workers do not go in order
+            repo.put_position_eval(conn, boards[ply].fen(), 10, SCRIPT[ply])
+        live = ok(client.get("/api/games/1/live"))
+        assert [m["ply"] for m in live["moves"]] == [1, 2, 3]  # up to the first one missing
+        assert live["start_eval"]["text"] == "+0.30"
+        repo.put_position_eval(conn, boards[4].fen(), 10, SCRIPT[4])
+    followed = ok(client.get("/api/games/1/live", params={"after": 3}))["moves"]
+    assert [m["ply"] for m in followed] == [4, 5, 6, 7]  # the mate on the board needs no engine
+
+    ok(client.post("/api/analyses", json={"game_id": 1}), 202)
+    moves = ok(client.get("/api/games/1"))["moves"]
+    assert [m["analysis"]["badge"] for m in followed] == [m["analysis"]["badge"] for m in moves[3:]]
+    assert followed[0]["analysis"] == moves[3]["analysis"]
+    done = ok(client.get("/api/games/1/live"))
+    assert done["analyzed"] and not done["working"] and done["moves"] == []
+    assert client.get("/api/games/99/live").status_code == 404

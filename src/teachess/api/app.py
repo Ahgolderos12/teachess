@@ -27,6 +27,7 @@ from teachess.api.coach_sessions import (
 from teachess.api.games_list import load_badges, load_games_list
 from teachess.api.history import History
 from teachess.api.jobs import JobError, JobManager, Progress
+from teachess.api.live import moves_so_far
 from teachess.api.refine import Processor, Refiner, Work
 from teachess.api.services import EngineFactory, HttpClientFactory, analyse_games, import_games
 from teachess.api.sync import SyncBusyError, SyncService
@@ -313,6 +314,25 @@ def create_app(config: ApiConfig) -> FastAPI:
                 config.analysis_workers,
             )
 
+    opened: set[int] = set()  # games without analysis being analysed because they were opened
+
+    def analyse_opened(game_id: int) -> None:
+        """The player is watching this one: it does not wait for the game being refined.
+
+        In a web page there are no positions to stop at, so the refiner takes it next.
+        """
+        if config.in_page or game_id in opened:
+            return
+        opened.add(game_id)
+
+        def run(progress: Progress) -> dict[str, Any]:
+            try:
+                return quick_analysis([game_id], progress)
+            finally:
+                opened.discard(game_id)
+
+        jobs.submit("analysis", run)
+
     history = History(
         jobs, config.db_path, config.http_client, sync_users, config.history_games, start_refining
     )
@@ -483,16 +503,35 @@ def create_app(config: ApiConfig) -> FastAPI:
         waiting = False
         if config.stockfish_configured and not config.guest:
             refiner.prefer(game_id)
-            waiting = any(
-                work[0] == game_id and not refiner.failed(work) for work in background_work()
-            )
+            waiting = to_analyse(game_id)
         if waiting:
+            if stored.analyzed_depth is None:
+                analyse_opened(game_id)
             start_refining()
         return {
             **detail,
             **backend.game_overview(game_id),
             "refining": waiting,
             "favorite": favorite,
+        }
+
+    def to_analyse(game_id: int) -> bool:
+        return any(work[0] == game_id and not refiner.failed(work) for work in background_work())
+
+    @app.get("/api/games/{game_id}/live")
+    def live_analysis(game_id: int, after: Annotated[int, Query(ge=0)] = 0) -> dict[str, Any]:
+        """What Stockfish has said so far of a game being analysed, beyond the move `after`."""
+        with backend.connection() as conn:
+            stored = repo.get_game(conn, game_id)
+            if stored is None:
+                raise HTTPException(404, f"No existe la partida {game_id}.")
+            analysed = stored.analyzed_depth is not None
+            # Once it is saved the whole game is there to be asked for.
+            moves = [] if analysed else moves_so_far(conn, stored, quick_depth)
+        return {
+            **serializers.live_analysis(stored, moves, after),
+            "analyzed": analysed,
+            "working": not analysed and to_analyse(game_id),
         }
 
     @app.put("/api/games/{game_id}/favorite")
