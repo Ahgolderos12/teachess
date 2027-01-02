@@ -9,11 +9,12 @@ import type {
   GameExercises,
   GameInsights,
   GameList,
-  LatestLesson,
   GeneralQuestion,
   Goal,
   ImportResult,
   Job,
+  LatestLesson,
+  LiveAnalysis,
   MoveEvaluation,
   MoveQuestions,
   OpeningList,
@@ -22,8 +23,8 @@ import type {
   Platform,
   PlayerMemory,
   PlayerStats,
-  Preferences,
   PositionEvaluation,
+  Preferences,
   Session,
   Status,
   SyncResult,
@@ -128,6 +129,8 @@ export const api = {
   games: (user?: string) =>
     request<GameList>(user ? `/api/games?user=${encodeURIComponent(user)}` : "/api/games"),
   game: (id: number) => request<GameDetail>(`/api/games/${id}`),
+  /** What is known of a game being analysed, beyond the move `after`. */
+  liveAnalysis: (id: number, after: number) => request<LiveAnalysis>(`/api/games/${id}/live?after=${after}`),
   /** Only for games imported by hand, like `deleteGame`. */
   setPlayer: (id: number, color: Color) => put<unknown>(`/api/games/${id}/player`, { color }),
   deleteGame: (id: number) => request<unknown>(`/api/games/${id}`, { method: "DELETE" }),

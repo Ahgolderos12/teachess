@@ -26,7 +26,8 @@ from teachess.api.coach_sessions import (
 )
 from teachess.api.games_list import load_badges, load_games_list
 from teachess.api.history import History
-from teachess.api.jobs import JobError, JobManager, Progress
+from teachess.api.jobs import JobError, JobInterrupted, JobManager, Progress
+from teachess.api.live import moves_so_far
 from teachess.api.refine import Processor, Refiner, Work
 from teachess.api.services import EngineFactory, HttpClientFactory, analyse_games, import_games
 from teachess.api.sync import SyncBusyError, SyncService
@@ -260,6 +261,8 @@ def create_app(config: ApiConfig) -> FastAPI:
 
     quick_depth = min(QUICK_DEPTH, config.engine_depth)
 
+    in_hand: set[int] = set()  # games being analysed on their own, for a player who is waiting
+
     def background_work() -> list[Work]:
         """The latest games at full depth, then the older ones quickly, then the rest.
 
@@ -282,7 +285,7 @@ def create_app(config: ApiConfig) -> FastAPI:
         work += [(i, quick_depth) for i in pending]
         work += [(i, full) for i in outdated if i in latest[URGENT_GAMES:]]
         work += [(i, quick_depth) for i in old_version if i not in latest]
-        return list(dict.fromkeys(work))
+        return [w for w in dict.fromkeys(work) if w[0] not in in_hand]
 
     refiner = Refiner(
         jobs,
@@ -317,6 +320,24 @@ def create_app(config: ApiConfig) -> FastAPI:
                 progress,
                 config.analysis_workers,
             )
+
+    def analyse_soon(game_id: int) -> dict[str, Any]:
+        """A game the player is waiting for: it goes before the one being refined."""
+
+        def run(progress: Progress) -> dict[str, Any]:
+            try:
+                result = quick_analysis([game_id], progress)
+            except JobInterrupted:  # it will go on: still in hand
+                raise
+            except BaseException:
+                in_hand.discard(game_id)
+                raise
+            in_hand.discard(game_id)
+            start_refining()
+            return result
+
+        in_hand.add(game_id)
+        return jobs.submit("analysis", run)
 
     history = History(
         jobs, config.db_path, config.http_client, sync_users, config.history_games, start_refining
@@ -490,10 +511,10 @@ def create_app(config: ApiConfig) -> FastAPI:
         waiting = False
         if config.stockfish_configured and not config.guest:
             refiner.prefer(game_id)
-            waiting = any(
-                work[0] == game_id and not refiner.failed(work) for work in background_work()
-            )
+            waiting = to_analyse(game_id)
         if waiting:
+            if stored.analyzed_depth is None and game_id not in in_hand:
+                analyse_soon(game_id)
             start_refining()
         return {
             **detail,
@@ -501,6 +522,27 @@ def create_app(config: ApiConfig) -> FastAPI:
             "refining": waiting,
             "favorite": favorite,
             "rating_change": change,
+        }
+
+    def to_analyse(game_id: int) -> bool:
+        return game_id in in_hand or any(
+            work[0] == game_id and not refiner.failed(work) for work in background_work()
+        )
+
+    @app.get("/api/games/{game_id}/live")
+    def live_analysis(game_id: int, after: Annotated[int, Query(ge=0)] = 0) -> dict[str, Any]:
+        """What Stockfish has said so far of a game being analysed, beyond the move `after`."""
+        with backend.connection() as conn:
+            stored = repo.get_game(conn, game_id)
+            if stored is None:
+                raise HTTPException(404, f"No existe la partida {game_id}.")
+            analysed = stored.analyzed_depth is not None
+            # Once it is saved the whole game is there to be asked for.
+            moves = [] if analysed else moves_so_far(conn, stored, quick_depth)
+        return {
+            **serializers.live_analysis(stored, moves, after),
+            "analyzed": analysed,
+            "working": not analysed and to_analyse(game_id),
         }
 
     @app.put("/api/games/{game_id}/favorite")
@@ -762,16 +804,8 @@ def create_app(config: ApiConfig) -> FastAPI:
             return {"waiting_for": number, "game_id": None, "job": None}
         job = None
         if stored.analyzed_depth is None and config.stockfish_configured:
-            job = _analyse_soon(stored.id)
+            job = analyse_soon(stored.id)
         return {"waiting_for": None, "game_id": stored.id, "job": job}
-
-    def _analyse_soon(game_id: int) -> dict[str, Any]:
-        def run(progress: Progress) -> dict[str, Any]:
-            result = quick_analysis([game_id], progress)
-            start_refining()
-            return result
-
-        return jobs.submit("analysis", run)
 
     @app.post("/api/analyses", status_code=202)
     def start_analysis(request: AnalysisRequest) -> dict[str, Any]:

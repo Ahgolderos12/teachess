@@ -82,7 +82,7 @@ export function BadgeCounts({
   moves: GameMove[];
   user: Color;
   current: number;
-  onSelect: (ply: number) => void;
+  onSelect?: (ply: number) => void;
 }) {
   const count = (badge: Badge, color: Color) => {
     const plies = badgePlies(moves, color, badge);
@@ -93,9 +93,9 @@ export function BadgeCounts({
         type="button"
         className={plies.includes(current) ? "badge-count badge-count-current" : "badge-count"}
         disabled={plies.length === 0}
-        onClick={() => onSelect(plies.find((ply) => ply > current) ?? plies[0]!)}
+        onClick={() => onSelect?.(plies.find((ply) => ply > current) ?? plies[0]!)}
         aria-label={`${mine ? "Tú" : "Rival"}, ${label}: ${plies.length}`}
-        title={plies.length ? `Ir a ${plies.length === 1 ? "esa jugada" : "la siguiente"}` : undefined}
+        title={plies.length && onSelect ? `Ir a ${plies.length === 1 ? "esa jugada" : "la siguiente"}` : undefined}
       >
         {plies.length}
       </button>
