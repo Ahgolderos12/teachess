@@ -21,7 +21,9 @@ const RECORDINGS: Record<Action, string> = {
 };
 export type Sound = Action | "brilliant";
 
-const MUTED_KEY = "teachess.muted"; // remembered by the browser
+// Remembered by the browser. Sound is on unless the player switches it off. The older "teachess.muted"
+// is ignored on purpose: a silence saved there may never have been chosen, and everybody starts again.
+const MUTED_KEY = "teachess.silenced";
 
 /** Pieces, side to move and rights, without the counters that views may not agree on. */
 const position = (fen: string) => fen.split(" ").slice(0, 3).join(" ");
