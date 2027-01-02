@@ -18,7 +18,7 @@
 
 ## ELO ganado o perdido en el análisis (2027-01-02)
 
-- [x] El mismo triángulo de Partidas, junto al ELO del jugador en el análisis. Versión web 27.
+- [x] El mismo triángulo de Partidas, junto al ELO del jugador en el análisis. Versión web 27; en la 29, también cuenta el ELO que dicen las partidas no evaluadas.
 
 ## Sonidos y jugadas brillantes (2027-01-02)
 
