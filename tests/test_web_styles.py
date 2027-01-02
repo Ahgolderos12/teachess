@@ -15,3 +15,10 @@ def test_the_openings_page_has_its_styles() -> None:
     assert "opening-highlight" in used
     missing = {name for name in used if not re.search(rf"\.{name}(?![\w-])", css)}
     assert missing == UNSTYLED
+
+
+def test_the_arrow_of_an_opening_has_a_size() -> None:
+    """Safari draws an unsized SVG as wide as its row, and each row filled half a phone."""
+    css = (WEB / "styles.css").read_text(encoding="utf-8")
+    rule = re.search(r"^\.opening-row-arrow \{([^}]*)\}", css, re.MULTILINE)
+    assert rule and "width:" in rule[1] and "height:" in rule[1]

@@ -248,6 +248,7 @@ Decisiones del rediseño del análisis (2026-12-30, pedido por el usuario tomand
 - Los porcentajes de una apertura son partidas ganadas, no puntos. Las posiciones de vista previa paran donde el libro da nombre a la familia.
 - El menú lateral se minimiza a iconos y lo recuerda el navegador (`teachess.rail.collapsed`).
 - Los enlaces de la pantalla de partida no van en verde subrayado: son fichas o botones.
+- **Todo `<svg>` lleva ancho y alto**, en la etiqueta o en su estilo: sin ellos, Safari lo dibuja tan ancho como su hueco aunque en Chrome se vea bien (2027-01-02, la flecha de Aperturas en el iPhone del usuario). Chromium no basta para dar por buena una pantalla del móvil: WebKitGTK (`gir1.2-webkit2-4.1`) reproduce el fallo en Linux.
 
 Decisiones de la versión web sin servidor (2026-12-30; el usuario la prefiere al instalador, que queda guardado):
 - `npm run build:browser` (o `packaging/build_browser.py --base /teachess/`) genera `web/dist-browser`: archivos estáticos para cualquier alojamiento gratuito. Se publica en `https://ahgolderos12.github.io/teachess/` (aprobado por el usuario el 2026-12-30) con `.github/workflows/web.yml`, solo cuando cambia el número de `packaging/web-release.txt`: subir código no la cambia.

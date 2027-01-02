@@ -5193,6 +5193,8 @@ button.story-moment:focus-visible {
 }
 
 .opening-row-arrow {
+  width: 14px; /* without a size, Safari makes it as wide as the row */
+  height: 9px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.4;

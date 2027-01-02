@@ -21,6 +21,10 @@
 - [x] Simplificar Progreso como en la maqueta que eligió (decisiones en `CLAUDE.md`). Versión web 47.
 - [ ] Su opinión con sus partidas.
 
+## Aperturas en el iPhone: flecha gigante (2027-01-02)
+
+- [x] La flecha de cada fila no tenía tamaño y Safari la hacía de casi 340 px. Reproducido y corregido con WebKit; las 14 pantallas, medidas también en WebKit a tamaño de móvil y ordenador. De lo que borró la PR 84 no falta ningún otro estilo. Versión web 51.
+
 ## Aperturas: tablero gigante (2027-01-02)
 
 - [x] Al quitar de Partidas la partida para repasar se borraron estilos que también usaba Aperturas, y su tablero llenaba la pantalla. Ahora Aperturas tiene los suyos (`.opening-highlight`) y un test los vigila. Versión web 44.
