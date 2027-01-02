@@ -3,6 +3,7 @@ import { colorToMove } from "../format";
 import { material } from "../material";
 import type { Color, GameDetail } from "../types";
 import { PieceIcon } from "./Board";
+import { RatingChange } from "./GameCard";
 
 /** A player next to the board: rating, material and clock in the position shown. */
 export function PlayerBar({
@@ -28,6 +29,7 @@ export function PlayerBar({
         <strong>{color === "white" ? game.white : game.black}</strong>
         {elo !== null && <span className="muted"> {elo}</span>}
       </span>
+      {isUser && <RatingChange change={game.rating_change} />}
       <span className="player-material" title="Piezas capturadas y ventaja de material">
         <span className="player-captured" aria-hidden="true">
           {captured[color].map((piece, i) => (

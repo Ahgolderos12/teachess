@@ -219,6 +219,28 @@ def test_analyses(client: TestClient) -> None:
     assert client.post("/api/analyses", json={"game_id": 1, "user": "a"}).status_code == 422
 
 
+def test_game_detail_states_the_rating_change(config: ApiConfig, client: TestClient) -> None:
+    def pgn(day: int, elo: int) -> ImportedGame:
+        return ImportedGame(
+            platform="chesscom",
+            external_id=str(day),
+            username="alice",
+            user_color="white",
+            white="alice",
+            black="Bob",
+            result="1-0",
+            time_control="600",
+            played_at=f"2026-11-0{day}T10:00:00+00:00",
+            url=None,
+            pgn=f'[WhiteElo "{elo}"]\n[Result "1-0"]\n\n1. e4 e5 1-0\n',
+        )
+
+    with repo.connect(config.db_path) as conn:
+        for game in (pgn(2, 1008), pgn(1, 1000)):
+            repo.insert_game(conn, game)
+    assert [ok(client.get(f"/api/games/{i}"))["rating_change"] for i in (1, 2)] == [8, None]
+
+
 def test_game_detail(client: TestClient) -> None:
     ok(client.post("/api/imports", json={"platform": "lichess"}), 202)
     unanalysed = ok(client.get("/api/games/1"))

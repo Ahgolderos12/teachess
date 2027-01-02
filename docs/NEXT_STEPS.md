@@ -16,6 +16,10 @@
 - [x] Abrir una partida sin analizar la juega en el tablero mientras Stockfish la analiza (decisiones en `CLAUDE.md`). Probado con Stockfish real en el servidor local y en la versión web, en ordenador y móvil, con partidas simuladas.
 - [ ] Falta la opinión del usuario: ritmo y paradas (`web/src/replay.ts`).
 
+## ELO ganado o perdido en el análisis (2027-01-02)
+
+- [x] El mismo triángulo de Partidas, junto al ELO del jugador en el análisis. Versión web 27.
+
 ## Sonidos y jugadas brillantes (2027-01-02)
 
 - [x] Sonidos nuevos de las jugadas y destello con campanillas en las brillantes. Decisiones en `CLAUDE.md`. Versión web 25.
