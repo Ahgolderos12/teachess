@@ -81,6 +81,7 @@ export interface GameRow {
   termination: string;
   full_moves: number;
   final_fen: string;
+  last_move: { uci: string; badge: Badge } | null; // the one that led to final_fen; null: not analysed
   moment: GameMoment | null; // null: not analysed, or no serious error decided it
   badges: Partial<Record<Badge, number>>; // the player's notable moves
   slipped: boolean; // the player was clearly winning and did not win
@@ -207,7 +208,7 @@ export interface GameMove {
 }
 
 /** What only the list of games carries. */
-type ListOnly = "termination" | "full_moves" | "final_fen" | "moment" | "badges" | "slipped";
+type ListOnly = "termination" | "full_moves" | "final_fen" | "last_move" | "moment" | "badges" | "slipped";
 
 export interface GameDetail extends Omit<GameRow, ListOnly> {
   /** Rating the play of each side was worth in this game; null without enough moves. */

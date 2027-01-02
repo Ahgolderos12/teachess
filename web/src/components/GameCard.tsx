@@ -17,7 +17,7 @@ const RESULTS: Record<UserResult, string> = {
   unknown: "Sin acabar",
 };
 
-/** A game of the list: the position that decided it, why, and how well each side played. */
+/** A game of the list: how it ended, what decided it and why, and how well each side played. */
 export function GameCard({ game }: { game: GameRow }) {
   const { search } = useLocation(); // so the game page can come back to this same list
   const { moment, summary } = game;
@@ -26,10 +26,10 @@ export function GameCard({ game }: { game: GameRow }) {
   return (
     <article className="game-card">
       <BadgedBoard
-        fen={moment?.fen ?? game.final_fen}
+        fen={game.final_fen}
         orientation={game.user_color}
-        move={moment?.uci}
-        badge={moment?.badge}
+        move={game.last_move?.uci}
+        badge={game.last_move?.badge}
       />
       <div className="game-card-head">
         <h3>
