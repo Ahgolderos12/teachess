@@ -28,8 +28,10 @@ import {
   COLOR_LABELS,
   ERROR_CLASSES,
   formatDate,
+  formatFullDate,
   formatNumber,
   formatTimeControl,
+  formatWhen,
   movingAverage,
   openingName,
   PHASE_LABELS,
@@ -973,6 +975,15 @@ function Monthly({ stats, filter, onFilter }: SectionProps) {
 const GAMES_PAGE = 25;
 const OUTCOME_ORDER = { loss: 0, draw: 1, win: 2 };
 
+function When({ at }: { at: string | null }) {
+  if (!at) return "—";
+  return (
+    <span className="nowrap" title={formatFullDate(at)}>
+      {formatWhen(at, new Date())}
+    </span>
+  );
+}
+
 function GamesList({ stats }: { stats: PlayerStats }) {
   const [all, setAll] = useState(false);
   const games = [...stats.timeline].reverse();
@@ -986,7 +997,7 @@ function GamesList({ stats }: { stats: PlayerStats }) {
         rowKey={(g) => g.game_id}
         limit={all ? undefined : GAMES_PAGE}
         columns={[
-          { label: "Fecha", value: (g) => g.played_at, cell: (g) => formatDate(g.played_at) },
+          { label: "Fecha", value: (g) => g.played_at, cell: (g) => <When at={g.played_at} /> },
           {
             label: "Rival",
             first: "asc",
@@ -1044,7 +1055,7 @@ function WorstGames({ stats }: { stats: PlayerStats }) {
         rows={stats.worst_games}
         rowKey={(g) => g.game_id}
         columns={[
-          { label: "Fecha", value: (g) => g.played_at, cell: (g) => formatDate(g.played_at) },
+          { label: "Fecha", value: (g) => g.played_at, cell: (g) => <When at={g.played_at} /> },
           {
             label: "Rival",
             first: "asc",

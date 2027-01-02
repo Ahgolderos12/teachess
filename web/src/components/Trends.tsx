@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-import { formatDate, formatNumber, formatShortDate } from "../format";
+import { formatDate, formatFullDate, formatNumber, formatWhen } from "../format";
 import { comparePeriods, type Comparison, periodVerdict } from "../trends";
 import type { Outcome, PlayerStats } from "../types";
 import { LabelBars } from "./charts";
@@ -129,14 +129,10 @@ export function Sessions({ sessions }: { sessions: PlayerStats["sessions"] }) {
           </p>
           <ol className="session-list">
             {latest.map((s) => {
-              const started = new Date(s.started_at);
               return (
                 <li key={s.started_at}>
                   <span>
-                    <strong>{formatShortDate(s.started_at, new Date())}</strong>{" "}
-                    <span className="muted small">
-                      {started.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}
-                    </span>
+                    <strong title={formatFullDate(s.started_at)}>{formatWhen(s.started_at, new Date())}</strong>
                   </span>
                   <span className="session-games">
                     {s.games.map((g) => {

@@ -327,6 +327,8 @@ Decisiones de las correcciones sobre la maqueta (2027-01-02, 29 comentarios del 
 - **Quitado**: el motivo en las tarjetas de Partidas, «Para repasar», el máximo de partidas al importar (se traen todas; en el navegador se siguen analizando solas las 200 últimas), el FEN del editor (los enroques van plegados), «Lo que más te cuesta» en Progreso («Dónde pierdes puntos» los lista todos) y «Ver todos los datos» (salen siempre).
 - El enlace a la partida original es un peón (Chess.com) o un caballo (Lichess) con una flecha, dibujo propio, no sus logotipos.
 
+Fechas de las partidas (2027-01-02, pedido por el usuario): relativas como en Notion, con la hora en la zona del jugador («Hoy, 14:20», «Ayer, 21:05», «24 dic, 14:20»; el año solo si no es obvio) y la fecha completa al pasar el ratón (`formatWhen` y `formatFullDate` en `web/src/format.ts`). La hora ya estaba guardada: la de fin en Chess.com y la de inicio en Lichess. Un PGN sin hora enseña solo el día.
+
 ## Fuentes de datos
 
 - **Chess.com** (API pública, sin autenticación): `https://api.chess.com/pub/player/{usuario}/games/archives` y `.../games/{YYYY}/{MM}`. Enviar un `User-Agent` identificable y respetar los límites de uso.

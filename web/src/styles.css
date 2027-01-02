@@ -2376,11 +2376,15 @@ textarea {
   font-size: 0.9rem;
 }
 
-/* Under each other in a list, so each fact is always in its place. */
+/* Under each other in a list, so each fact is always in its place: the opening on its own line. */
 .facts-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 128px 74px;
+  grid-template-columns: 128px minmax(0, 1fr);
   justify-items: start;
+}
+
+.facts-columns .fact-opening {
+  grid-column: 1 / -1;
 }
 
 .facts > span {
@@ -7589,10 +7593,6 @@ button.story-moment:focus-visible {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .facts-columns .fact-opening {
-    grid-column: 1 / -1;
-  }
-
   .training {
     grid-template-columns: minmax(0, 120px) minmax(0, 1fr);
     gap: 16px;
@@ -8694,4 +8694,8 @@ img.profile-avatar {
     width: 32px;
     height: 32px;
   }
+}
+
+.nowrap {
+  white-space: nowrap;
 }
