@@ -78,7 +78,8 @@ function Performance({ stats, rating }: { stats: PlayerStats; rating: Rating }) 
         <RatingGauge estimate={form.estimate} rating={rating.latest} />
         <dl className="performance-figures">
           <Figure label="Partidas ganadas" value={`${Math.round((100 * form.wins) / form.games.length)} %`}>
-            <span className="result-bar" aria-hidden="true">
+            {/* Keyed so that it draws itself again for each time class. */}
+            <span key={rating.time_class} className="result-bar" aria-hidden="true">
               {(["win", "draw", "loss"] as const).map((outcome) => {
                 const count = { win: form.wins, draw: form.draws, loss: form.losses }[outcome];
                 return count > 0 && <span key={outcome} className={`form-chip-${outcome}`} style={{ flexGrow: count }} />;
