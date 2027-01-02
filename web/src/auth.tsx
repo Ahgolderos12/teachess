@@ -1,9 +1,10 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { api, onSignedOut } from "./api";
-import { clearCache } from "./cache";
+import { clearCache, keepAnswers } from "./cache";
 import { Alert, Loading } from "./components/common";
 import { SignInPage } from "./pages/SignInPage";
+import { SHARED } from "./local/shared";
 import type { Session } from "./types";
 
 interface AuthContextValue {
@@ -22,7 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const person = useRef<string | null | undefined>(undefined);
   const setSession = useCallback((next: Session) => {
     const username = next.user?.username ?? null;
-    if (person.current !== username) clearCache();
+    if (person.current !== undefined && person.current !== username) clearCache();
     person.current = username;
     setKnownSession(next);
   }, []);
@@ -31,7 +32,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const load = useCallback(() => {
     api
       .session()
-      .then((next) => {
+      .then(async (next) => {
+        // Before the first page shows. Who opens a shared game leaves and sees nothing of this.
+        if (person.current === undefined && !SHARED) await keepAnswers(!next.accounts);
         setSession(next);
         setError(null);
       })

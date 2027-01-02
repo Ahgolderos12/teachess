@@ -4,11 +4,13 @@ Everything here is measured, never guessed: results and clocks come from the PGN
 judgement about a move comes from the Stockfish analysis already saved in the database.
 """
 
+import gc
 import io
 import re
 import sqlite3
 import threading
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -281,6 +283,20 @@ _known: dict[tuple[str, int], tuple[tuple[StoredGame, int], GameFacts]] = {}
 _known_lock = threading.Lock()
 
 
+@contextmanager
+def _no_collection() -> Iterator[None]:
+    """Python's garbage collector goes over everything again and again while hundreds of
+    thousands of moves are read, and none of them is garbage."""
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        gc.freeze()  # they stay for as long as Teachess is open: no need to look at them again
+        if enabled:
+            gc.enable()
+
+
 def load_facts(conn: sqlite3.Connection, username: str) -> list[GameFacts]:
     """Facts for the player's games, newest first; without the casual ones if they
     do not want them counted.
@@ -290,7 +306,7 @@ def load_facts(conn: sqlite3.Connection, username: str) -> list[GameFacts]:
     database = conn.execute("PRAGMA database_list").fetchone()[2]
     versions = repo.list_analysis_versions(conn)
     facts = []
-    with _known_lock:  # several pages ask at once: the first one does the work
+    with _known_lock, _no_collection():  # several pages ask at once: the first one does the work
         for stored in repo.list_games(conn, username=username):
             source = (stored, versions.get(stored.id, 0))
             known = _known.get((database, stored.id)) if database else None

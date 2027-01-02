@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 import { api } from "./api";
-import { cached, fetchCached } from "./cache";
+import { cached, fetchCached, keepOnly } from "./cache";
 import { useAsync } from "./hooks";
 import { useStatus } from "./status";
 import { useSyncFinished } from "./sync";
@@ -32,6 +32,7 @@ export function usePreload() {
   const user = useStatus().status?.users[0];
   const loadAll = async (again: boolean, cancelled = () => false) => {
     if (!user) return;
+    void keepOnly(Object.keys(SECTIONS).map((name) => sectionKey(name as Section, name === "games" ? "" : user)));
     for (const [section, load] of Object.entries(SECTIONS)) {
       const who = section === "games" ? "" : user; // Partidas opens with every player
       const key = sectionKey(section as Section, who);
