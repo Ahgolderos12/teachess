@@ -222,6 +222,7 @@ def estimate_pre_game_ratings(facts: list[GameFacts]) -> list[GameFacts]:
                 estimated[f.game_id] = replace(
                     f, user_elo_before=after, opponent_elo_before=f.opponent_elo
                 )
+                previous = after  # the rating the player had then
                 continue
             if previous is not None:
                 change = after - previous

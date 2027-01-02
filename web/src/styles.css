@@ -3086,6 +3086,52 @@ textarea {
   height: 26px;
 }
 
+/* While the game is being analysed: the tip of the line. */
+.win-chart-head {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 5px rgba(21, 84, 67, 0.2);
+}
+
+.game-layout-live :is(.move-cell, .badge-count, .win-chart-dot) {
+  cursor: default;
+}
+
+.game-layout-live .win-chart svg {
+  cursor: default;
+}
+
+.live-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.live-status-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.live-status h2 {
+  margin: 0;
+}
+
+.live-status .progress {
+  width: 100%;
+}
+
+.live-status .progress-bar {
+  transition-duration: 0.12s;
+}
+
 .win-chart-caption {
   display: flex;
   justify-content: space-between;
@@ -3106,12 +3152,14 @@ textarea {
   gap: 6px;
 }
 
-.move-strip:has(.move-figures) {
+.move-strip:has(.move-figures),
+.live-status {
   min-height: 192px;
 }
 
 @container now (min-width: 420px) {
-  .move-strip:has(.move-figures) {
+  .move-strip:has(.move-figures),
+  .live-status {
     min-height: 169px;
   }
 }
@@ -3890,6 +3938,16 @@ textarea {
   .game-layout {
     grid-template: "board" auto "chart" auto "moves" auto "badges" auto / minmax(0, 1fr);
     gap: 24px;
+  }
+
+  /* The board, how far it is and the chart fit on a phone above the menu. */
+  .game-layout-live {
+    gap: 14px;
+  }
+
+  .game-layout-live .live-status {
+    gap: 8px;
+    min-height: 0;
   }
 
   .move-strip p {

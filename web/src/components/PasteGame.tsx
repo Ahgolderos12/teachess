@@ -15,7 +15,7 @@ import { gaveUp, linkOf, looksLikeGame, readWaiting, saveWaiting, type Waiting }
 import { useStatus } from "../status";
 import { useSync } from "../sync";
 import type { AnalysisResult, Job } from "../types";
-import { Alert, JobProgress } from "./common";
+import { Alert } from "./common";
 
 const LOOK_EVERY_MS = 20_000; // only in Teachess: Chess.com is asked by the sync, at its own pace
 
@@ -35,8 +35,6 @@ const PasteContext = createContext<PasteContextValue>({
   forget: () => undefined,
 });
 
-type Work = { gameId: number; job: Job<AnalysisResult> };
-
 /** A game copied on Chess.com opens analysed: with the button, with Ctrl+V or dropping its file. */
 export function PasteProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
@@ -46,7 +44,6 @@ export function PasteProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [work, setWork] = useState<Work | null>(null);
   const [waiting, setWaiting] = useState(readWaiting);
   const [arrived, setArrived] = useState<number | null>(null);
   const [late, setLate] = useState(false);
@@ -55,7 +52,6 @@ export function PasteProvider({ children }: { children: ReactNode }) {
   const close = useCallback(() => {
     setOpen(false);
     setError(null);
-    setWork(null);
   }, []);
 
   const wait = useCallback((next: Waiting | null) => {
@@ -66,11 +62,11 @@ export function PasteProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const show = useCallback(
-    (gameId: number) => {
+    (gameId: number, job: Job<AnalysisResult> | null) => {
       close();
       reloadStatus();
       refreshSync();
-      navigate(`/games/${gameId}`);
+      navigate(`/games/${gameId}`, { state: { job } }); // played on the board as it is analysed
     },
     [close, navigate, refreshSync, reloadStatus],
   );
@@ -88,10 +84,7 @@ export function PasteProvider({ children }: { children: ReactNode }) {
           close();
         } else {
           wait(null);
-          if (job) {
-            setWork({ gameId: game_id, job });
-            setOpen(true);
-          } else show(game_id);
+          show(game_id, job);
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
@@ -154,10 +147,7 @@ export function PasteProvider({ children }: { children: ReactNode }) {
       if (!current || found?.game_id == null) return;
       if (window.location.pathname !== askedFrom.current) return setArrived(found.game_id);
       wait(null);
-      if (found.job) {
-        setWork({ gameId: found.game_id, job: found.job });
-        setOpen(true);
-      } else show(found.game_id);
+      show(found.game_id, found.job);
     };
     const timer = window.setInterval(() => void look(), LOOK_EVERY_MS);
     return () => {
@@ -178,11 +168,9 @@ export function PasteProvider({ children }: { children: ReactNode }) {
       {children}
       {open && (
         <PasteDialog
-          work={work}
           error={error}
           sending={sending}
           onText={(text) => void send(text)}
-          onDone={show}
           onClose={close}
         />
       )}
@@ -228,18 +216,14 @@ export function WaitingNotice() {
 }
 
 function PasteDialog({
-  work,
   error,
   sending,
   onText,
-  onDone,
   onClose,
 }: {
-  work: Work | null;
   error: string | null;
   sending: boolean;
   onText: (text: string) => void;
-  onDone: (gameId: number) => void;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -257,78 +241,69 @@ function PasteDialog({
     >
       <div className="paste-body">
         <header>
-          <h2 id="paste-title">{work ? "Analizando tu partida" : "Analiza la partida que acabas de jugar"}</h2>
+          <h2 id="paste-title">Analiza la partida que acabas de jugar</h2>
           <button type="button" className="install-close" onClick={onClose} aria-label="Cerrar">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
         </header>
-        {work ? (
-          <JobProgress
-            job={work.job}
-            onFinish={() => onDone(work.gameId)}
+        <p>
+          {phone === "ios" ? (
+            <>
+              En la app de Chess.com, abre el análisis de la partida, toca <b>Opciones</b> y{" "}
+              <b>Compartir</b>, y copia el <b>PGN</b>.
+            </>
+          ) : phone === "android" ? (
+            <>
+              En la app de Chess.com, abre la partida, toca <b>Más</b> u <b>Opciones</b>, elige{" "}
+              <b>Exportar PGN</b> o <b>Compartir</b>, y cópialo.
+            </>
+          ) : (
+            <>
+              En Chess.com, pulsa <b>Compartir</b> en la partida, abre la pestaña <b>PGN</b> y
+              copia el texto. En Teachess basta con Ctrl+V en cualquier pantalla.
+            </>
+          )}
+        </p>
+        {error && <Alert kind="error">{error}</Alert>}
+        <label className="field">
+          Pega aquí la partida
+          <textarea
+            value={text}
+            rows={4}
+            spellCheck={false}
+            disabled={sending}
+            placeholder="PGN o enlace de la partida"
+            onChange={(e) => setText(e.target.value)}
+            onPaste={(e) => {
+              const pasted = e.clipboardData.getData("text");
+              if (!text.trim() && looksLikeGame(pasted)) onText(pasted);
+            }}
           />
-        ) : (
-          <>
-            <p>
-              {phone === "ios" ? (
-                <>
-                  En la app de Chess.com, abre el análisis de la partida, toca <b>Opciones</b> y{" "}
-                  <b>Compartir</b>, y copia el <b>PGN</b>.
-                </>
-              ) : phone === "android" ? (
-                <>
-                  En la app de Chess.com, abre la partida, toca <b>Más</b> u <b>Opciones</b>, elige{" "}
-                  <b>Exportar PGN</b> o <b>Compartir</b>, y cópialo.
-                </>
-              ) : (
-                <>
-                  En Chess.com, pulsa <b>Compartir</b> en la partida, abre la pestaña <b>PGN</b> y
-                  copia el texto. En Teachess basta con Ctrl+V en cualquier pantalla.
-                </>
-              )}
-            </p>
-            {error && <Alert kind="error">{error}</Alert>}
-            <label className="field">
-              Pega aquí la partida
-              <textarea
-                value={text}
-                rows={4}
-                spellCheck={false}
-                disabled={sending}
-                placeholder="PGN o enlace de la partida"
-                onChange={(e) => setText(e.target.value)}
-                onPaste={(e) => {
-                  const pasted = e.clipboardData.getData("text");
-                  if (!text.trim() && looksLikeGame(pasted)) onText(pasted);
-                }}
-              />
-            </label>
-            <div className="paste-actions">
-              <button
-                type="button"
-                className="button"
-                disabled={sending || !text.trim()}
-                onClick={() => onText(text)}
-              >
-                Analizar
-              </button>
-              <label className="button button-secondary paste-file">
-                Abrir archivo PGN
-                <input
-                  type="file"
-                  accept=".pgn,text/plain"
-                  onChange={(e) => void e.target.files?.[0]?.text().then(onText)}
-                />
-              </label>
-            </div>
-            <p className="muted small">
-              Con el enlace también vale, pero no trae las jugadas: se abrirá cuando Chess.com
-              publique la partida.
-            </p>
-          </>
-        )}
+        </label>
+        <div className="paste-actions">
+          <button
+            type="button"
+            className="button"
+            disabled={sending || !text.trim()}
+            onClick={() => onText(text)}
+          >
+            Analizar
+          </button>
+          <label className="button button-secondary paste-file">
+            Abrir archivo PGN
+            <input
+              type="file"
+              accept=".pgn,text/plain"
+              onChange={(e) => void e.target.files?.[0]?.text().then(onText)}
+            />
+          </label>
+        </div>
+        <p className="muted small">
+          Con el enlace también vale, pero no trae las jugadas: se abrirá cuando Chess.com
+          publique la partida.
+        </p>
       </div>
     </dialog>
   );

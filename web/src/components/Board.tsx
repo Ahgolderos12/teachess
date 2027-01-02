@@ -128,6 +128,7 @@ export function Board({
   badge,
   icons = [],
   onMove,
+  silent = false,
 }: {
   options: Omit<
     BoardOptions,
@@ -145,6 +146,7 @@ export function Board({
   icons?: MotifIcon[]; // seals of the tactics the arrows show
   /** Plays a move, by dragging or with two clicks; false if it cannot be. Without it, only a look. */
   onMove?: (from: string, to: string) => boolean;
+  silent?: boolean; // moves too fast to be heard, except the brilliant ones
 }) {
   const fen = options.position;
   const brilliant = badge?.badge === "brilliant" ? badge.square : null;
@@ -154,13 +156,13 @@ export function Board({
     const before = heard.current;
     heard.current = { fen, brilliant };
     const sound = soundOf(before.fen, fen);
-    if (sound) play(sound);
+    if (sound && !silent) play(sound);
     if (before.fen === fen && before.brilliant === brilliant) return;
     // Reaching a brilliant move, or Stockfish just calling it so; not going back over it.
     const celebrated = brilliant !== null && !isStepBack(before.fen, fen) && getPref("celebrate");
     setBurst(celebrated ? { fen } : null);
     if (celebrated) play("brilliant", sound ? LANDING : 0);
-  }, [fen, brilliant]);
+  }, [fen, brilliant, silent]);
   // A new position or drawing starts afresh, without the piece picked before.
   const scene = `${fen} ${JSON.stringify(options.arrows ?? [])}`;
   const [picked, setPicked] = useState<{ square: string; scene: string } | null>(null);

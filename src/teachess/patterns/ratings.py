@@ -24,8 +24,6 @@ def rating_changes(games: Sequence[StoredGame], complete: Collection[str] = ()) 
     chesscom.sort(key=lambda g: (g.sort_date, g.id))
     gaps = _possible_gaps(chesscom)
     for stored in chesscom:
-        if stored.game.rated is False:
-            continue
         player = stored.game.username.casefold()
         if stored.id in gaps and player not in complete:
             previous = {key: elo for key, elo in previous.items() if key[0] != player}
@@ -34,7 +32,8 @@ def rating_changes(games: Sequence[StoredGame], complete: Collection[str] = ()) 
         if after is None or not stored.game.time_control:
             continue
         key = (player, time_class(*parse_time_control(stored.game.time_control)))
-        if key in previous:
+        # A casual game changes nothing, but it does say the rating the player had then.
+        if key in previous and stored.game.rated is not False:
             change = after - previous[key]
             if _fits_result(change, stored):
                 changes[stored.id] = change

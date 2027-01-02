@@ -207,6 +207,14 @@ export interface GameMove {
   pending?: "first" | "refining";
 }
 
+/** A game while it is being analysed: the moves already judged, in order. */
+export interface LiveAnalysis {
+  start_eval: Evaluation | null;
+  moves: { ply: number; analysis: MoveAnalysis }[];
+  analyzed: boolean; // saved: the whole game can be asked for
+  working: boolean; // it is being analysed in the background, or waits for its turn
+}
+
 /** What only the list of games carries. */
 type ListOnly = "termination" | "full_moves" | "final_fen" | "last_move" | "moment" | "badges" | "slipped";
 
